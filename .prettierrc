@@ -1,0 +1,11 @@
+{
+  "printWidth": 128,
+  "singleQuote": true,
+  "arrowParens": "avoid",
+  "bracketSameLine": true,
+  "endOfLine": "crlf",
+  "singleAttributePerLine": true,
+  "plugins": [
+    "@prettier/plugin-oxc"
+  ]
+}

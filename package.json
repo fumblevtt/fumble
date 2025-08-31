@@ -1,0 +1,24 @@
+{
+  "name": "excali-vtt",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev:server": "pnpm --filter @vtt/server dev",
+    "dev:client": "pnpm --filter @vtt/client dev",
+    "dev": "concurrently -k \"pnpm dev:server\" \"pnpm dev:client\"",
+    "build": "pnpm -r build",
+    "start": "pnpm --filter @vtt/server start"
+  },
+  "devDependencies": {
+    "@prettier/plugin-oxc": "^0.0.4",
+    "concurrently": "^9.2.1",
+    "oxlint": "^1.14.0",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.2",
+    "typescript-eslint": "^8.41.0"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}
