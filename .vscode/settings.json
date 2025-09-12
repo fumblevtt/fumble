@@ -4,5 +4,7 @@
   "editor.codeActionsOnSave": {
     "source.fixAll.eslint": "always",
     "source.fixAll.oxc": "always"
-  }
+  },
+  "oxc.enable": false
 }
+

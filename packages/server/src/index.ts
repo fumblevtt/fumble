@@ -1,8 +1,8 @@
+import cors from 'cors';
 import 'dotenv/config';
 import express, { type Request, type Response } from 'express';
 import http from 'node:http';
 import { Server, type Socket } from 'socket.io';
-import cors from 'cors';
 
 const app = express();
 const server = http.createServer(app);
@@ -20,7 +20,7 @@ interface ChatMessage {
   id: string;
   username: string;
   message: string;
-  ts: number;
+  timestamp: number;
 }
 interface SceneData {
   elements: any[]; // refine with ExcalidrawElement[] if you add the type package
@@ -41,20 +41,22 @@ io.on('connection', (socket: Socket) => {
     rooms.get(roomId)!.users.add(socket.id);
 
     const snapshot = rooms.get(roomId)!.lastScene;
+    console.log(snapshot);
     if (snapshot) socket.emit('scene:init', snapshot);
 
     socket.to(roomId).emit('presence:join', { id: socket.id, username });
   });
 
   socket.on('chat:message', ({ roomId, username, message }: { roomId: string; username: string; message: string }) => {
-    const payload: ChatMessage = { id: socket.id, username, message, ts: Date.now() };
+    const payload: ChatMessage = { id: socket.id, username, message, timestamp: Date.now() };
     io.to(roomId).emit('chat:message', payload);
   });
 
-  socket.on('scene:update', ({ roomId, scene }: { roomId: string; scene: SceneData; source?: string }) => {
+  socket.on('scene:update', ({ roomId, scene }: { roomId: string; scene: SceneData }) => {
     const r = rooms.get(roomId);
+    console.log(scene);
     if (r) r.lastScene = scene;
-    socket.to(roomId).emit('scene:update', { scene });
+    socket.to(roomId).except(socket.id).emit('scene:update', scene);
   });
 
   socket.on(
@@ -64,23 +66,22 @@ io.on('connection', (socket: Socket) => {
         pointer,
         id: socket.id,
         username,
-        ts: Date.now(),
+        timestamp: Date.now(),
       });
     },
   );
 
   socket.on('disconnecting', () => {
     for (const roomId of socket.rooms) {
-      if (rooms.has(roomId)) {
-        rooms.get(roomId)!.users.delete(socket.id);
-        socket.to(roomId).emit('presence:leave', { id: socket.id });
-      }
+      if (!rooms.has(roomId)) return;
+
+      rooms.get(roomId)!.users.delete(socket.id);
+      socket.to(roomId).emit('presence:leave', { id: socket.id });
     }
   });
 });
 
 server.listen(PORT, () => {
-  // eslint-disable-next-line no-console
   console.log(`Server listening on http://localhost:${PORT}`);
 });
 
