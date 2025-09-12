@@ -1,11 +1,11 @@
 import { Excalidraw, MainMenu } from '@excalidraw/excalidraw';
-import { ExcalidrawImperativeAPI, ExcalidrawProps } from '@excalidraw/excalidraw/types';
-import { Button, makeStyles, shorthands, Textarea } from '@fluentui/react-components';
-import { SendRegular } from '@fluentui/react-icons';
+import { ExcalidrawElement, OrderedExcalidrawElement } from '@excalidraw/excalidraw/element/types';
+import { ExcalidrawImperativeAPI, ExcalidrawProps, SceneData } from '@excalidraw/excalidraw/types';
+import { makeStyles, shorthands } from '@fluentui/react-components';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
-import { throttle } from './util';
 import { Chat } from './Chat';
+import { throttle } from './util';
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL;
 
@@ -48,21 +48,85 @@ const useStyles = makeStyles({
   },
 });
 
+/**
+ * Compares the previous excalidraw elements with the set of current elements, and returns the
+ * delta elements. Checks if an element was added, removed, moved, rotated, etc.
+ * @param prev
+ * @param next
+ */
+function diff(
+  prev: { id: string; versionNonce: number }[],
+  next: ExcalidrawElement[] | readonly OrderedExcalidrawElement[],
+): ExcalidrawElement[] | OrderedExcalidrawElement[] {
+  // Returns elements that were added, removed, or changed (moved, rotated, resized, etc.)
+  const prevMap = new Map(prev.map(e => [e.id, e]));
+  const nextMap = new Map(next.map(e => [e.id, e]));
+
+  const delta: ExcalidrawElement[] | OrderedExcalidrawElement[] = [];
+
+  // Find added or changed elements
+  for (const nextEl of next) {
+    const prevEl = prevMap.get(nextEl.id);
+    if (!prevEl) {
+      // Added
+      delta.push(nextEl);
+    } else {
+      // Changed
+      // Compare relevant properties (position, size, rotation, etc.)
+      if (nextEl.versionNonce !== prevEl.versionNonce) {
+        delta.push(nextEl);
+      }
+    }
+  }
+
+  // Find removed elements
+  for (const prevEl of prev) {
+    if (!nextMap.has(prevEl.id)) {
+      delta.push(prevEl);
+    }
+  }
+
+  return delta;
+}
+
+function hasChanges(
+  prev: { id: string; versionNonce: number }[],
+  next: ExcalidrawElement[] | readonly OrderedExcalidrawElement[],
+): boolean {
+  for (const nextEl of next) {
+    const prevEl = prev.find(e => e.id === nextEl.id);
+    if (prevEl == null) {
+      return true;
+    }
+
+    if (nextEl.versionNonce !== prevEl.versionNonce) {
+      return true;
+    }
+  }
+
+  // Find removed elements
+  for (const prevEl of prev) {
+    if (!next.find(e => e.id === prevEl.id)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 export default function App() {
   const roomId = useRoomId();
   const username = useUsername();
   const classes = useStyles();
   const [myId, setMyId] = useState<string>('');
 
-  const excaliRef = useRef<ExcalidrawImperativeAPI | null>(null);
+  const api = useRef<ExcalidrawImperativeAPI | null>(null);
   const [socket, setSocket] = useState<Socket | null>(null);
   const [messages, setMessages] = useState<Array<{ id: string; username: string; message: string; ts: number }>>([]);
 
   const [userPointers, setUserPointers] = useState<
     Record<string, { id: string; username: string; x: number; y: number; ts: number }>
   >({});
-
-  const delay = useRef(false);
 
   // connect socket
   useEffect(() => {
@@ -75,15 +139,14 @@ export default function App() {
     });
 
     socket.on('scene:init', snapshot => {
-      excaliRef.current?.updateScene(snapshot);
+      api.current?.updateScene(snapshot);
     });
 
-    socket.on('scene:update', scene => {
-      // delay.current = true;
-      // excaliRef.current?.updateScene(scene);
-      // setTimeout(() => {
-      //   delay.current = false;
-      // }, 100);
+    socket.on('scene:update', (scene: SceneData) => {
+      requestAnimationFrame(() => {
+        prevElements.current = scene.elements.map(e => ({ id: e.id, versionNonce: e.versionNonce }));
+        api.current?.updateScene({ ...scene, captureUpdate: 'NEVER' });
+      });
     });
 
     socket.on(
@@ -100,12 +163,10 @@ export default function App() {
         timestamp: number;
       }) => {
         // schedule a light re-render (no state churn on every packet)
-        requestAnimationFrame(() =>
-          setUserPointers(prev => ({
-            ...prev,
-            [username]: { id, username, x: pointer.x, y: pointer.y, timestamp },
-          })),
-        );
+        setUserPointers(prev => ({
+          ...prev,
+          [username]: { id, username, x: pointer.x, y: pointer.y, timestamp },
+        }));
       },
     );
 
@@ -118,24 +179,26 @@ export default function App() {
     };
   }, [roomId, username]);
 
-  const appStateRef = useRef(null);
-
+  const prevElements = useRef<{ id: string; versionNonce: number }[]>([]);
   const onChange = useCallback<ExcalidrawProps['onChange']>(
     (elements, appState, files) => {
       if (!socket) return;
-      if (delay.current) return;
-      appStateRef.current = appState;
+
+      const changed = hasChanges(prevElements.current, elements);
+      if (!changed) return;
+
       const scene = {
         elements: elements.filter(e => !e.isDeleted),
         // files,
       };
       socket.emit('scene:update', { roomId, scene });
+      prevElements.current = scene.elements.map(e => ({ id: e.id, versionNonce: e.versionNonce }));
     },
     [socket, roomId],
   );
 
   const sendMessage = useCallback(
-    input => {
+    (input: string) => {
       if (!socket || !input.trim()) return;
       socket.emit('chat:message', { roomId, username, message: input.trim() });
     },
@@ -145,7 +208,6 @@ export default function App() {
   const onPointer = useCallback(
     throttle<ExcalidrawProps['onPointerUpdate']>(
       payload => {
-        console.log(payload);
         if (!socket) return;
         if (payload.button === 'up' && payload.pointersMap.size > 0) return;
         socket.emit('scene:pointer', {
@@ -158,18 +220,24 @@ export default function App() {
       },
       (1 / 60) * 1000,
     ),
-    [excaliRef, socket],
+    [api, socket],
   );
 
   return (
     <div className={classes.container}>
       <div className={classes.board}>
         <Excalidraw
-          excalidrawAPI={api => (excaliRef.current = api)}
+          excalidrawAPI={_api => {
+            api.current = _api;
+          }}
           onChange={onChange}
           onPointerUpdate={onPointer}
           detectScroll={true}
-          initialData={{ elements: [], appState: { name: `Room: ${roomId}` }, scrollToContent: true }}>
+          initialData={{
+            elements: [],
+            appState: { name: `Room: ${roomId}`, gridSize: 100, gridStep: 0, gridModeEnabled: true },
+            scrollToContent: true,
+          }}>
           <MainMenu>
             <MainMenu.DefaultItems.LoadScene />
             <MainMenu.DefaultItems.SaveAsImage />

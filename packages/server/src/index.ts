@@ -41,7 +41,6 @@ io.on('connection', (socket: Socket) => {
     rooms.get(roomId)!.users.add(socket.id);
 
     const snapshot = rooms.get(roomId)!.lastScene;
-    console.log(snapshot);
     if (snapshot) socket.emit('scene:init', snapshot);
 
     socket.to(roomId).emit('presence:join', { id: socket.id, username });
@@ -54,7 +53,6 @@ io.on('connection', (socket: Socket) => {
 
   socket.on('scene:update', ({ roomId, scene }: { roomId: string; scene: SceneData }) => {
     const r = rooms.get(roomId);
-    console.log(scene);
     if (r) r.lastScene = scene;
     socket.to(roomId).except(socket.id).emit('scene:update', scene);
   });
