@@ -1,4 +1,4 @@
 {
-  "plugins": ["import", "react"]
+  "plugins": ["import", "react", "typescript", "oxc", "react-perf", "unicorn"]
 }
 

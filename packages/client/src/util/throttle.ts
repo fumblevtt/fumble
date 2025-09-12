@@ -20,3 +20,4 @@ export function throttle<T extends (...args: any[]) => any>(func: T, wait: numbe
     }
   };
 }
+

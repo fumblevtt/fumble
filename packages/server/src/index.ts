@@ -3,6 +3,7 @@ import 'dotenv/config';
 import express, { type Request, type Response } from 'express';
 import http from 'node:http';
 import { Server, type Socket } from 'socket.io';
+import { DatabaseContext } from './database';
 
 const app = express();
 const server = http.createServer(app);
@@ -14,6 +15,8 @@ app.use(cors({ origin: CORS_ORIGIN }));
 app.get('/health', (_req: Request, res: Response) => res.json({ ok: true }));
 
 const io = new Server(server, { cors: { origin: CORS_ORIGIN } });
+
+const dbContext = DatabaseContext.getInstance();
 
 // Types
 interface ChatMessage {

@@ -1,6 +1,7 @@
 import { Button, makeStyles, shorthands, Textarea } from '@fluentui/react-components';
 import { SendRegular } from '@fluentui/react-icons';
 import { useState } from 'react';
+import { useChatStore } from './store/useChat';
 
 const useStyles = makeStyles({
   chat: {
@@ -31,9 +32,10 @@ const useStyles = makeStyles({
   btn: {},
 });
 
-export function Chat({ messages, sendMessage }) {
+export function Chat({ sendMessage }) {
   const classes = useStyles();
   const [input, setInput] = useState('');
+  const { messages, sendMessage: sendMessage2 } = useChatStore();
 
   return (
     <aside className={classes.chat}>
@@ -55,6 +57,7 @@ export function Chat({ messages, sendMessage }) {
           icon={<SendRegular />}
           onClick={() => {
             sendMessage(input);
+            sendMessage2(input);
             setInput('');
           }}>
           Send

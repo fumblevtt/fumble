@@ -1,12 +1,14 @@
 import { FluentProvider, webLightTheme } from '@fluentui/react-components';
 import ReactDOM from 'react-dom/client';
 import App from './App';
-import './setup';
 import './styles.css';
+import { ChatStoreProvider, createChatStore } from './store/useChat';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <FluentProvider theme={webLightTheme}>
-    <App />
+    <ChatStoreProvider store={createChatStore()}>
+      <App />
+    </ChatStoreProvider>
   </FluentProvider>,
 );
 

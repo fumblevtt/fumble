@@ -10,6 +10,9 @@
     "build": "pnpm -r build",
     "start": "pnpm --filter @vtt/server start"
   },
+  "workspaces": [
+    "packages/*"
+  ],
   "devDependencies": {
     "@prettier/plugin-oxc": "^0.0.4",
     "oxlint": "^1.14.0",

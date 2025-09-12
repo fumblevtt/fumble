@@ -1,12 +1,13 @@
 import { Excalidraw, MainMenu } from '@excalidraw/excalidraw';
-import { ExcalidrawElement, OrderedExcalidrawElement } from '@excalidraw/excalidraw/element/types';
 import { ExcalidrawImperativeAPI, ExcalidrawProps, SceneData } from '@excalidraw/excalidraw/types';
 import { makeStyles, shorthands } from '@fluentui/react-components';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { Chat } from './Chat';
-import { throttle } from './util';
+import { useChatStore } from './store/useChat';
 import { hasChanges } from './util/excalidraw/hasChanges';
+import { useSocket } from './api/useSocket';
+import { useSocketStore } from './store/useSocket';
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL;
 
@@ -59,14 +60,14 @@ const useStyles = makeStyles({
 });
 
 export default function App() {
+  const { addMessage } = useChatStore();
+  const { socket } = useSocketStore();
   const roomId = useRoomId();
   const username = useUsername();
   const classes = useStyles();
   const [myId, setMyId] = useState<string>('');
 
   const api = useRef<ExcalidrawImperativeAPI | null>(null);
-  const [socket, setSocket] = useState<Socket | null>(null);
-  const [messages, setMessages] = useState<Array<{ id: string; username: string; message: string; ts: number }>>([]);
 
   const [userPointers, setUserPointers] = useState<
     Record<string, { id: string; username: string; x: number; y: number; ts: number }>
@@ -74,8 +75,6 @@ export default function App() {
 
   // connect socket
   useEffect(() => {
-    const socket = io(SERVER_URL);
-    setSocket(socket);
     socket.emit('join-room', { roomId, username });
 
     socket.on('connect', () => {
@@ -115,13 +114,14 @@ export default function App() {
     );
 
     socket.on('chat:message', payload => {
-      setMessages(prev => [...prev, payload]);
+      console.log(payload);
+      addMessage(payload);
     });
 
     return () => {
       socket.disconnect();
     };
-  }, [roomId, username]);
+  }, [roomId, username, addMessage]);
 
   const prevElements = useRef<{ id: string; versionNonce: number }[]>([]);
   const onChange = useCallback<ExcalidrawProps['onChange']>(
@@ -149,22 +149,19 @@ export default function App() {
     [socket, roomId, username],
   );
 
-  const onPointer = useCallback(
-    throttle<ExcalidrawProps['onPointerUpdate']>(
-      payload => {
-        if (!socket) return;
-        if (payload.button === 'up' && payload.pointersMap.size > 0) return;
-        socket.emit('scene:pointer', {
-          pointer: {
-            ...payload.pointer,
-          },
-          roomId,
-          username,
-        });
-      },
-      (1 / 60) * 1000,
-    ),
-    [api, socket],
+  const onPointer = useCallback<ExcalidrawProps['onPointerUpdate']>(
+    payload => {
+      if (!socket) return;
+      if (payload.button === 'up' && payload.pointersMap.size > 0) return;
+      socket.emit('scene:pointer', {
+        pointer: {
+          ...payload.pointer,
+        },
+        roomId,
+        username,
+      });
+    },
+    [roomId, username, socket],
   );
 
   return (
@@ -214,10 +211,7 @@ export default function App() {
         </div>
       </div>
 
-      <Chat
-        messages={messages}
-        sendMessage={sendMessage}
-      />
+      <Chat sendMessage={sendMessage} />
     </div>
   );
 }
