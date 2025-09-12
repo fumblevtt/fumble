@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { Chat } from './Chat';
 import { throttle } from './util';
+import { hasChanges } from './util/excalidraw/hasChanges';
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL;
 
@@ -46,73 +47,16 @@ const useStyles = makeStyles({
     ...shorthands.padding('2px', '6px'),
     whiteSpace: 'nowrap',
   },
+  grid: {
+    position: 'absolute',
+    inset: 0,
+    pointerEvents: 'none',
+    zIndex: 1,
+    backgroundSize: '50px 50px',
+    backgroundImage: `linear-gradient(to right, rgba(0,0,0,0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0,0,0,0.05) 1px, transparent 1px)`,
+  },
 });
-
-/**
- * Compares the previous excalidraw elements with the set of current elements, and returns the
- * delta elements. Checks if an element was added, removed, moved, rotated, etc.
- * @param prev
- * @param next
- */
-function diff(
-  prev: { id: string; versionNonce: number }[],
-  next: ExcalidrawElement[] | readonly OrderedExcalidrawElement[],
-): ExcalidrawElement[] | OrderedExcalidrawElement[] {
-  // Returns elements that were added, removed, or changed (moved, rotated, resized, etc.)
-  const prevMap = new Map(prev.map(e => [e.id, e]));
-  const nextMap = new Map(next.map(e => [e.id, e]));
-
-  const delta: ExcalidrawElement[] | OrderedExcalidrawElement[] = [];
-
-  // Find added or changed elements
-  for (const nextEl of next) {
-    const prevEl = prevMap.get(nextEl.id);
-    if (!prevEl) {
-      // Added
-      delta.push(nextEl);
-    } else {
-      // Changed
-      // Compare relevant properties (position, size, rotation, etc.)
-      if (nextEl.versionNonce !== prevEl.versionNonce) {
-        delta.push(nextEl);
-      }
-    }
-  }
-
-  // Find removed elements
-  for (const prevEl of prev) {
-    if (!nextMap.has(prevEl.id)) {
-      delta.push(prevEl);
-    }
-  }
-
-  return delta;
-}
-
-function hasChanges(
-  prev: { id: string; versionNonce: number }[],
-  next: ExcalidrawElement[] | readonly OrderedExcalidrawElement[],
-): boolean {
-  for (const nextEl of next) {
-    const prevEl = prev.find(e => e.id === nextEl.id);
-    if (prevEl == null) {
-      return true;
-    }
-
-    if (nextEl.versionNonce !== prevEl.versionNonce) {
-      return true;
-    }
-  }
-
-  // Find removed elements
-  for (const prevEl of prev) {
-    if (!next.find(e => e.id === prevEl.id)) {
-      return true;
-    }
-  }
-
-  return false;
-}
 
 export default function App() {
   const roomId = useRoomId();
@@ -235,7 +179,7 @@ export default function App() {
           detectScroll={true}
           initialData={{
             elements: [],
-            appState: { name: `Room: ${roomId}`, gridSize: 100, gridStep: 0, gridModeEnabled: true },
+            appState: { name: `Room: ${roomId}` /* gridSize: 100, gridStep: 0, gridModeEnabled: true  */ },
             scrollToContent: true,
           }}>
           <MainMenu>
@@ -245,6 +189,7 @@ export default function App() {
             <MainMenu.DefaultItems.Export />
           </MainMenu>
         </Excalidraw>
+        {/* <div className={classes.grid}></div> */}
         <div className={classes.overlay}>
           {Object.values(userPointers)
             .filter(p => p.id !== myId)
