@@ -1,0 +1,14 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "msedge",
+      "request": "launch",
+      "name": "Debug HV-Tool with Edge",
+      "url": "http://localhost:5173",
+      "webRoot": "${workspaceFolder}/packages/@corner4/web-app",
+      "preLaunchTask": "web:dev",
+      "postDebugTask": "terminate web:dev"
+    }
+  ]
+}

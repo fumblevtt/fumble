@@ -1,0 +1,298 @@
+import { useTrackWaveform } from '@client/api/audio';
+import { ExplorerMessage, ExplorerSection } from '@client/components/Explorer/Explorer';
+import { useRoomId } from '@client/components/Room/RoomContext';
+import { type AudioAction, type AudioLibraryEntry, debounce } from '@fumblevtt/shared';
+import {
+  Button,
+  makeStyles,
+  mergeClasses,
+  Slider,
+  ToggleButton,
+  tokens,
+  Tooltip,
+} from '@fluentui/react-components';
+import {
+  ArrowClockwiseRegular,
+  ArrowRepeatAllOffRegular,
+  ArrowRepeatAllRegular,
+  DismissRegular,
+  PauseRegular,
+  PlayRegular,
+  Speaker2Regular,
+  SpeakerMuteRegular,
+  StopRegular,
+} from '@fluentui/react-icons';
+import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useAudioTreeState, useAudioTreeStore } from '../stores/audioTree';
+import type { AudioTrackStatus } from '../utils/audioEngine';
+import { Waveform } from './Waveform';
+
+const VOLUME_COMMIT_DELAY = 150;
+
+const useStyles = makeStyles({
+  list: { listStyle: 'none', margin: 0, padding: 0 },
+  item: {
+    display: 'flex',
+    gap: '2px',
+    flexDirection: 'column',
+    paddingTop: tokens.spacingVerticalXXS,
+    paddingBottom: tokens.spacingVerticalXXS,
+    paddingLeft: '12px',
+    paddingRight: tokens.spacingHorizontalS,
+    borderBottom: `1px solid ${tokens.colorNeutralStroke3}`,
+  },
+  line: { display: 'flex', alignItems: 'center', gap: '2px', minWidth: 0 },
+  name: {
+    flex: 1,
+    minWidth: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    fontSize: '13px',
+  },
+  playing: { color: tokens.colorBrandForeground1 },
+  volumeIcon: {
+    display: 'flex',
+    flexShrink: 0,
+    minWidth: '24px',
+    width: '24px',
+    height: '24px',
+    justifyContent: 'center',
+    fontSize: '16px',
+    color: tokens.colorNeutralForeground3,
+  },
+  slider: { flex: 1, minWidth: 0 },
+  footer: {
+    display: 'flex',
+    justifyContent: 'flex-end',
+    paddingTop: tokens.spacingVerticalXXS,
+    paddingRight: tokens.spacingHorizontalS,
+    paddingBottom: tokens.spacingVerticalXXS,
+  },
+});
+
+function TrackVolume({
+  volume,
+  label,
+  onCommit,
+}: {
+  volume: number;
+  label: string;
+  onCommit: (volume: number) => void;
+}) {
+  const classes = useStyles();
+  const { t } = useTranslation();
+  const [draft, setDraft] = useState<number | null>(null);
+  const [commit] = useState(() => debounce(onCommit, VOLUME_COMMIT_DELAY));
+  const lastAudibleVolume = useRef(volume || 1);
+  const value = Math.round(volume * 100);
+  const currentValue = draft ?? value;
+  if (draft === value) setDraft(null);
+  const muted = currentValue === 0;
+
+  return (
+    <div className={classes.line}>
+      <Tooltip
+        content={t(muted ? 'audio.output.unmute' : 'audio.output.mute')}
+        relationship="label"
+      >
+        <ToggleButton
+          className={classes.volumeIcon}
+          appearance="subtle"
+          size="small"
+          checked={muted}
+          icon={muted ? <SpeakerMuteRegular /> : <Speaker2Regular />}
+          onClick={() => {
+            if (!muted) lastAudibleVolume.current = currentValue / 100;
+            const next = muted ? Math.round(lastAudibleVolume.current * 100) : 0;
+            setDraft(next);
+            commit(next / 100);
+          }}
+        />
+      </Tooltip>
+      <Slider
+        className={classes.slider}
+        size="small"
+        aria-label={label}
+        min={0}
+        max={100}
+        value={currentValue}
+        onChange={(_, data) => {
+          setDraft(data.value);
+          if (data.value > 0) lastAudibleVolume.current = data.value / 100;
+          commit(data.value / 100);
+        }}
+      />
+    </div>
+  );
+}
+
+export function PlaybackItem({
+  trackId,
+  entry,
+  status,
+  onControl,
+  onUpdate,
+  onRemove,
+}: {
+  trackId: string;
+  entry: AudioLibraryEntry | undefined;
+  status: AudioTrackStatus;
+  onControl: (action: AudioAction) => void;
+  onUpdate: (change: { id: string; volume?: number; loop?: boolean }) => void;
+  onRemove?: () => void;
+}) {
+  const classes = useStyles();
+  const { t } = useTranslation();
+  const roomId = useRoomId();
+  const name = entry?.name ?? t('audio.untitled');
+  const track = entry?.track ?? null;
+  const waveform = useTrackWaveform(roomId, trackId, track);
+  const isPlaying = !status.paused && !status.ended && !status.failed;
+  const playControlLabel = status.failed
+    ? t('audio.errors.playback')
+    : t(isPlaying ? 'audio.pause' : 'audio.play');
+  const playControlIcon = status.failed ? (
+    <ArrowClockwiseRegular />
+  ) : isPlaying ? (
+    <PauseRegular />
+  ) : (
+    <PlayRegular />
+  );
+
+  return (
+    <li className={classes.item}>
+      <div className={classes.line}>
+        <Tooltip
+          content={playControlLabel}
+          relationship="label"
+        >
+          <Button
+            appearance="subtle"
+            size="small"
+            icon={playControlIcon}
+            onClick={() => onControl([isPlaying ? 'pause' : 'play', trackId])}
+          />
+        </Tooltip>
+        <span
+          className={mergeClasses(classes.name, isPlaying && classes.playing)}
+          title={name}
+        >
+          {name}
+        </span>
+        {track && (
+          <Tooltip
+            content={track.loop ? t('audio.loopOn') : t('audio.loopOff')}
+            relationship="label"
+          >
+            <ToggleButton
+              appearance="subtle"
+              size="small"
+              checked={track.loop}
+              icon={track.loop ? <ArrowRepeatAllRegular /> : <ArrowRepeatAllOffRegular />}
+              onClick={() => onUpdate({ id: trackId, loop: !track.loop })}
+            />
+          </Tooltip>
+        )}
+        <Tooltip
+          content={t('audio.stop')}
+          relationship="label"
+        >
+          <Button
+            appearance="subtle"
+            size="small"
+            icon={<StopRegular />}
+            onClick={() => onControl(['stop', trackId])}
+          />
+        </Tooltip>
+        {onRemove && (
+          <Tooltip
+            content={t('audio.scene.remove')}
+            relationship="label"
+          >
+            <Button
+              appearance="subtle"
+              size="small"
+              icon={<DismissRegular />}
+              onClick={onRemove}
+            />
+          </Tooltip>
+        )}
+      </div>
+      <Waveform
+        trackId={trackId}
+        label={t('audio.seek', { name })}
+        peaks={track?.peaks ?? waveform.data?.peaks ?? null}
+        duration={track?.duration ?? waveform.data?.duration ?? null}
+        onSeek={(position) => onControl(['seek', trackId, position])}
+      />
+      {track && (
+        <TrackVolume
+          volume={track.volume}
+          label={t('audio.volume', { name })}
+          onCommit={(volume) => onUpdate({ id: trackId, volume })}
+        />
+      )}
+    </li>
+  );
+}
+
+export function PlaybackSection({
+  entriesById,
+  statuses,
+  onControl,
+  onUpdate,
+}: {
+  entriesById: ReadonlyMap<string, AudioLibraryEntry>;
+  statuses: Readonly<Record<string, AudioTrackStatus>>;
+  onControl: (action: AudioAction) => void;
+  onUpdate: (change: { id: string; volume?: number; loop?: boolean }) => void;
+}) {
+  const classes = useStyles();
+  const { t } = useTranslation();
+  const audioTree = useAudioTreeStore();
+  const open = useAudioTreeState((state) => state.playbackOpen);
+  const active = Object.entries(statuses).filter(([, status]) => !status.ended);
+
+  return (
+    <ExplorerSection
+      title={t('audio.playback.title', { count: active.length })}
+      open={open}
+      onOpenChange={audioTree.getState().setPlaybackOpen}
+      placement="top"
+    >
+      {active.length ? (
+        <>
+          <ul
+            className={classes.list}
+            aria-label={t('audio.playback.title', { count: active.length })}
+          >
+            {active.map(([trackId, status]) => (
+              <PlaybackItem
+                key={trackId}
+                trackId={trackId}
+                entry={entriesById.get(trackId)}
+                status={status}
+                onControl={onControl}
+                onUpdate={onUpdate}
+              />
+            ))}
+          </ul>
+          <div className={classes.footer}>
+            <Button
+              appearance="subtle"
+              size="small"
+              icon={<StopRegular />}
+              onClick={() => onControl(['stopAll'])}
+            >
+              {t('audio.stopAll')}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <ExplorerMessage>{t('audio.playback.empty')}</ExplorerMessage>
+      )}
+    </ExplorerSection>
+  );
+}

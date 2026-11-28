@@ -1,0 +1,8 @@
+{
+  "recommendations": [
+    "editorconfig.editorconfig",
+    "usernamehw.errorlens",
+    "oven.bun-vscode",
+    "typescriptteam.native-preview"
+  ]
+}

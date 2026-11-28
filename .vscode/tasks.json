@@ -1,0 +1,44 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "web:dev",
+      "type": "shell",
+      "command": "bun",
+      "args": ["run", "dev"],
+      "isBackground": true,
+      "options": {
+        "cwd": "${workspaceFolder}/packages/client"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": {
+        "owner": "bun",
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "VITE v",
+          "endsPattern": "ready in"
+        },
+        "pattern": {
+          "regexp": ""
+        }
+      }
+    },
+    {
+      "label": "terminate web:dev",
+      "command": "echo ${input:terminate-web}",
+      "type": "shell",
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "terminate-web",
+      "type": "command",
+      "command": "workbench.action.tasks.terminate",
+      "args": "web:dev"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "name": "@fumblevtt/shared",
+  "version": "1.0.0",
+  "private": true,
+  "description": "",
+  "keywords": [],
+  "license": "ISC",
+  "author": "",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "dev": "bun run --watch ./src/index.ts",
+    "lint": "bun lint --max-warnings 0",
+    "typecheck": "tsc -b tsconfig.json --checkers 4"
+  },
+  "dependencies": {
+    "@fumblevtt/sdk": "workspace:^"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.4"
+  },
+  "peerDependencies": {
+    "@excalidraw/excalidraw": "^0.18.0",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "name": "@fumblevtt/sdk",
+  "version": "0.1.0",
+  "description": "Types and helpers for writing fumblevtt modules, such as character sheets",
+  "keywords": [
+    "character-sheet",
+    "fumblevtt",
+    "module",
+    "vtt"
+  ],
+  "license": "MIT",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./types/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "rm -rf dist && bun build src/index.ts --outdir dist --format esm --external react && tsc -p tsconfig.build.json",
+    "prepublishOnly": "bun run build",
+    "typecheck": "tsc -b tsconfig.json --checkers 4"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  }
+}

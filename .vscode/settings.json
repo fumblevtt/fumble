@@ -1,0 +1,38 @@
+{
+  "editor.codeActionsOnSave": {
+    "source.fixAll": "never",
+    "source.fixAll.oxc": "always",
+    "source.organizeImports": "never"
+  },
+  "editor.formatOnSave": true,
+  "editor.formatOnSaveMode": "file",
+  "html.format.enable": true,
+  "html.format.indentHandlebars": true,
+  "html.format.maxPreserveNewLines": 0,
+  "html.format.wrapAttributes": "force-aligned",
+  "html.format.templating": true,
+  "files.eol": "\n",
+  "search.exclude": {
+    "**/*.gen.*": true
+  },
+  "files.readonlyInclude": {
+    "**/*.gen.*": true
+  },
+  "files.watcherExclude": {
+    "**/*.gen.*": true,
+    "**/.git": true,
+    "**/.svn": true,
+    "**/.hg": true,
+    "**/.DS_Store": true,
+    "**/Thumbs.db": true
+  },
+  "files.exclude": {
+    "**/*.gen.*": true,
+    "**/.git": true,
+    "**/.svn": true,
+    "**/.hg": true,
+    "**/.DS_Store": true,
+    "**/Thumbs.db": true
+  },
+  "js/ts.tsdk.path": "node_modules/typescript"
+}

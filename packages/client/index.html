@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    />
+
+    <!-- Modules (see @fumblevtt/sdk) import the app's React; public/shims hand it over. -->
+    <script type="importmap">
+      {
+        "imports": {
+          "react": "/shims/react.js",
+          "react/jsx-runtime": "/shims/react-jsx-runtime.js",
+          "react/jsx-dev-runtime": "/shims/react-jsx-dev-runtime.js"
+        }
+      }
+    </script>
+    <link
+      rel="stylesheet"
+      href="/node_modules/@excalidraw/excalidraw/dist/prod/index.css"
+    />
+  </head>
+  <body>
+    <div
+      id="root"
+      class="grid h-dvh w-dvw"
+    ></div>
+
+    <script
+      type="module"
+      src="/src/main.tsx"
+    ></script>
+  </body>
+</html>

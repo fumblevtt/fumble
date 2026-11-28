@@ -1,0 +1,9 @@
+node_modules
+.tanstack/
+.storage/
+dist/
+*.tsbuildinfo
+.env
+.build/
+
+TODO.md

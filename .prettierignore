@@ -1,0 +1,2 @@
+# Not formatted by `bun fmt`. Also skipped: everything in .gitignore (e.g. dist).
+**/*.gen.*

@@ -1,0 +1,312 @@
+{
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "promise", "react", "react-perf"],
+  "ignorePatterns": ["**/dist/**", "**/*.gen.*"],
+  "options": {
+    "typeAware": true,
+    "typeCheck": true
+  },
+  "rules": {
+    "typescript/consistent-type-imports": "error"
+  },
+  "overrides": [
+    {
+      "files": ["packages/client/src/features/chat/components/ChatSidebar.tsx"],
+      "rules": {
+        "react/incompatible-library": "off"
+      }
+    },
+    {
+      "files": [
+        "packages/client/src/api/**",
+        "packages/client/src/assets/**",
+        "packages/client/src/components/**",
+        "packages/client/src/config/**",
+        "packages/client/src/hooks/**",
+        "packages/client/src/lib/**",
+        "packages/client/src/stores/**",
+        "packages/client/src/types/**",
+        "packages/client/src/utils/**"
+      ],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@client/features/**", "@client/app/**"],
+                "message": "Shared modules must not import from features or the app layer."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/client/src/features/audio/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@client/app/**", "@client/features/**", "!@client/features/audio/**"],
+                "message": "Features must not import from the app layer or from features they do not depend on."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/client/src/features/auth/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@client/app/**", "@client/features/**", "!@client/features/auth/**"],
+                "message": "Features must not import from the app layer or from features they do not depend on."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/client/src/features/board/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@client/app/**",
+                  "@client/features/**",
+                  "!@client/features/board/**",
+                  "!@client/features/audio/**",
+                  "!@client/features/notes/**",
+                  "!@client/features/scenes/**",
+                  "!@client/features/tokens/**",
+                  "!@client/features/room-management/**",
+                  "!@client/features/user-settings/**",
+                  "!@client/features/characters/**",
+                  "!@client/features/chat/**",
+                  "!@client/features/dice/**"
+                ],
+                "message": "Features must not import from the app layer or from features they do not depend on."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/client/src/features/notes/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@client/app/**", "@client/features/**", "!@client/features/notes/**"],
+                "message": "Features must not import from the app layer or from features they do not depend on."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/client/src/features/rooms/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@client/app/**",
+                  "@client/features/**",
+                  "!@client/features/rooms/**",
+                  "!@client/features/modules/**"
+                ],
+                "message": "Features must not import from the app layer or from features they do not depend on."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/client/src/features/scenes/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@client/app/**",
+                  "@client/features/**",
+                  "!@client/features/audio/**",
+                  "!@client/features/scenes/**",
+                  "!@client/features/user-settings/**"
+                ],
+                "message": "Features must not import from the app layer or from features they do not depend on."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/client/src/features/tokens/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@client/app/**", "@client/features/**", "!@client/features/tokens/**"],
+                "message": "Features must not import from the app layer or from features they do not depend on."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/client/src/features/room-management/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@client/app/**",
+                  "@client/features/**",
+                  "!@client/features/room-management/**",
+                  "!@client/features/user-settings/**",
+                  "!@client/features/modules/**"
+                ],
+                "message": "Features must not import from the app layer or from features they do not depend on."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/client/src/features/user-settings/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@client/app/**",
+                  "@client/features/**",
+                  "!@client/features/user-settings/**"
+                ],
+                "message": "Features must not import from the app layer or from features they do not depend on."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/client/src/features/welcome/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@client/app/**", "@client/features/**", "!@client/features/welcome/**"],
+                "message": "Features must not import from the app layer or from features they do not depend on."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/client/src/features/characters/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@client/app/**",
+                  "@client/features/**",
+                  "!@client/features/characters/**"
+                ],
+                "message": "Features must not import from the app layer or from features they do not depend on."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/client/src/features/chat/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@client/app/**",
+                  "@client/features/**",
+                  "!@client/features/chat/**",
+                  "!@client/features/characters/**"
+                ],
+                "message": "Features must not import from the app layer or from features they do not depend on."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/client/src/features/dice/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@client/app/**", "@client/features/**", "!@client/features/dice/**"],
+                "message": "Features must not import from the app layer or from features they do not depend on."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/client/src/features/modules/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@client/app/**", "@client/features/**", "!@client/features/modules/**"],
+                "message": "Features must not import from the app layer or from features they do not depend on."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

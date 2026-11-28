@@ -1,0 +1,81 @@
+import { mutationKeys } from '@client/api/mutationKeys';
+import {
+  isRoomAdmin,
+  type Permission,
+  ROLE_PERMISSION_DEFAULTS,
+  type RolePermission,
+  type RolePermissions,
+} from '@fumblevtt/shared';
+import { queryOptions, useMutation, useQuery } from '@tanstack/react-query';
+import i18n from '@client/lib/i18n';
+import { queryClient } from '@client/lib/queryClient';
+import { useCallback } from 'react';
+import { playerClient } from './clients/player';
+import { usePlayerProfile } from './player/useProfile';
+import { queryKeys } from './queryKeys';
+
+const rolePermissionsQuery = (roomId: string) =>
+  queryOptions({
+    queryKey: queryKeys.room(roomId).permissions,
+    queryFn: async () => {
+      const response = await playerClient.rooms({ id: roomId }).permissions.get();
+      if (response.error) throw new Error(i18n.t('api.permissions.loadFailed'));
+      return response.data as RolePermissions;
+    },
+  });
+
+export function useRolePermissions(roomId: string) {
+  return useQuery(rolePermissionsQuery(roomId));
+}
+
+/** UI-only check of the user's role permissions; defaults apply until loaded. */
+export function useCan(roomId: string) {
+  const { data: me } = usePlayerProfile(roomId);
+  const role = me?.permission as Permission | undefined;
+  // Selecting only the own role keeps changes to other roles from re-rendering the board.
+  const { data: own } = useQuery({
+    ...rolePermissionsQuery(roomId),
+    select: (permissions: RolePermissions) => (role ? permissions[role] : undefined),
+  });
+  return useCallback(
+    (permission: RolePermission) =>
+      role ? (own ?? ROLE_PERMISSION_DEFAULTS[role])[permission] : false,
+    [role, own],
+  );
+}
+
+export function useIsRoomAdmin(roomId: string) {
+  const { data: me } = usePlayerProfile(roomId);
+  return isRoomAdmin(me?.permission);
+}
+
+type PermissionsChange = Partial<Record<Permission, Partial<Record<RolePermission, boolean>>>>;
+
+export function useSetRolePermissions(roomId: string) {
+  const { queryKey } = rolePermissionsQuery(roomId);
+  return useMutation({
+    mutationKey: mutationKeys.room(roomId).permissions,
+    mutationFn: async (change: PermissionsChange) => {
+      const response = await playerClient.rooms({ id: roomId }).permissions.put(change);
+      if (response.error) throw new Error(i18n.t('api.permissions.saveFailed'));
+      return response.data as RolePermissions;
+    },
+    onMutate: async (change) => {
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData(queryKey);
+      queryClient.setQueryData(queryKey, (current) => {
+        const base = current ?? ROLE_PERMISSION_DEFAULTS;
+        const next = { ...base };
+        for (const [role, permissions] of Object.entries(change) as [Permission, object][]) {
+          next[role] = { ...base[role], ...permissions };
+        }
+        return next;
+      });
+      return { previous };
+    },
+    onError: (_error, _change, context) => {
+      if (context?.previous) queryClient.setQueryData(queryKey, context.previous);
+    },
+    onSuccess: (permissions) => queryClient.setQueryData(queryKey, permissions),
+  });
+}

@@ -1,0 +1,34 @@
+import { type EmitEventMap, type ListenEventMap, WebsocketEvents } from '@fumblevtt/shared';
+import { queryKeys } from '@client/api/queryKeys';
+import { roomUsersQueryOptions } from '@client/api/room/useRoomUsers';
+import { queryClient } from '@client/lib/queryClient';
+import { useEffect } from 'react';
+import type { Socket } from 'socket.io-client';
+
+export function useSceneEventHandlers(
+  id: string,
+  socket: Socket<EmitEventMap, ListenEventMap> | null,
+) {
+  useEffect(() => {
+    if (!socket) return;
+
+    const onSceneJoin = ({ sceneId, userId }: { sceneId: string; userId: string }) => {
+      queryClient.setQueryData(roomUsersQueryOptions(id).queryKey, (prev = []) => {
+        const index = prev.findIndex((u) => u.id === userId);
+        if (index === -1) return prev;
+        return prev.with(index, { ...prev[index], sceneId, isOnline: true });
+      });
+    };
+    const onSceneActivate = () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.room(id).detail });
+      void queryClient.invalidateQueries({ queryKey: roomUsersQueryOptions(id).queryKey });
+    };
+
+    socket.on(WebsocketEvents.SCENE_JOIN, onSceneJoin);
+    socket.on(WebsocketEvents.SCENE_ACTIVATE, onSceneActivate);
+    return () => {
+      socket.off(WebsocketEvents.SCENE_JOIN, onSceneJoin);
+      socket.off(WebsocketEvents.SCENE_ACTIVATE, onSceneActivate);
+    };
+  }, [id, socket]);
+}

@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx"
+  },
+  // The API types come from the server sources, which import .sql files.
+  "include": ["src", "../server/src/env.d.ts"]
+}

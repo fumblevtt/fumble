@@ -1,0 +1,41 @@
+{
+  "name": "@fumblevtt/server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "",
+  "keywords": [],
+  "license": "ISC",
+  "author": "",
+  "type": "module",
+  "exports": {
+    ".": "./src/app.ts"
+  },
+  "scripts": {
+    "dev": "bun run --watch ./src/index.ts",
+    "format": "bun fmt",
+    "format:check": "bun fmt --check",
+    "lint": "bun lint --max-warnings 0",
+    "start": "bun run ./src/index.ts",
+    "typecheck": "tsc -b tsconfig.json --checkers 4"
+  },
+  "dependencies": {
+    "@codemirror/state": "^6.7.6",
+    "@elysiajs/jwt": "^1.4.2",
+    "@elysiajs/server-timing": "^1.4.1",
+    "@fumblevtt/sdk": "workspace:^",
+    "@fumblevtt/shared": "workspace:^",
+    "@socket.io/bun-engine": "^0.1.2",
+    "elysia": "^1.4.32",
+    "fflate": "^0.8.3",
+    "openid-client": "^6.9.0",
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "@elysiajs/eden": "^1.4.9",
+    "@excalidraw/excalidraw": "^0.18.1",
+    "@types/bun": "^1.4.4",
+    "jose": "^6.2.17",
+    "socket.io-client": "^4.8.4",
+    "typescript": "^7.0.2"
+  }
+}
