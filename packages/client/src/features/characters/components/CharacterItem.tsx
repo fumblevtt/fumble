@@ -1,5 +1,4 @@
-import { ContextMenu, type ContextMenuPosition } from '@client/components/Explorer/ContextMenu';
-import { CopyLinkMenuItem } from '@client/components/Explorer/CopyLinkMenuItem';
+import { type ContextMenuPosition } from '@client/components/Explorer/ContextMenu';
 import { isInFolder } from '@client/components/Explorer/paths';
 import {
   folderLabel,
@@ -13,29 +12,18 @@ import {
 } from '@client/components/Explorer/TreeRow';
 import { usePlayerProfile } from '@client/api/player/useProfile';
 import { useRoomId } from '@client/components/Room/RoomContext';
-import { MenuDivider, MenuItem } from '@fluentui/react-components';
-import {
-  ArrowDownloadRegular,
-  ClipboardPasteRegular,
-  CopyRegular,
-  CutRegular,
-  DeleteRegular,
-  EditRegular,
-  FolderAddRegular,
-  OpenRegular,
-  TextBulletListTreeRegular,
-} from '@fluentui/react-icons';
 import { type KeyboardEvent, type MouseEvent, useRef, useState } from 'react';
-import { type CharacterEntry, useCharacterMutations, useExportCharacter } from '../api/characters';
+import { type CharacterEntry, useCharacterMutations } from '../api/characters';
 import { useIsShownCharacter, useOpenCharacter } from '../hooks/useOpenCharacter';
 import { usePaste } from '../hooks/usePaste';
 import { useCharacterTree, useCharacterTreeStore } from '../stores/characterTree';
 import { CharacterIcon } from './CharacterIcon';
 import { DeleteEntryDialog } from './DeleteEntryDialog';
-import { NewCharacterMenuItems, useCanManageCharacters } from './NewCharacter';
+import { CharacterContextMenu, type ClipboardAction } from './CharacterContextMenu';
+import { useCanManageCharacters } from './NewCharacter';
 import { useTranslation } from 'react-i18next';
 
-const CLIPBOARD_KEYS: Partial<Record<string, 'cut' | 'copy' | 'paste'>> = {
+const CLIPBOARD_KEYS: Partial<Record<string, ClipboardAction>> = {
   x: 'cut',
   c: 'copy',
   v: 'paste',
@@ -55,7 +43,6 @@ export function CharacterItem({
   const inputClasses = useRenameInputStyles();
   const store = useCharacterTreeStore();
   const { rename } = useCharacterMutations(roomId);
-  const exportCharacter = useExportCharacter(roomId);
   const { canPaste, paste } = usePaste(roomId);
   const { data: me } = usePlayerProfile(roomId);
   const canManage = useCanManageCharacters();
@@ -82,7 +69,7 @@ export function CharacterItem({
 
   const openSheet = (preview = true) => openCharacter(item, { preview });
 
-  const clipboard = (action: 'cut' | 'copy' | 'paste') => {
+  const clipboard = (action: ClipboardAction) => {
     if (!pasteTarget) return;
     if (action === 'paste') paste(pasteTarget);
     else store.getState().setClipboard({ action, playerId: pasteTarget.playerId, path: item.path });
@@ -186,106 +173,21 @@ export function CharacterItem({
         )}
       </TreeRow>
 
-      <ContextMenu
+      <CharacterContextMenu
+        entry={item}
         position={contextMenu}
         onClose={() => setContextMenu(null)}
-      >
-        {item.isFolder ? (
-          canManage && (
-            <>
-              <NewCharacterMenuItems
-                onCreate={(moduleId) =>
-                  store
-                    .getState()
-                    .beginCreate({ itemType: 'character', parentPath: item.path, moduleId })
-                }
-              />
-              <MenuItem
-                icon={<FolderAddRegular />}
-                onClick={() =>
-                  store.getState().beginCreate({ itemType: 'folder', parentPath: item.path })
-                }
-              >
-                {t('characters.newFolder')}
-              </MenuItem>
-            </>
-          )
-        ) : (
-          <>
-            <MenuItem
-              icon={<OpenRegular />}
-              onClick={() => openSheet(false)}
-            >
-              {t('characters.open')}
-            </MenuItem>
-            <MenuItem
-              icon={<ArrowDownloadRegular />}
-              onClick={() => item.id && exportCharacter.mutate(item.id)}
-            >
-              {t('characters.export')}
-            </MenuItem>
-          </>
-        )}
-        {!item.isFolder && item.id && (
-          <CopyLinkMenuItem
-            kind="character"
-            id={item.id}
-          />
-        )}
-        {onReveal && (
-          <MenuItem
-            icon={<TextBulletListTreeRegular />}
-            onClick={onReveal}
-          >
-            {t('characters.revealInTree')}
-          </MenuItem>
-        )}
-        {canManage && (
-          <>
-            <MenuDivider />
-            <MenuItem
-              icon={<CutRegular />}
-              secondaryContent={t('characters.shortcut.cut')}
-              onClick={() => clipboard('cut')}
-            >
-              {t('characters.cut')}
-            </MenuItem>
-            <MenuItem
-              icon={<CopyRegular />}
-              secondaryContent={t('characters.shortcut.copy')}
-              onClick={() => clipboard('copy')}
-            >
-              {t('characters.copy')}
-            </MenuItem>
-            {canPasteHere && (
-              <MenuItem
-                icon={<ClipboardPasteRegular />}
-                secondaryContent={t('characters.shortcut.paste')}
-                onClick={() => clipboard('paste')}
-              >
-                {t('characters.paste')}
-              </MenuItem>
-            )}
-            <MenuDivider />
-            {item.isFolder && (
-              <MenuItem
-                icon={<EditRegular />}
-                secondaryContent="F2"
-                onClick={() => setIsRenaming(true)}
-              >
-                {t('common.rename')}
-              </MenuItem>
-            )}
-            <MenuItem
-              icon={<DeleteRegular />}
-              secondaryContent={t('characters.shortcut.delete')}
-              onClick={() => setDeleteDialogOpen(true)}
-            >
-              {t('common.delete')}
-            </MenuItem>
-          </>
-        )}
-      </ContextMenu>
+        canManage={canManage}
+        canPaste={canPasteHere}
+        onOpen={() => openSheet(false)}
+        onCreate={(itemType, moduleId) =>
+          store.getState().beginCreate({ itemType, parentPath: item.path, moduleId })
+        }
+        onClipboard={clipboard}
+        onDelete={() => setDeleteDialogOpen(true)}
+        onRename={() => setIsRenaming(true)}
+        onReveal={onReveal}
+      />
 
       <DeleteEntryDialog
         item={item}

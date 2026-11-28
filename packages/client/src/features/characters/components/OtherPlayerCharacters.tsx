@@ -1,5 +1,5 @@
 import { folderAncestry, isInFolder } from '@client/components/Explorer/paths';
-import { ContextMenu, type ContextMenuPosition } from '@client/components/Explorer/ContextMenu';
+import { type ContextMenuPosition } from '@client/components/Explorer/ContextMenu';
 import { ExplorerMessage, ExplorerSection } from '@client/components/Explorer/Explorer';
 import {
   canMoveInto,
@@ -8,27 +8,18 @@ import {
   type TreeItemPosition,
 } from '@client/components/Explorer/tree';
 import { useExplorerDrag } from '@client/components/Explorer/useExplorerDrag';
-import { DROP_TARGET_BACKGROUND, TreeRow } from '@client/components/Explorer/TreeRow';
+import {
+  DROP_TARGET_BACKGROUND,
+  focusAndSelectNameInput,
+  TreeRow,
+  useRenameInputStyles,
+} from '@client/components/Explorer/TreeRow';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { fetchSheetModule } from '@client/hooks/useSheetModule';
-import { FlatTree, MenuDivider, MenuItem } from '@fluentui/react-components';
-import {
-  ArrowDownloadRegular,
-  ArrowUploadRegular,
-  ClipboardPasteRegular,
-  CopyRegular,
-  CutRegular,
-  DeleteRegular,
-  FolderAddRegular,
-  OpenRegular,
-} from '@fluentui/react-icons';
+import { FlatTree, MenuItem } from '@fluentui/react-components';
+import { ArrowUploadRegular, ClipboardPasteRegular, FolderAddRegular } from '@fluentui/react-icons';
 import { Fragment, type KeyboardEvent, type MouseEvent, useRef, useState } from 'react';
-import {
-  type CharacterEntry,
-  useCharacterMutations,
-  useExportCharacter,
-  useImportCharacter,
-} from '../api/characters';
+import { type CharacterEntry, useCharacterMutations, useImportCharacter } from '../api/characters';
 import { useIsShownCharacter, useOpenCharacter } from '../hooks/useOpenCharacter';
 import { usePaste } from '../hooks/usePaste';
 import {
@@ -38,6 +29,7 @@ import {
   useCharacterTreeStore,
 } from '../stores/characterTree';
 import type { PasteTarget } from '../utils/clipboard';
+import { CharacterContextMenu } from './CharacterContextMenu';
 import { CharacterIcon } from './CharacterIcon';
 import { CharacterItemCreate } from './CharacterItemCreate';
 import { DeleteEntryDialog } from './DeleteEntryDialog';
@@ -242,10 +234,12 @@ function OtherPlayerItem({
       !!state.dropTarget.folder &&
       isInFolder(entry.path, state.dropTarget.folder),
   );
-  const roomId = useRoomId();
-  const exportCharacter = useExportCharacter(roomId);
   const [contextMenu, setContextMenu] = useState<ContextMenuPosition | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [isRenaming, setIsRenaming] = useState(false);
+  const inputClasses = useRenameInputStyles();
+  const treeItemRef = useRef<HTMLDivElement>(null);
+  const { rename } = useCharacterMutations(useRoomId());
   const { playerId } = owner;
   const target = { playerId, folder: getTargetFolder(entry) };
 
@@ -256,9 +250,16 @@ function OtherPlayerItem({
   const copy = () => store.getState().setClipboard({ action: 'copy', playerId, path: entry.path });
   const cut = () => store.getState().setClipboard({ action: 'cut', playerId, path: entry.path });
 
+  const commitRename = (value: string) => {
+    setIsRenaming(false);
+    const name = value.trim();
+    if (name && name !== entry.name) rename.mutate({ path: entry.path, name, playerId });
+  };
+
   const handleKeyDown = (event: KeyboardEvent) => {
     if (event.target !== event.currentTarget) return;
-    if (isShortcut(event, 'x')) cut();
+    if (event.key === 'F2' && entry.isFolder) setIsRenaming(true);
+    else if (isShortcut(event, 'x')) cut();
     else if (isShortcut(event, 'c')) copy();
     else if (isShortcut(event, 'v') && canPaste(target)) paste(target);
     else if (event.key === 'Enter' && !entry.isFolder) openSheet(false);
@@ -275,6 +276,7 @@ function OtherPlayerItem({
   return (
     <>
       <TreeRow
+        ref={treeItemRef}
         value={entry.path}
         parentValue={entry.parentPath ?? undefined}
         level={entry.level}
@@ -292,7 +294,7 @@ function OtherPlayerItem({
         data-character-item={entry.path}
         dropTarget={dropTarget}
         rowProps={{
-          draggable: true,
+          draggable: !isRenaming,
           title: entry.disabled
             ? t('characters.disabled.text', { module: entry.moduleId ?? '?' })
             : undefined,
@@ -302,74 +304,41 @@ function OtherPlayerItem({
         onContextMenu={handleContextMenu}
         onKeyDown={handleKeyDown}
       >
-        <span className="min-w-0 flex-1 truncate">{entry.name}</span>
+        {isRenaming ? (
+          <input
+            className={inputClasses.input}
+            type="text"
+            ref={focusAndSelectNameInput}
+            defaultValue={entry.name}
+            aria-label={t('characters.renameFolder', { name: entry.name })}
+            onClick={(event) => event.stopPropagation()}
+            onBlur={(event) => commitRename(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              event.stopPropagation();
+              if (event.key === 'Escape') event.currentTarget.value = entry.name;
+              if (event.key === 'Enter' || event.key === 'Escape') treeItemRef.current?.focus();
+            }}
+          />
+        ) : (
+          <span className="min-w-0 flex-1 truncate">{entry.name}</span>
+        )}
       </TreeRow>
-      <ContextMenu
+      <CharacterContextMenu
+        entry={entry}
         position={contextMenu}
         onClose={() => setContextMenu(null)}
-      >
-        {entry.isFolder ? (
-          <>
-            <NewCharacterMenuItems
-              onCreate={(moduleId) => createItem('character', entry.path, moduleId)}
-            />
-            <MenuItem
-              icon={<FolderAddRegular />}
-              onClick={() => createItem('folder', entry.path)}
-            >
-              {t('characters.newFolder')}
-            </MenuItem>
-            <MenuDivider />
-          </>
-        ) : (
-          <>
-            <MenuItem
-              icon={<OpenRegular />}
-              onClick={() => openSheet(false)}
-            >
-              {t('characters.open')}
-            </MenuItem>
-            <MenuItem
-              icon={<ArrowDownloadRegular />}
-              onClick={() => entry.id && exportCharacter.mutate(entry.id)}
-            >
-              {t('characters.export')}
-            </MenuItem>
-            <MenuDivider />
-          </>
-        )}
-        <MenuItem
-          icon={<CutRegular />}
-          secondaryContent={t('characters.shortcut.cut')}
-          onClick={cut}
-        >
-          {t('characters.cut')}
-        </MenuItem>
-        <MenuItem
-          icon={<CopyRegular />}
-          secondaryContent={t('characters.shortcut.copy')}
-          onClick={copy}
-        >
-          {t('characters.copy')}
-        </MenuItem>
-        {canPaste(target) && (
-          <MenuItem
-            icon={<ClipboardPasteRegular />}
-            secondaryContent={t('characters.shortcut.paste')}
-            onClick={() => paste(target)}
-          >
-            {t('characters.paste')}
-          </MenuItem>
-        )}
-        <MenuDivider />
-        <MenuItem
-          icon={<DeleteRegular />}
-          secondaryContent={t('characters.shortcut.delete')}
-          onClick={() => setDeleteDialogOpen(true)}
-        >
-          {t('common.delete')}
-        </MenuItem>
-      </ContextMenu>
+        canManage
+        canPaste={canPaste(target)}
+        onOpen={() => openSheet(false)}
+        onCreate={(itemType, moduleId) => createItem(itemType, entry.path, moduleId)}
+        onClipboard={(action) => {
+          if (action === 'cut') cut();
+          else if (action === 'copy') copy();
+          else paste(target);
+        }}
+        onDelete={() => setDeleteDialogOpen(true)}
+        onRename={() => setIsRenaming(true)}
+      />
       <DeleteEntryDialog
         item={entry}
         entries={entries}
