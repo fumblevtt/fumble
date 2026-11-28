@@ -18,7 +18,7 @@ import {
 import { DismissRegular, SendRegular } from '@fluentui/react-icons';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isOwnText, useEditMessage, useLocalChat, useSendMessage } from '../api/chat';
+import { useEditMessage, useLocalChat, useSendMessage } from '../api/chat';
 import { accept, type Member, suggest, type Suggestion } from '../utils/suggest';
 
 const INPUT_HEIGHT = 112;
@@ -213,10 +213,12 @@ export function ChatComposer() {
     // Only in an empty input, so it never replaces a draft.
     if (event.key === 'ArrowUp' && text === '' && !editing) {
       const messages = queryClient.getQueryData<ChatMessage[]>(queryKeys.room(roomId).chat);
-      const last = messages?.findLast((message) => isOwnText(message, me?.id));
-      if (last?.kind !== 'text') return;
+      const last = messages?.findLast((message) => message.playerId === me?.id);
+      if (!last) return;
       event.preventDefault();
-      setEditing(last);
+      // A roll is offered again as a new one, so rolling repeatedly is ↑ and Enter.
+      if (last.kind === 'roll') change(`/r ${last.formula}`);
+      else setEditing(last);
       return;
     }
     if (event.key !== 'Enter' || event.shiftKey) return;

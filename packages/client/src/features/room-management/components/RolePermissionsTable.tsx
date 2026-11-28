@@ -57,6 +57,10 @@ const PERMISSION_LABELS: Record<RolePermission, { label: string; description: st
     label: 'permissions.chat.label',
     description: 'permissions.chat.description',
   },
+  [RolePermission.RollDice]: {
+    label: 'permissions.rollDice.label',
+    description: 'permissions.rollDice.description',
+  },
 };
 
 const useStyles = makeStyles({

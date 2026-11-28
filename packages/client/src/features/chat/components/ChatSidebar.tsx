@@ -285,6 +285,7 @@ export function ChatSidebar() {
       <div
         ref={scrollRef}
         className={classes.messages}
+        data-selectable
         onScroll={(event) => {
           const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
           stickToEnd.current = scrollHeight - scrollTop - clientHeight < STICK_DISTANCE;

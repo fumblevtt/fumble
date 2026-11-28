@@ -8,6 +8,6 @@ export const dicePanel: SidePanel = {
   title: 'dice.title',
   icon: { active: <DiceIcon name="d20" />, inactive: <DiceIcon name="d20" /> },
   side: 'left',
-  isAvailable: ({ can }) => can(RolePermission.Chat),
+  isAvailable: ({ can }) => can(RolePermission.RollDice),
   render: () => <DicePanel />,
 };

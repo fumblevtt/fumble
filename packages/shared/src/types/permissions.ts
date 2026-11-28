@@ -7,7 +7,9 @@ export enum RolePermission {
   NavigateScenes = 'navigateScenes',
   CreateCharacters = 'createCharacters',
   Chat = 'chat',
+  RollDice = 'rollDice',
   ManageUsers = 'manageUsers',
+  /** Their own alias, color and image; language and theme are always theirs to change. */
   ManageSettings = 'manageSettings',
 }
 
@@ -19,14 +21,15 @@ export const ROLES = [
 ] as const;
 
 export const ROLE_PERMISSIONS = [
-  RolePermission.ShowPointer,
-  RolePermission.Ping,
-  RolePermission.Draw,
-  RolePermission.ManageSettings,
+  RolePermission.ManageUsers,
+  RolePermission.NavigateScenes,
   RolePermission.CreateCharacters,
   RolePermission.Chat,
-  RolePermission.NavigateScenes,
-  RolePermission.ManageUsers,
+  RolePermission.RollDice,
+  RolePermission.Draw,
+  RolePermission.ManageSettings,
+  RolePermission.Ping,
+  RolePermission.ShowPointer,
 ] as const;
 
 export type RolePermissions = Record<Permission, Record<RolePermission, boolean>>;
@@ -41,6 +44,7 @@ export const ROLE_PERMISSION_DEFAULTS: RolePermissions = {
     [RolePermission.ManageUsers]: true,
     [RolePermission.CreateCharacters]: true,
     [RolePermission.Chat]: true,
+    [RolePermission.RollDice]: true,
   },
   [Permission.Assistant]: {
     [RolePermission.ShowPointer]: true,
@@ -51,6 +55,7 @@ export const ROLE_PERMISSION_DEFAULTS: RolePermissions = {
     [RolePermission.ManageUsers]: true,
     [RolePermission.CreateCharacters]: true,
     [RolePermission.Chat]: true,
+    [RolePermission.RollDice]: true,
   },
   [Permission.Player]: {
     [RolePermission.ShowPointer]: true,
@@ -61,6 +66,7 @@ export const ROLE_PERMISSION_DEFAULTS: RolePermissions = {
     [RolePermission.ManageUsers]: false,
     [RolePermission.CreateCharacters]: true,
     [RolePermission.Chat]: true,
+    [RolePermission.RollDice]: true,
   },
   [Permission.Viewer]: {
     [RolePermission.ShowPointer]: false,
@@ -71,6 +77,7 @@ export const ROLE_PERMISSION_DEFAULTS: RolePermissions = {
     [RolePermission.ManageUsers]: false,
     [RolePermission.CreateCharacters]: false,
     [RolePermission.Chat]: false,
+    [RolePermission.RollDice]: false,
   },
 };
 

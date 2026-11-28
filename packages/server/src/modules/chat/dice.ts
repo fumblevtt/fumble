@@ -90,20 +90,31 @@ export type DiceResult = {
   dice: number[];
   total: number;
   dropped: number[];
+  /** Dice that rolled their maximum and added the one after them. */
+  exploded: number[];
 };
 
 export function rollDice(formula: string, roll: (sides: number) => number = rollDie): DiceResult {
   const parsed = parseDiceFormula(formula);
   const dice: number[] = [];
   const dropped: number[] = [];
+  const exploded: number[] = [];
   let total = parsed.modifier;
   for (const term of parsed.terms) {
     const termDice: number[] = [];
-    for (let die = 0; die < term.count; die += 1) termDice.push(roll(term.sides));
-    // shortcut: explosions stop once the whole roll has MAX_DICE dice; fine for game use.
-    for (let at = 0; term.explode && at < termDice.length; at += 1) {
-      if (termDice[at] === term.sides && dice.length + termDice.length < MAX_DICE) {
-        termDice.push(roll(term.sides));
+    for (let die = 0; die < term.count; die += 1) {
+      let value = roll(term.sides);
+      termDice.push(value);
+      // shortcut: explosions stop once the whole roll has MAX_DICE dice; fine for game use.
+      const unrolled = term.count - die - 1;
+      while (
+        term.explode &&
+        value === term.sides &&
+        dice.length + termDice.length + unrolled < MAX_DICE
+      ) {
+        exploded.push(dice.length + termDice.length - 1);
+        value = roll(term.sides);
+        termDice.push(value);
       }
     }
     const termDropped = new Set(term.keep ? droppedDice(termDice, term.keep) : []);
@@ -113,5 +124,5 @@ export function rollDice(formula: string, roll: (sides: number) => number = roll
     });
     dice.push(...termDice);
   }
-  return { dice, total, dropped };
+  return { dice, total, dropped, exploded };
 }

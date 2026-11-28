@@ -7,6 +7,7 @@ import {
   UnauthorizedError,
 } from '@server/exceptions';
 import { cleanupTestStorage, createRoomFixture, getTestDatabase } from '@server/test/helpers';
+import { PermissionService } from '@server/modules/permission/service';
 import { ChatService } from './service';
 
 const db = getTestDatabase();
@@ -121,6 +122,29 @@ describe('ChatService', () => {
 
     ChatService.delete(me, text.id);
     expect(ChatService.list(me).map((message) => message.id)).toEqual([roll.id]);
+  });
+
+  test('chat allows /r, the dice panel needs its own permission', () => {
+    const { roomId } = createRoomFixture(db);
+    const userId = addPlayer(roomId, 'Agent');
+    const deny = (permission: string) => {
+      db.run('DELETE FROM role_permission');
+      db.query(
+        'INSERT INTO role_permission (room_id, role, permission, allowed) VALUES (?, ?, ?, 0)',
+      ).run(roomId, Permission.Player, permission);
+      PermissionService.clearCache();
+    };
+    const panelRoll = () => ChatService.roll({ roomId, userId }, { formula: '1d6', label: 'd6' });
+
+    deny('rollDice');
+    expect(panelRoll).toThrow(ForbiddenError);
+    expect(ChatService.send({ roomId, userId }, { text: '/r 1d6' }).kind).toBe('roll');
+
+    deny('chat');
+    expect(panelRoll().kind).toBe('roll');
+    expect(() => ChatService.send({ roomId, userId }, { text: '/r 1d6' })).toThrow(ForbiddenError);
+    db.run('DELETE FROM role_permission');
+    PermissionService.clearCache();
   });
 
   test('refuses players that are gone or may not chat', () => {

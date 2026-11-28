@@ -53,6 +53,15 @@ function migrate() {
     db.run(schema);
   }
 
+  // Rolling dice was part of chatting: rooms keep what they had allowed.
+  if (db.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version === 0) {
+    db.run(
+      `INSERT OR IGNORE INTO role_permission (room_id, role, permission, allowed)
+       SELECT room_id, role, 'rollDice', allowed FROM role_permission WHERE permission = 'chat'`,
+    );
+    db.run('PRAGMA user_version = 1');
+  }
+
   // Avatars moved from the room's folder to its avatars folder.
   const moved = db
     .query<{ room_id: string; avatar: string }, []>(

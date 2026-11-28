@@ -32,11 +32,11 @@ function store(roomId: string, message: ChatMessage): ChatMessage {
 }
 
 /** The player's current name: the session's copy goes stale when they are renamed. */
-function base(sender: Sender) {
+function base(sender: Sender, permission: RolePermission | null) {
   const player = PlayerService.getEntity(sender);
   if (!player) throw new UnauthorizedError();
-  if (!PermissionService.can(sender, RolePermission.Chat)) {
-    throw new ForbiddenError(`Not allowed: ${RolePermission.Chat}`);
+  if (permission && !PermissionService.can(sender, permission)) {
+    throw new ForbiddenError(`Not allowed: ${permission}`);
   }
   return {
     id: crypto.randomUUID(),
@@ -131,7 +131,11 @@ export abstract class ChatService {
     if (!message) throw new BadRequestError('Message is empty');
     const command = /^\/r(?:oll)?\s+(.+)$/i.exec(message);
     if (command?.[1]) {
-      return this.roll(sender, { formula: command[1], label: command[1], characterId, whisper });
+      return this.roll(
+        sender,
+        { formula: command[1], label: command[1], characterId, whisper },
+        RolePermission.Chat,
+      );
     }
     const whisperTo = WHISPER.exec(message);
     if (whisperTo) {
@@ -141,26 +145,40 @@ export abstract class ChatService {
       const text = whisperTo[2]?.trim();
       if (!text) throw new BadRequestError('Message is empty');
       const recipients = recipientsOf(sender.roomId, names);
-      return store(sender.roomId, { ...base(sender), kind: 'text', text, recipients });
+      return store(sender.roomId, {
+        ...base(sender, RolePermission.Chat),
+        kind: 'text',
+        text,
+        recipients,
+      });
     }
     // Sent as is, a mistyped whisper would reach everyone.
     if (/^\/w(?:hisper)?(?:\s|$)/i.test(message)) {
       throw new BadRequestError('Put the names in brackets: /w [Name] message');
     }
-    return store(sender.roomId, { ...base(sender), kind: 'text', text: message });
+    return store(sender.roomId, {
+      ...base(sender, RolePermission.Chat),
+      kind: 'text',
+      text: message,
+    });
   }
 
-  static roll(sender: Sender, request: RollRequest): Roll {
+  /** A character sheet may always roll; the dice panel needs its own permission. */
+  static roll(
+    sender: Sender,
+    request: RollRequest,
+    permission = request.characterId ? null : RolePermission.RollDice,
+  ): Roll {
     if (
       new TextEncoder().encode(JSON.stringify(request.data ?? {})).byteLength > MAX_ROLL_DATA_BYTES
     ) {
       throw new BadRequestError('Roll data is too large');
     }
-    const from = base(sender);
+    const from = base(sender, permission);
     const character = request.characterId
       ? CharacterService.get(sender.roomId, request.characterId, sender.userId)
       : null;
-    const { dice, total, dropped } = rollDice(request.formula);
+    const { dice, total, dropped, exploded } = rollDice(request.formula);
     const roll: Roll = {
       ...from,
       ...(character ? { characterId: character.id, characterName: character.name } : {}),
@@ -171,6 +189,7 @@ export abstract class ChatService {
       dice,
       total,
       ...(dropped.length ? { dropped } : {}),
+      ...(exploded.length ? { exploded } : {}),
       ...(request.data ? { data: request.data } : {}),
       ...(request.whisper ? { whisper: true } : {}),
     };

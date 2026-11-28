@@ -24,6 +24,8 @@ export type Roll = MessageBase & {
   dice: number[];
   total: number;
   dropped?: number[];
+  /** Dice that rolled their maximum; each is followed by the die it added. */
+  exploded?: number[];
   moduleId?: string;
   data?: JsonObject;
 };

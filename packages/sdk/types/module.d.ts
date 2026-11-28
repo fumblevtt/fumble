@@ -16,7 +16,7 @@ export type ChatRollProps<T = unknown> = {
     children: ReactNode;
     sheet?: {
         data: T;
-        onChange(update: (current: T) => T): void;
+        onChange(this: void, update: (current: T) => T): void;
         roll: SheetProps<T>['roll'];
     };
 };

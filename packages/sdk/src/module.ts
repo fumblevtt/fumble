@@ -21,7 +21,7 @@ export type ChatRollProps<T = unknown> = {
   sheet?: {
     data: T;
     // A method, so a ChatRoll typed as plain ChatRollProps still fits any module's data.
-    onChange(update: (current: T) => T): void;
+    onChange(this: void, update: (current: T) => T): void;
     roll: SheetProps<T>['roll'];
   };
 };

@@ -83,6 +83,8 @@ function UserSettingsBody({ user, onClose }: { user: SettingsUser; onClose: () =
   const updateSettings = useUpdatePlayerSettings(roomId);
   const paletteRgb = usePaletteRgb();
   const isSelf = user.id === me?.id;
+  const can = useCan(roomId);
+  const editsProfile = !isSelf || can(RolePermission.ManageSettings);
 
   const [draft, setDraft] = useState<Draft>(() => ({
     alias: user.alias ?? '',
@@ -98,6 +100,11 @@ function UserSettingsBody({ user, onClose }: { user: SettingsUser; onClose: () =
   }, [pickedImageUrl]);
 
   const save = () => {
+    if (!editsProfile) {
+      void i18n.changeLanguage(draft.language);
+      onClose();
+      return;
+    }
     updateSettings.mutate(
       {
         userId: isSelf ? undefined : user.id,
@@ -128,7 +135,7 @@ function UserSettingsBody({ user, onClose }: { user: SettingsUser; onClose: () =
         <AvatarProfile
           preview={preview}
           image={image}
-          disabled={updateSettings.isPending}
+          disabled={updateSettings.isPending || !editsProfile}
           onImageChange={(avatar) => setDraft({ ...draft, avatar })}
         />
         <div className={classes.fields}>
@@ -137,6 +144,7 @@ function UserSettingsBody({ user, onClose }: { user: SettingsUser; onClose: () =
             hint={isSelf ? t('settings.alias.hint') : t('users.settings.aliasHint')}
           >
             <Input
+              disabled={!editsProfile}
               value={draft.alias}
               placeholder={user.name}
               maxLength={100}
@@ -149,6 +157,7 @@ function UserSettingsBody({ user, onClose }: { user: SettingsUser; onClose: () =
             hint={isSelf ? t('settings.color.hint') : t('users.settings.colorHint')}
           >
             <UserColorField
+              disabled={!editsProfile}
               color={draft.color}
               defaultRgb={paletteRgb(nameColor(user.name))}
               onChange={(color) => setDraft({ ...draft, color })}
@@ -229,7 +238,7 @@ export function useUserSettings() {
   const store = useUserSettingsStore();
   const canEdit = (user: { id: string; permission: Permission }) => {
     if (!me) return false;
-    if (user.id === me.id) return can(RolePermission.ManageSettings);
+    if (user.id === me.id) return true;
     return (
       can(RolePermission.ManageUsers) &&
       (user.permission !== Permission.Gamemaster || me.permission === Permission.Gamemaster)

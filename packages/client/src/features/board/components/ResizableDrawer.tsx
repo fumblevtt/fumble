@@ -164,8 +164,9 @@ export function ResizableDrawer({
           position={side === 'left' ? 'start' : 'end'}
           className={classes.drawer}
           onMouseDown={(e) => {
-            // Prevented mousedown stops Firefox's native drag, but fields need it to focus and textareas to resize.
-            const keep = '[draggable="true"], input, textarea, select, [contenteditable="true"]';
+            // Prevented mousedown stops Firefox's native drag, but fields need it to focus and textareas to resize, and text to be selected.
+            const keep =
+              '[draggable="true"], input, textarea, select, [contenteditable="true"], [data-selectable]';
             if (!(e.target as Element).closest(keep)) e.preventDefault();
           }}
         >

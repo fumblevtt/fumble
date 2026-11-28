@@ -25,7 +25,7 @@ describe('parseDiceFormula', () => {
   });
 
   test('accepts a constant, e.g. a fixed SAN loss', () => {
-    expect(rollDice('3')).toEqual({ dice: [], total: 3, dropped: [] });
+    expect(rollDice('3')).toEqual({ dice: [], total: 3, dropped: [], exploded: [] });
   });
 
   test('rejects malformed terms and limits', () => {
@@ -62,31 +62,41 @@ describe('parseDiceFormula', () => {
       dice: [2, 6, 5],
       total: 12,
       dropped: [0],
+      exploded: [],
     });
     expect(rollDice('3d6kl2', rolls([2, 6, 2]))).toEqual({
       dice: [2, 6, 2],
       total: 4,
       dropped: [1],
+      exploded: [],
     });
     expect(rollDice('1d4 + 2d6kh', rolls([3, 1, 4]))).toEqual({
       dice: [3, 1, 4],
       total: 7,
       dropped: [1],
+      exploded: [],
     });
-    expect(rollDice('2d6', rolls([3, 4]))).toEqual({ dice: [3, 4], total: 7, dropped: [] });
+    expect(rollDice('2d6', rolls([3, 4]))).toEqual({
+      dice: [3, 4],
+      total: 7,
+      dropped: [],
+      exploded: [],
+    });
   });
 
-  test('exploding dice roll again on the maximum, and keep applies to all of them', () => {
+  test('exploding dice roll again on the maximum, right after the die, and keep applies to all', () => {
     const rolls = (values: number[]) => () => values.shift() ?? 1;
-    expect(rollDice('2d6!', rolls([6, 3, 6, 2]))).toEqual({
-      dice: [6, 3, 6, 2],
+    expect(rollDice('2d6!', rolls([6, 6, 1, 4]))).toEqual({
+      dice: [6, 6, 1, 4],
       total: 17,
       dropped: [],
+      exploded: [0, 1],
     });
     expect(rollDice('2d6!kh1', rolls([6, 3, 4]))).toEqual({
       dice: [6, 3, 4],
       total: 6,
       dropped: [1, 2],
+      exploded: [0],
     });
   });
 

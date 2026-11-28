@@ -24,6 +24,10 @@ import { useTranslation } from 'react-i18next';
 // Without an avatar, only the "below" layout stacks the two lines; it centers them otherwise.
 const useStyles = makeStyles({
   persona: { justifyItems: 'start' },
+  exploded: {
+    color: tokens.colorPaletteMarigoldForeground2,
+    fontWeight: tokens.fontWeightSemibold,
+  },
   text: {
     fontSize: tokens.fontSizeBase300,
     lineHeight: tokens.lineHeightBase300,
@@ -168,14 +172,28 @@ function SheetChatRoll({
 }
 
 function DiceTotal({ roll }: { roll: Roll }) {
+  const classes = useStyles();
+  const { t } = useTranslation();
   return (
     <>
-      {roll.dice.map((die, index) => (
-        <Fragment key={index}>
-          {index > 0 && ' + '}
-          {roll.dropped?.includes(index) ? <s>{die}</s> : die}
-        </Fragment>
-      ))}{' '}
+      {roll.dice.map((die, index) => {
+        const value = roll.dropped?.includes(index) ? <s>{die}</s> : die;
+        return (
+          <Fragment key={index}>
+            {index > 0 && ' + '}
+            {roll.exploded?.includes(index) ? (
+              <Tooltip
+                content={t('chat.exploded')}
+                relationship="description"
+              >
+                <span className={classes.exploded}>{value}!</span>
+              </Tooltip>
+            ) : (
+              value
+            )}
+          </Fragment>
+        );
+      })}{' '}
       = <strong>{roll.total}</strong>
     </>
   );
