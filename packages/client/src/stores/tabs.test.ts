@@ -32,3 +32,21 @@ test('pinned tabs stay left of the others, after the locked one; new tabs open a
   state().arrange(isLocked);
   expect(keys()).toEqual(['scene:live', 'note:b', 'note:c', 'note:d', 'note:a']);
 });
+
+test('activating another scene puts it in the locked tab of the one before, once', () => {
+  const store = createTabsStore('room');
+  const state = () => store.getState();
+  const keys = () => state().tabs.map(tabKey);
+  state().open('scene', 'live', { preview: false });
+  state().open('note', 'a', { preview: false });
+  state().open('scene', 'next', { preview: false });
+
+  expect(state().swapScene('live', 'next')).toBe(false);
+  expect(keys()).toEqual(['scene:next', 'note:a']);
+  expect(state().activeKey).toBe('scene:next');
+
+  state().activate('scene:next');
+  expect(state().swapScene('next', 'other')).toBe(true);
+  expect(keys()).toEqual(['scene:other', 'note:a']);
+  expect(state().activeKey).toBe('scene:other');
+});

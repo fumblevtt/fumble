@@ -196,10 +196,18 @@ export function TabBar() {
     tab.kind === 'scene' && (!choosesScenes || tab.id === playersSceneId);
   const isPinned = (tab: Tab) => isLocked(tab) || !!tab.pinned;
 
+  const lockedSceneId = useRef<string>(undefined);
+  const showLockedScene = useEffectEvent((sceneId: string) => showScene(sceneId));
   useEffect(() => {
     if (!choosesScenes || !playersSceneId) return;
     const state = tabsStore.getState();
     const key = tabKey({ kind: 'scene', id: playersSceneId });
+    // The players' scene keeps its locked tab: activating another scene replaces it there.
+    const previous = lockedSceneId.current;
+    lockedSceneId.current = playersSceneId;
+    if (previous && previous !== playersSceneId && state.swapScene(previous, playersSceneId)) {
+      showLockedScene(playersSceneId);
+    }
     state.open('scene', playersSceneId, { preview: false, activate: false });
     state.arrange((tab) => tabKey(tab) === key);
   }, [choosesScenes, playersSceneId, tabsStore]);

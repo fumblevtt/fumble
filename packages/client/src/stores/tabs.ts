@@ -22,6 +22,8 @@ export type TabsState = {
 
   open: (kind: TabKind, id: string, options?: OpenOptions) => void;
   replaceScene: (sceneId: string) => void;
+  /** Puts the scene where the tab of another scene was; returns whether that tab was shown. */
+  swapScene: (fromSceneId: string, toSceneId: string) => boolean;
   activate: (key: string, options?: { focus?: boolean }) => void;
   takeFocus: (key: string) => boolean;
   keep: (key: string) => void;
@@ -99,6 +101,21 @@ export function createTabsStore(roomId: string): StoreApi<TabsState> {
           const active = tabs.find((other) => tabKey(other) === activeKey);
           const shown = !active || active.kind === 'scene' ? tabKey(tab) : activeKey;
           set({ tabs: [tab, ...tabs.filter((other) => other.kind !== 'scene')], activeKey: shown });
+        },
+        swapScene: (fromSceneId, toSceneId) => {
+          const from = tabKey({ kind: 'scene', id: fromSceneId });
+          const to = tabKey({ kind: 'scene', id: toSceneId });
+          const { tabs, activeKey } = get();
+          if (!tabs.some((tab) => tabKey(tab) === from)) return false;
+          set({
+            tabs: tabs
+              .filter((tab) => tabKey(tab) !== to)
+              .map((tab) =>
+                tabKey(tab) === from ? { kind: 'scene', id: toSceneId, preview: false } : tab,
+              ),
+            activeKey: activeKey === from ? to : activeKey,
+          });
+          return activeKey === from;
         },
         activate: (activeKey, { focus = false } = {}) =>
           set(focus ? { activeKey, focusKey: activeKey } : { activeKey }),

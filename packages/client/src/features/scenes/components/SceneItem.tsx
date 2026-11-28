@@ -3,6 +3,7 @@ import { userAvatarProps } from '@client/utils/userAppearance';
 import { fullName } from '@fumblevtt/shared';
 import { playerClient } from '@client/api/clients/player';
 import { useIsRoomAdmin } from '@client/api/permissions';
+import { roomQueryOptions, useRoom } from '@client/api/room/useRoom';
 import { useRoomUsers } from '@client/api/room/useRoomUsers';
 import { queryKeys } from '@client/api/queryKeys';
 import { useSceneItems } from '@client/features/scenes/api/scenes';
@@ -192,10 +193,19 @@ export function SceneItem(props: SceneItemProps) {
     onSettled: refreshScenes,
   });
 
+  const activeSceneId = useRoom(roomId).data?.activeSceneId;
   const activateScene = useMutation({
     mutationKey: mutationKeys.room(roomId).scenes.activate,
     mutationFn: async () => room.scenes({ sceneId: item.id }).activate.post(),
-    onSuccess: () => openScene(item.id, { preview: false }),
+    onSuccess: () => {
+      // All at once, so the tab bar shows it in one render: the locked tab only changes its title.
+      queryClient.setQueryData(
+        roomQueryOptions(roomId).queryKey,
+        (current) => current && { ...current, activeSceneId: item.id },
+      );
+      if (activeSceneId) tabs.getState().swapScene(activeSceneId, item.id);
+      openScene(item.id, { preview: false });
+    },
   });
 
   // Enter and Escape both end up here via blur.

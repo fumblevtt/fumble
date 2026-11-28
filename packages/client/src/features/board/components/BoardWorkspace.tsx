@@ -61,6 +61,7 @@ const useStyles = makeStyles({
   loading: {
     position: 'absolute',
     inset: 0,
+    zIndex: 2,
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -298,60 +299,73 @@ export function BoardWorkspace({ activeLayer }: { activeLayer: Layers }) {
               <span>{t('board.loadFailed')}</span>
               <Button onClick={() => void refetch()}>{t('common.refresh')}</Button>
             </div>
-          ) : !user || !sceneId ? (
+          ) : !user ? (
             <Spinner
               className={classes.loading}
               label={t('common.loading')}
             />
           ) : (
-            mountedSceneIds.map((id) => {
-              const isShown = id === sceneId;
-              return (
-                <div
-                  key={id}
-                  className={mergeClasses(classes.sceneLayer, !isShown && classes.hiddenScene)}
-                  onDragOverCapture={
-                    isShown && isAdmin ? tokenPlacement.onTokenDragOver : undefined
-                  }
-                  onDropCapture={isShown && isAdmin ? tokenPlacement.onTokenDrop : undefined}
-                >
-                  <ExcalidrawPlus
-                    plugins={plugins}
-                    onReady={(ready) => setEditors((prev) => ({ ...prev, [id]: ready }))}
-                    // Changes go to the scene the socket is in: the shown one.
-                    onElementsChange={isShown ? sync.onElementsChange : undefined}
-                    onElementsLive={isShown ? sync.onElementsLive : undefined}
-                    onFilesChange={isShown ? sync.onFilesChange : undefined}
-                    // Read once on mount, so built only then; the snapshot is applied again once the editor is ready.
-                    initialData={() => ({
-                      elements: isShown
-                        ? state.elements.map((element) => plugins.toBoard(structuredClone(element)))
-                        : [],
-                      files: isShown
-                        ? { ...state.files, ...indexTokenFiles(tokenFiles) }
-                        : undefined,
-                      appState: {
-                        name: t('board.sceneName', { roomId }),
-                        gridSize: 50,
-                        ...(isShown ? settings.sceneSettings : DEFAULT_SCENE_SETTINGS),
-                        ...(isAdmin && {
-                          stats: { open: true, panels: STATS_PANELS.generalStats },
-                        }),
-                      },
-                      scrollToContent: true,
-                    })}
+            <>
+              {/* Over the scenes, not instead of them: unmounted, they would be shown again from scratch. */}
+              {!sceneId && (
+                <Spinner
+                  className={classes.loading}
+                  label={t('common.loading')}
+                />
+              )}
+              {mountedSceneIds.map((id) => {
+                const isShown = id === sceneId;
+                return (
+                  <div
+                    key={id}
+                    className={mergeClasses(classes.sceneLayer, !isShown && classes.hiddenScene)}
+                    onDragOverCapture={
+                      isShown && isAdmin ? tokenPlacement.onTokenDragOver : undefined
+                    }
+                    onDropCapture={isShown && isAdmin ? tokenPlacement.onTokenDrop : undefined}
                   >
-                    <MainMenu>
-                      <MainMenu.DefaultItems.LoadScene />
-                      <MainMenu.DefaultItems.SaveAsImage />
-                      <MainMenu.DefaultItems.ClearCanvas />
-                      <MainMenu.DefaultItems.Export />
-                      <ToggleTheme />
-                    </MainMenu>
-                  </ExcalidrawPlus>
-                </div>
-              );
-            })
+                    <ExcalidrawPlus
+                      plugins={plugins}
+                      onReady={(ready) => setEditors((prev) => ({ ...prev, [id]: ready }))}
+                      // Changes go to the scene the socket is in: the shown one.
+                      onElementsChange={isShown ? sync.onElementsChange : undefined}
+                      onElementsLive={isShown ? sync.onElementsLive : undefined}
+                      onFilesChange={isShown ? sync.onFilesChange : undefined}
+                      // Read once on mount, so built only then; the snapshot is applied again once the editor is ready.
+                      initialData={() => ({
+                        elements:
+                          isShown && state
+                            ? state.elements.map((element) =>
+                                plugins.toBoard(structuredClone(element)),
+                              )
+                            : [],
+                        files:
+                          isShown && state
+                            ? { ...state.files, ...indexTokenFiles(tokenFiles) }
+                            : undefined,
+                        appState: {
+                          name: t('board.sceneName', { roomId }),
+                          gridSize: 50,
+                          ...(isShown ? settings.sceneSettings : DEFAULT_SCENE_SETTINGS),
+                          ...(isAdmin && {
+                            stats: { open: true, panels: STATS_PANELS.generalStats },
+                          }),
+                        },
+                        scrollToContent: true,
+                      })}
+                    >
+                      <MainMenu>
+                        <MainMenu.DefaultItems.LoadScene />
+                        <MainMenu.DefaultItems.SaveAsImage />
+                        <MainMenu.DefaultItems.ClearCanvas />
+                        <MainMenu.DefaultItems.Export />
+                        <ToggleTheme />
+                      </MainMenu>
+                    </ExcalidrawPlus>
+                  </div>
+                );
+              })}
+            </>
           )}
 
           <UserPings
