@@ -91,20 +91,6 @@ describe('RoomStore', () => {
       expect(scene.files['file-1']).toEqual(file);
     });
 
-    test('gives files saved without an id the id they are stored under', async () => {
-      const { roomId, sceneId } = createRoomFixture(db);
-      const { id: _id, created: _created, ...withoutId } = makeFile('file-2');
-      await copyTestSceneToStorage(roomId, sceneId, { files: { 'file-2': withoutId } });
-
-      const scene = await RoomStore.loadScene({ roomId, sceneId });
-
-      expect(scene.files['file-2']).toEqual({
-        ...withoutId,
-        id: 'file-2',
-        created: expect.any(Number),
-      } as never);
-    });
-
     test('defaults to empty collections when file has no elements or files', async () => {
       const { roomId, sceneId } = createRoomFixture(db);
       await copyTestSceneToStorage(roomId, sceneId, { elements: [], files: {} });

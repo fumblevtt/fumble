@@ -8,7 +8,6 @@ import {
   type TokenLibraryEntry,
 } from '@fumblevtt/shared';
 import { PlayerAuthentication } from '@server/auth/player';
-import { STORAGE } from '@server/config/storage';
 import { SceneService } from '@server/modules/scene/service';
 import { TokenLibrary } from '@server/storage/token-library';
 import { _clearRoomStateForTesting, RoomStore } from '@server/store/rooms';
@@ -21,8 +20,7 @@ import {
 } from '@server/test/helpers';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import Elysia from 'elysia';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { TokensController } from './index';
 import { TokenService } from './service';
 
@@ -155,68 +153,6 @@ describe('room token library', () => {
       const saved = readFileSync(SceneService.getFilePathById({ roomId, sceneId: id }), 'utf8');
       expect(saved).toContain('"templateId": null');
     }
-  });
-
-  test('migrates only placed avatar tokens and freezes their portrait, color and name', async () => {
-    const avatarPath = STORAGE.getAvatarPath(roomId, 'legacy.png');
-    mkdirSync(dirname(avatarPath), { recursive: true });
-    const image = Buffer.from(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==',
-      'base64',
-    );
-    writeFileSync(avatarPath, image);
-    db.query('UPDATE player SET avatar = ?, alias = ?, color = ? WHERE id = ?').run(
-      'legacy.png',
-      'Hero',
-      '#123456',
-      ownerId,
-    );
-    const legacy = {
-      ...placed(TokenService.create(roomId, { name: 'Unused', token: goblin })),
-      fileId: `token:${ownerId}`,
-      customData: { ownerId, layerId: 'token' },
-    };
-    await copyTestSceneToStorage(roomId, sceneId, { elements: [legacy], files: {} });
-    const first = await RoomStore.getSceneContent({ roomId, sceneId });
-    const migrated = first.elements[0]?.customData.token;
-    expect(migrated?.appearance).toMatchObject({
-      name: 'Hero',
-      ringColor: '#123456',
-      image: `data:image/png;base64,${image.toString('base64')}`,
-    });
-    db.query('UPDATE player SET avatar = NULL, alias = ?, color = ? WHERE id = ?').run(
-      'Changed',
-      '#ffffff',
-      ownerId,
-    );
-    _clearRoomStateForTesting();
-    const second = await RoomStore.getSceneContent({ roomId, sceneId });
-    expect(second.elements[0]?.customData.token).toEqual(migrated);
-    expect((await TokenLibrary.list(roomId)).filter((entry) => entry.name === 'Hero')).toHaveLength(
-      1,
-    );
-  });
-
-  test('migrates avatar tokens of players whose portrait is missing without a portrait', async () => {
-    const playerId = crypto.randomUUID();
-    db.query(
-      'INSERT INTO player (id, room_id, name, permission, avatar) VALUES (?, ?, ?, ?, ?)',
-    ).run(playerId, roomId, 'Goblin', Permission.Player, 'gone.png');
-    TokenService.create(roomId, { name: 'goblin', token: goblin });
-    const legacy = {
-      ...placed(TokenService.create(roomId, { name: 'Unused', token: goblin })),
-      fileId: `token:${playerId}`,
-      customData: { ownerId: playerId, layerId: 'token' },
-    };
-    await copyTestSceneToStorage(roomId, sceneId, { elements: [legacy], files: {} });
-
-    const content = await RoomStore.getSceneContent({ roomId, sceneId });
-    expect(content.elements[0]?.customData.token?.appearance).toMatchObject({
-      name: 'Goblin copy',
-      image: null,
-    });
-    const template = TokenLibrary.get(roomId, `legacy-${playerId}`);
-    expect(template).toMatchObject({ playerId, image: null });
   });
 
   test('detaches tokens whose template file was deleted outside the app', async () => {

@@ -65,11 +65,6 @@ function createNotesStore(roomId: string): StoreApi<NotesState> {
         name: `NOTES_TREE:${roomId}`,
         version: 2,
         partialize: (state) => ({ openFolders: state.openFolders }),
-        // Version 0 stored database ids.
-        migrate: (persisted, version) =>
-          version === 1
-            ? { openFolders: (persisted as NotesState).openFolders ?? [] }
-            : { openFolders: [] },
       },
     ),
   );

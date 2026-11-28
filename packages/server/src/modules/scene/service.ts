@@ -50,7 +50,7 @@ const tree = createFileTree({
         .all({ $roomId: roomId })
         .map((scene) => ({
           id: scene.id,
-          file: STORAGE.getSceneFilePathForContent(roomId, scene.name, scene.filePath),
+          file: STORAGE.getSceneFileByPath(roomId, scene.filePath),
         })),
     insert: (roomId, { id, file, name }) => {
       db.query(
@@ -114,7 +114,7 @@ export abstract class SceneService {
   static getFilePathById({ roomId, sceneId }: { roomId: string; sceneId: string }) {
     const scene = this.getEntityById({ sceneId, roomId });
     if (!scene) throw new ResourceNotFoundError();
-    return STORAGE.getSceneFilePathForContent(scene.room_id, scene.name, scene.filePath);
+    return STORAGE.getSceneFileByPath(scene.room_id, scene.filePath);
   }
 
   static async getContentById({ roomId, sceneId }: { roomId: string; sceneId: string }) {

@@ -56,16 +56,6 @@ function ensureScene(roomId: string, sceneId: string) {
   return room.scenes[sceneId];
 }
 
-/** Excalidraw finds files by id; older files (e.g. pasted images) were stored without one. */
-function withFileIds(files: BinaryFiles): BinaryFiles {
-  return Object.fromEntries(
-    Object.entries(files).map(([id, file]) => [
-      id,
-      { ...file, id: file.id ?? id, created: file.created ?? Date.now() } as BinaryFiles[string],
-    ]),
-  );
-}
-
 function serializeScene(scene: SceneData) {
   return {
     type: 'excalidraw',
@@ -95,7 +85,7 @@ export abstract class RoomStore {
           TokenLibrary.project(roomId, element),
         );
         target.elements = Object.fromEntries(elements.map((element) => [element.id, element]));
-        target.files = withFileIds(content.files ?? {});
+        target.files = content.files ?? {};
         const gridStep = content.appState?.gridStep;
         target.settings = {
           gridModeEnabled: content.appState?.gridModeEnabled === true,

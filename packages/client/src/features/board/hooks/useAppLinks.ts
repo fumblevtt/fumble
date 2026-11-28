@@ -8,7 +8,7 @@ import type { ExcalidrawImperativeAPI, ExcalidrawProps } from '@excalidraw/excal
 import { parseAppLink, WebsocketEvents } from '@fumblevtt/shared';
 import { useEffect, useRef } from 'react';
 
-const ELEMENT_LINK_PATH = /^\/room\/([^/]+)(?:\/scene\/([^/]+))?\/?$/;
+const ELEMENT_LINK_PATH = /^\/room\/([^/]+)\/scene\/([^/]+)\/?$/;
 
 export function useAppLinks({
   sceneId,
@@ -39,12 +39,11 @@ export function useAppLinks({
     return true;
   };
 
-  /** Links copied from a scene name it; links without one, e.g. copied by older versions, mean the shown scene. */
   const elementLinkScene = (link: string) => {
     if (!isElementLink(link)) return null;
     const match = ELEMENT_LINK_PATH.exec(new URL(link).pathname);
     if (match?.[1] !== roomId) return null;
-    return match[2] ?? sceneId ?? null;
+    return match[2] ?? null;
   };
 
   const pendingElementLink = useRef<{ sceneId: string; link: string } | null>(null);

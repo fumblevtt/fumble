@@ -87,21 +87,10 @@ describe('getRoomFilePath', () => {
   });
 });
 
-describe('getSceneFilePathForContent', () => {
-  test('returns default scene path when filePath is /', () => {
-    const p = STORAGE.getSceneFilePathForContent('r1', 's1', '/');
-    expect(p).toEndWith('r1/scenes/s1.excalidraw');
-    expect(p).toBe(STORAGE.getSceneFilePath('r1', 's1'));
-  });
-
-  test('returns path with subpath when filePath is not root', () => {
-    const p = STORAGE.getSceneFilePathForContent('r1', 's1', 'sub/leaf');
-    expect(p).toEndWith('r1/scenes/sub/leaf/s1.excalidraw');
-    expect(p).toContain(STORAGE.getRootDir());
-  });
-
-  test('uses the complete path when filePath includes a scene file', () => {
-    const p = STORAGE.getSceneFilePathForContent('r1', 's1', '/sub/leaf/s1.excalidraw');
-    expect(p).toEndWith('r1/scenes/sub/leaf/s1.excalidraw');
+describe('getSceneFileByPath', () => {
+  test("resolves a row's path inside the room's scenes folder", () => {
+    expect(STORAGE.getSceneFileByPath('r1', '/sub/leaf/s1.excalidraw')).toBe(
+      STORAGE.resolve('r1', 'scenes', 'sub', 'leaf', 's1.excalidraw'),
+    );
   });
 });

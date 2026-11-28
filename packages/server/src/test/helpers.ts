@@ -55,7 +55,7 @@ export function createRoomFixture(
       sceneId,
       roomId,
       'Default Scene',
-      '/',
+      '/Default Scene.excalidraw',
     );
     db.query(
       `INSERT INTO room (id, owner_id, active_scene_id, name, created_by, updated_by) VALUES (?, ?, ?, ?, ?, ?)`,
@@ -132,7 +132,7 @@ export async function copyTestSceneToStorage(
     )
     .get({ $id: sceneId, $roomId: roomId });
   const destPath = scene
-    ? STORAGE.getSceneFilePathForContent(roomId, scene.name, scene.filePath)
+    ? STORAGE.getSceneFileByPath(roomId, scene.filePath)
     : STORAGE.getSceneFilePath(roomId, sceneId);
   mkdirSync(join(destPath, '..'), { recursive: true });
   copyFileSync(TEST_SCENE_ASSET, destPath);

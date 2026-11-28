@@ -15,12 +15,7 @@ const originalLocalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localS
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: localStorage });
 Object.defineProperty(globalThis, 'window', { configurable: true, value: { localStorage } });
-storage.set(
-  'SCENES_DRAWER',
-  JSON.stringify({ state: { active: 'audio', last: 'audio', width: 320 }, version: 1 }),
-);
 const { panelsIn, useDrawerStore } = await import('./drawer');
-const migratedDrawerState = useDrawerStore.getState();
 
 afterAll(() => {
   if (originalLocalStorage) Object.defineProperty(globalThis, 'localStorage', originalLocalStorage);
@@ -37,17 +32,6 @@ const registered = [
   { id: 'chat', side: 'right' as const },
 ];
 
-test('migrates the previous drawer selection and width to the left side', () => {
-  expect(migratedDrawerState).toMatchObject({
-    leftPanels: [],
-    rightPanels: [],
-    leftActive: 'audio',
-    leftOpen: true,
-    width: 320,
-    rightWidth: null,
-  });
-});
-
 test('shows panels new since a saved layout where they start out', async () => {
   storage.set(
     'SCENES_DRAWER',
@@ -62,7 +46,7 @@ test('shows panels new since a saved layout where they start out', async () => {
         width: 300,
         rightWidth: null,
       },
-      version: 2,
+      version: 3,
     }),
   );
   await useDrawerStore.persist.rehydrate();

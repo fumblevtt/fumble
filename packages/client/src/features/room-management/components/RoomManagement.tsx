@@ -275,11 +275,11 @@ export function RoomManagement(props: RoomManagementProps) {
                                           validationState={
                                             field.state.meta.isValid ? 'none' : 'error'
                                           }
-                                          validationMessage={
-                                            field.state.meta.errors.join(', ') ||
-                                            (saved?.alias
+                                          validationMessage={field.state.meta.errors.join(', ')}
+                                          hint={
+                                            saved?.alias
                                               ? t('users.alias', { alias: saved.alias })
-                                              : undefined)
+                                              : undefined
                                           }
                                         >
                                           <Input

@@ -1,10 +1,8 @@
 import {
-  createPlayerTokenTemplate,
   DEFAULT_CROP,
   DEFAULT_TOKEN,
   displayName,
   type LayeredElement,
-  Permission,
   type TokenLibraryEntry,
   type TokenTemplate,
   tokenAppearance,
@@ -137,7 +135,7 @@ export abstract class TokenLibrary {
 
   static project(roomId: string, element: LayeredElement): LayeredElement {
     const placed = element.customData?.token;
-    if (!placed) return this.migrate(roomId, element);
+    if (!placed) return element;
     const template = placed.templateId ? this.find(roomId, placed.templateId) : null;
     const token = {
       templateId: template ? placed.templateId : null,
@@ -147,44 +145,6 @@ export abstract class TokenLibrary {
       ...element,
       ...(element.type === 'image' && { fileId: tokenFileId(element.id) }),
       customData: { ...element.customData, token },
-    };
-  }
-
-  private static migrate(roomId: string, element: LayeredElement): LayeredElement {
-    if (element.type !== 'image' || !element.fileId?.startsWith('token:')) return element;
-    const playerId = element.fileId.slice('token:'.length).split(':')[0];
-    const id = `legacy-${playerId}`;
-    let template = this.find(roomId, id);
-    if (!template) {
-      const player = playerRow(roomId, playerId ?? '');
-      if (!player) {
-        console.warn(`Migrating token for missing participant ${playerId} in room ${roomId}`);
-      }
-      const created: TokenTemplate = player
-        ? {
-            ...createPlayerTokenTemplate(
-              player,
-              player.avatar ? avatarImage(roomId, player.avatar) : null,
-            ),
-            playerId: player.permission === Permission.Player ? player.id : null,
-          }
-        : { ...DEFAULT_TOKEN, name: 'Token' };
-      const safeName = created.name.replace(/[/\\]/g, '-').replace(/^\.+/, '').trim() || 'Token';
-      rows.delete(roomId, [id]);
-      const entry = tree.create(roomId, {
-        id,
-        name: tree.freeName(roomId, safeName),
-        content: JSON.stringify(created),
-      });
-      template = { ...created, name: entry.name };
-    }
-    return {
-      ...element,
-      fileId: tokenFileId(element.id),
-      customData: {
-        ...element.customData,
-        token: { templateId: id, appearance: tokenAppearance(template) },
-      },
     };
   }
 

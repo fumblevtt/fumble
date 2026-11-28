@@ -54,7 +54,7 @@ const sceneFile = (roomId: string, ...segments: string[]) =>
 
 describe('SceneService', () => {
   let roomId: string;
-  /** The room's active scene, 'Default Scene' in the root; its row has the older folder-only path. */
+  /** The room's active scene, 'Default Scene' in the root. */
   let defaultSceneId: string;
   const paths = async () => (await tree.list(roomId)).map((entry) => entry.path).toSorted();
 
@@ -122,20 +122,6 @@ describe('SceneService', () => {
         '/New Folder',
         '/Outer.excalidraw',
       ]);
-    });
-
-    test('gives rows with the older folder-only path the full path when the scene moves', async () => {
-      expect(rowOf(defaultSceneId)?.filePath).toBe('/');
-      tree.create(roomId, { name: 'Archive', isFolder: true });
-
-      tree.move(roomId, { path: '/Default Scene.excalidraw', parentPath: '/Archive' });
-
-      expect(rowOf(defaultSceneId)).toEqual({
-        name: 'Default Scene',
-        filePath: '/Archive/Default Scene.excalidraw',
-      });
-      const content = await SceneService.getContentById({ roomId, sceneId: defaultSceneId });
-      expect(content.elements).toBeArrayOfSize(3);
     });
 
     test('copies scenes as "copy" when the name is taken, with the changes not saved yet', async () => {

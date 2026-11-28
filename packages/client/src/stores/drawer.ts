@@ -46,20 +46,6 @@ type DrawerState = {
   setSectionWeights: (weights: Record<string, number>) => void;
 };
 
-type PersistedDrawerState = Pick<
-  DrawerState,
-  | 'leftPanels'
-  | 'rightPanels'
-  | 'leftActive'
-  | 'rightActive'
-  | 'leftOpen'
-  | 'rightOpen'
-  | 'width'
-  | 'rightWidth'
-  | 'chatInputHeight'
-  | 'sectionWeights'
->;
-
 export const useDrawerStore = create<DrawerState>()(
   persist(
     (set) => ({
@@ -165,29 +151,6 @@ export const useDrawerStore = create<DrawerState>()(
         chatInputHeight: state.chatInputHeight,
         sectionWeights: state.sectionWeights,
       }),
-      migrate: (persisted, version) => {
-        // Panels new since version 2 join their sidebar by themselves, see panelsIn.
-        if (version >= 2) return persisted as PersistedDrawerState;
-        const previous = (persisted ?? {}) as {
-          active?: string | null;
-          last?: string;
-          open?: boolean;
-          width?: number | null;
-        };
-        const active = previous.active ?? (previous.open ? 'scenes' : null);
-        return {
-          leftPanels: [],
-          rightPanels: [],
-          leftActive: active ?? previous.last ?? null,
-          rightActive: null,
-          leftOpen: active !== null,
-          rightOpen: false,
-          width: previous.width ?? null,
-          rightWidth: null,
-          chatInputHeight: null,
-          sectionWeights: {},
-        };
-      },
     },
   ),
 );

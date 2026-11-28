@@ -63,10 +63,8 @@ export const STORAGE = {
     return this.resolve(roomId, fileName);
   },
 
-  /** Legacy rows store only the folder, newer rows the full file path. */
-  getSceneFilePathForContent(roomId: string, name: string, filePathFromDb: string) {
-    return filePathFromDb.endsWith('.excalidraw')
-      ? this.resolve(roomId, 'scenes', filePathFromDb)
-      : this.resolve(roomId, 'scenes', filePathFromDb, `${name}.excalidraw`);
+  /** A scene row's filePath, relative to the room's scenes folder. */
+  getSceneFileByPath(roomId: string, filePath: string) {
+    return this.resolve(roomId, 'scenes', filePath);
   },
 };
