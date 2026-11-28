@@ -26,7 +26,6 @@ import { authorizeElementAction, hideLink } from './socket-elements';
 import { TokenService } from './modules/token/service';
 import { AudioModel } from './modules/audio/model';
 import { AudioService } from './modules/audio/service';
-import { AudioStore } from './store/audio';
 import {
   type AppSocket,
   elementViewer,
@@ -90,6 +89,7 @@ export async function joinScene(
   await socket.join(sceneId);
   socket.data.sceneId = sceneId;
   RoomStore.joinScene({ roomId, sceneId, socketId: socket.id, userId });
+  AudioService.followScenes(roomId, sceneId);
 
   server.to(roomId).emit(WebsocketEvents.SCENE_JOIN, { sceneId, userId });
   if (moved) socket.emit(WebsocketEvents.SCENE_MOVED, { sceneId });
@@ -191,6 +191,7 @@ export function registerSocketHandlers(server: SocketServer): void {
         if (wasLast) server.to(roomId).except(socket.id).emit(WebsocketEvents.ROOM_LEAVE, userId);
 
         await leaveScene(server, socket);
+        AudioService.followScenes(roomId);
         await socket.leave(roomId);
         NoteStore.closeAll(roomId, socket.id);
       }),
@@ -354,7 +355,7 @@ export function registerSocketHandlers(server: SocketServer): void {
     socket.on(
       WebsocketEvents.AUDIO_SYNC,
       guard((callback) => {
-        if (typeof callback === 'function') callback(AudioStore.snapshot(roomId));
+        if (typeof callback === 'function') callback(AudioService.snapshot(roomId));
       }),
     );
 

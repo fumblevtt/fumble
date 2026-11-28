@@ -1,6 +1,7 @@
 import {
   type AudioAction,
   type AudioLibraryEntry,
+  type AudioPlayback,
   type TreeEntry,
   WebsocketEvents,
 } from '@fumblevtt/shared';
@@ -8,6 +9,7 @@ import { BadRequestError } from '@server/exceptions';
 import { notifyRoomAdmins, socketServerRef } from '@server/socket-server';
 import { AudioLibrary } from '@server/storage/audio-library';
 import { AudioStore } from '@server/store/audio';
+import { SocketStore } from '@server/store/socket';
 import { audioFormat, audioTypeOf } from '@server/utils/audio-format';
 import type { AudioUpdate, AudioUpload } from './model';
 
@@ -85,6 +87,13 @@ export abstract class AudioService {
   }
 
   static control(roomId: string, action: AudioAction) {
+    const [kind] = action;
+    if (kind === 'play') AudioLibrary.hold(roomId, [action[1]], false);
+    if (kind === 'pause' || kind === 'stop') AudioLibrary.hold(roomId, [action[1]], true);
+    if (kind === 'stopAll') {
+      const trackIds = AudioStore.snapshot(roomId).map((track) => track.trackId);
+      AudioLibrary.hold(roomId, trackIds, true);
+    }
     if (this.apply(roomId, action)) this.broadcast(roomId);
   }
 
@@ -99,22 +108,42 @@ export abstract class AudioService {
 
     const stopped = removed.filter((id) => AudioStore.stop(roomId, id));
     if (stopped.length) this.broadcast(roomId);
+    this.followScenes(roomId, sceneId);
     this.notify(roomId);
     return this.sceneTracks(roomId, sceneId);
   }
 
-  static playScene(roomId: string, sceneId: string) {
-    const trackIds = new Set(this.sceneTracks(roomId, sceneId));
-    const assigned = AudioLibrary.assignedTrackIds(roomId);
-    const playing = new Set<string>();
+  /** Scene tracks play while someone is in one of their scenes; a paused or stopped one stays so. */
+  static followScenes(roomId: string, openedSceneId?: string) {
+    const occupied = new Set(
+      SocketStore.getRoomSockets(roomId).map((socket) => socket.data.sceneId),
+    );
+    const scenes = AudioLibrary.trackScenes(roomId);
+    let changed = false;
     for (const { trackId, paused } of AudioStore.snapshot(roomId)) {
-      if (assigned.has(trackId) && !trackIds.has(trackId)) AudioStore.stop(roomId, trackId);
-      else if (!paused) playing.add(trackId);
+      const sceneIds = scenes.get(trackId);
+      if (!paused && sceneIds && !sceneIds.some((id) => occupied.has(id))) {
+        changed = AudioStore.stop(roomId, trackId) || changed;
+      }
     }
-    for (const trackId of trackIds) {
-      if (!playing.has(trackId)) this.apply(roomId, ['play', trackId]);
+    if (openedSceneId && occupied.has(openedSceneId)) {
+      const playing = new Set(AudioStore.snapshot(roomId).map((track) => track.trackId));
+      const held = AudioLibrary.heldTrackIds(roomId, openedSceneId);
+      for (const trackId of this.sceneTracks(roomId, openedSceneId)) {
+        if (playing.has(trackId) || held.has(trackId)) continue;
+        changed = this.apply(roomId, ['play', trackId]) || changed;
+      }
     }
-    this.broadcast(roomId);
+    if (changed) this.broadcast(roomId);
+  }
+
+  /** With each track's scenes, so clients mute those of scenes they are not in. */
+  static snapshot(roomId: string): AudioPlayback[] {
+    const scenes = AudioLibrary.trackScenes(roomId);
+    return AudioStore.snapshot(roomId).map((track) => ({
+      ...track,
+      sceneIds: scenes.get(track.trackId) ?? [],
+    }));
   }
 
   private static apply(roomId: string, action: AudioAction): boolean {
@@ -145,8 +174,6 @@ export abstract class AudioService {
   }
 
   private static broadcast(roomId: string) {
-    socketServerRef.current
-      ?.to(roomId)
-      .emit(WebsocketEvents.AUDIO_STATE, AudioStore.snapshot(roomId));
+    socketServerRef.current?.to(roomId).emit(WebsocketEvents.AUDIO_STATE, this.snapshot(roomId));
   }
 }

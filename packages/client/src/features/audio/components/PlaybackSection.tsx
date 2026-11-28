@@ -253,7 +253,7 @@ export function PlaybackSection({
   const { t } = useTranslation();
   const audioTree = useAudioTreeStore();
   const open = useAudioTreeState((state) => state.playbackOpen);
-  const active = Object.entries(statuses).filter(([, status]) => !status.ended);
+  const active = Object.entries(statuses).filter(([, status]) => !status.ended && !status.scene);
 
   return (
     <ExplorerSection

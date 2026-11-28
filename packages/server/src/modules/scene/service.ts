@@ -9,7 +9,6 @@ import { createFileTree } from '@server/storage/file-tree';
 import { RoomStore } from '@server/store/rooms';
 import { SocketStore } from '@server/store/socket';
 import { RoomService } from '../room/service';
-import { AudioService } from '../audio/service';
 import { SceneModel } from './model';
 import { relative, sep } from 'node:path';
 
@@ -153,6 +152,5 @@ export abstract class SceneService {
 
     await moveConnectedPlayers(roomId, sceneId, (socket) => socket.data.follows === true);
     socketServerRef.current?.to(roomId).emit(WebsocketEvents.SCENE_ACTIVATE, { sceneId });
-    AudioService.playScene(roomId, sceneId);
   }
 }

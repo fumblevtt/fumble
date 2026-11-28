@@ -17,7 +17,10 @@ export function useAudioEngineState() {
 
 export function useRoomAudio() {
   const engine = useAudioEngine();
-  const { socket, joinCount } = useRoomSocket();
+  const { socket, joinCount, sceneId } = useRoomSocket();
+
+  // The scene the socket is in is the active tab's: only its tracks are heard.
+  useEffect(() => engine.setScene(sceneId), [engine, sceneId]);
 
   useEffect(() => {
     let active = true;

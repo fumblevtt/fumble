@@ -20,6 +20,8 @@ export type AudioPlayback = AudioSettings & {
   trackId: string;
   paused: boolean;
   position: number;
+  /** The scenes the track belongs to; none for room-wide tracks. */
+  sceneIds?: string[];
 };
 
 export type AudioAction =

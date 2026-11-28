@@ -235,6 +235,31 @@ describe('element changes over sockets', () => {
     ]);
   });
 
+  test('players see links to elements only while the element is shown to them', async () => {
+    const gm = await connect(Permission.Gamemaster, gmId);
+    const player = await connect(Permission.Player);
+    const settle = () => Bun.sleep(100);
+    const link = `http://localhost/room/${roomId}/scene/${sceneId}?element=target`;
+    const linking = element('token', { id: 'e2', link });
+
+    gm.client.emit(WebsocketEvents.ELEMENTS, ['create', 'target', element('gm', { id: 'target' })]);
+    gm.client.emit(WebsocketEvents.ELEMENTS, ['create', 'e2', linking]);
+    await settle();
+    expect(player.received).toEqual([['create', 'e2', { ...linking, link: null }]]);
+
+    gm.client.emit(WebsocketEvents.ELEMENTS, [
+      'update',
+      'target',
+      { customData: { layerId: 'token' } },
+    ]);
+    await settle();
+    expect(player.received.at(-1)).toEqual(['update', 'e2', { link }]);
+
+    gm.client.emit(WebsocketEvents.ELEMENTS, ['delete', 'target']);
+    await settle();
+    expect(player.received.at(-1)).toEqual(['update', 'e2', { link: null }]);
+  });
+
   test('character links follow the character to its new owner', async () => {
     const gm = await connect(Permission.Gamemaster, gmId);
     const ownerId = crypto.randomUUID();

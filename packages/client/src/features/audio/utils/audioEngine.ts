@@ -23,7 +23,13 @@ type Channel = {
 
 type CachedBuffer = { buffer: AudioBuffer; usedAt: number };
 
-export type AudioTrackStatus = { paused: boolean; ended: boolean; failed: boolean };
+export type AudioTrackStatus = {
+  paused: boolean;
+  ended: boolean;
+  failed: boolean;
+  /** Started by a scene rather than from the library. */
+  scene: boolean;
+};
 
 export type AudioEngineState = {
   blocked: boolean;
@@ -51,6 +57,7 @@ export class AudioEngine {
   private readonly listeners = new Set<() => void>();
   private state: AudioEngineState = { blocked: false, elsewhere: false, tracks: {} };
   private awaitingGesture = false;
+  private sceneId: string | null = null;
 
   constructor(private readonly roomId: string) {}
 
@@ -86,12 +93,20 @@ export class AudioEngine {
         channel.receivedAt = receivedAt;
         channel.ended = false;
         channel.failed = false;
-        this.setGain(channel.gain, item.volume);
+        this.setGain(channel.gain, this.audibleVolume(item));
         if (retry) void this.load(channel);
       }
       this.align(channel ?? this.open(item, receivedAt));
     }
     this.publish();
+  }
+
+  /** Tracks of other scenes keep playing, muted, so they stay in sync. */
+  setScene(sceneId: string | null) {
+    this.sceneId = sceneId;
+    for (const channel of this.channels.values()) {
+      this.setGain(channel.gain, this.audibleVolume(channel.playback));
+    }
   }
 
   unlock = () => {
@@ -141,6 +156,11 @@ export class AudioEngine {
     return { context, master };
   }
 
+  private audibleVolume({ volume, sceneIds }: AudioPlayback) {
+    const heard = !sceneIds?.length || (this.sceneId !== null && sceneIds.includes(this.sceneId));
+    return heard ? volume : 0;
+  }
+
   private masterGain() {
     return this.playsHere ? outputGain(useAudioOutputStore.getState()) : 0;
   }
@@ -153,7 +173,7 @@ export class AudioEngine {
   private open(playback: AudioPlayback, receivedAt: number): Channel {
     const { context, master } = this.audioGraph();
     const gain = context.createGain();
-    gain.gain.value = playback.volume;
+    gain.gain.value = this.audibleVolume(playback);
     gain.connect(master);
     const channel: Channel = {
       playback,
@@ -325,7 +345,12 @@ export class AudioEngine {
       tracks: Object.fromEntries(
         channels.map(([trackId, channel]) => [
           trackId,
-          { paused: channel.playback.paused, ended: channel.ended, failed: channel.failed },
+          {
+            paused: channel.playback.paused,
+            ended: channel.ended,
+            failed: channel.failed,
+            scene: !!channel.playback.sceneIds?.length,
+          },
         ]),
       ),
     };

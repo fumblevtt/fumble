@@ -5,6 +5,7 @@ import {
   type LayeredElement,
   type ListenEventMap,
   parseAppLink,
+  parseElementLink,
   type Permission,
   RolePermission,
   WebsocketEvents,
@@ -14,7 +15,7 @@ import type { PlayerAccessTokenPayload } from './auth/player';
 import { getCurrentRole } from './auth/role';
 import { CharacterService } from './modules/character/service';
 import { PermissionService } from './modules/permission/service';
-import { type ElementViewer, projectElementAction } from './socket-elements';
+import { type ElementViewer, hideLink, isHidden, projectElementAction } from './socket-elements';
 import { RoomStore } from './store/rooms';
 import { SocketStore } from './store/socket';
 
@@ -34,7 +35,23 @@ export type AppSocket = Socket<ListenEventMap, EmitEventMap, ServerEventMap, Soc
 
 export const socketServerRef: { current: SocketServer | null } = { current: null };
 
+const isShown = (element: LayeredElement | undefined) =>
+  !!element && !element.isDeleted && !isHidden(element);
+
+function canSeeElementLink(
+  roomId: string,
+  target: { roomId: string; sceneId: string; elementId: string },
+) {
+  const scene = RoomStore.getRoom(roomId).scenes[target.sceneId];
+  // shortcut: links into another room, or a scene not loaded yet, cannot be checked and stay.
+  if (target.roomId !== roomId || !scene?.loaded) return true;
+  return isShown(scene.elements[target.elementId]);
+}
+
 function canSeeLink(link: string, { roomId, userId }: UserKey, role: Permission | null): boolean {
+  if (isRoomAdmin(role)) return true;
+  const element = parseElementLink(link);
+  if (element) return canSeeElementLink(roomId, element);
   const target = parseAppLink(link);
   if (!target || isRoomAdmin(role)) return true;
   if (target.kind === 'scene') {
@@ -71,6 +88,30 @@ export function emitElementAction(
     viewers.set(userId, viewer);
     const projected = projectElementAction(action, before, after, viewer);
     if (projected) socket.emit(WebsocketEvents.ELEMENTS, projected);
+  }
+  if (isShown(before) !== isShown(after)) emitLinksTo({ roomId, sceneId }, action[1], viewers);
+}
+
+/** Links to an element that was hidden, shown or deleted now lead somewhere, or nowhere, for players. */
+function emitLinksTo(
+  { roomId, sceneId }: { roomId: string; sceneId: string },
+  elementId: string,
+  viewers: Map<string, ElementViewer>,
+) {
+  const elements = Object.values(RoomStore.getRoom(roomId).scenes[sceneId]?.elements ?? {});
+  const linking = elements.filter(
+    (element) => !isHidden(element) && parseElementLink(element.link)?.elementId === elementId,
+  );
+  if (!linking.length) return;
+  for (const socket of SocketStore.getRoomSockets(roomId)) {
+    if (socket.data.sceneId !== sceneId) continue;
+    const { userId } = socket.data.profile;
+    const viewer = viewers.get(userId) ?? elementViewer({ roomId, userId });
+    if (viewer.isAdmin) continue;
+    for (const element of linking) {
+      const update: ElementActions = ['update', element.id, { link: element.link }];
+      socket.emit(WebsocketEvents.ELEMENTS, hideLink(update, viewer.canSeeLink));
+    }
   }
 }
 

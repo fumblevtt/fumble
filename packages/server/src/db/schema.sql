@@ -120,10 +120,11 @@ CREATE TABLE IF NOT EXISTS "audio_track" (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_audio_track_path ON audio_track(room_id, filePath);
 
--- tracks that start when a scene is activated
+-- tracks that play while someone is in the scene; held: paused or stopped by a gamemaster, so opening the scene does not start it
 CREATE TABLE IF NOT EXISTS "scene_audio" (
 	"scene_id" TEXT NOT NULL,
 	"track_id" TEXT NOT NULL,
+	"held" INTEGER NOT NULL DEFAULT 0 CHECK("held" IN (0, 1)),
 	PRIMARY KEY("scene_id", "track_id"),
 	FOREIGN KEY("scene_id") REFERENCES "scene"("id") ON DELETE CASCADE,
 	FOREIGN KEY("track_id") REFERENCES "audio_track"("id") ON DELETE CASCADE

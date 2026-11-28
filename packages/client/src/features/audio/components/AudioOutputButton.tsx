@@ -18,6 +18,7 @@ import {
   SpeakerOffRegular,
   WindowMultipleRegular,
 } from '@fluentui/react-icons';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAudioEngine, useAudioEngineState } from '../hooks/useRoomAudio';
 import { useAudioOutputStore } from '@client/stores/audioOutput';
@@ -32,8 +33,25 @@ const useStyles = makeStyles({
   },
   title: { fontWeight: tokens.fontWeightSemibold },
   controls: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS },
-  slider: { flex: 1, minWidth: 0 },
+  // The rail is centred in the slider, so its middle is 100%; drawn below the thumb so it stays visible.
+  slider: {
+    flex: 1,
+    minWidth: 0,
+    '::after': {
+      content: '""',
+      position: 'absolute',
+      left: '50%',
+      top: `calc(50% + ${tokens.spacingVerticalM})`,
+      width: '1px',
+      height: tokens.spacingVerticalXS,
+      backgroundColor: tokens.colorNeutralForeground3,
+      pointerEvents: 'none',
+    },
+  },
+  percent: { width: '5ch', flexShrink: 0, textAlign: 'end', fontVariantNumeric: 'tabular-nums' },
 });
+
+const MAGNET = 5;
 
 export function AudioOutputButton() {
   const classes = useStyles();
@@ -44,6 +62,7 @@ export function AudioOutputButton() {
   const muted = useAudioOutputStore((state) => state.muted);
   const setVolume = useAudioOutputStore((state) => state.setVolume);
   const setMuted = useAudioOutputStore((state) => state.setMuted);
+  const dragging = useRef(false);
   const silent = muted || volume === 0;
   const VolumeIcon =
     volume < 1 / 3 ? Speaker0Regular : volume < 2 / 3 ? Speaker1Regular : Speaker2Regular;
@@ -104,10 +123,22 @@ export function AudioOutputButton() {
             className={classes.slider}
             aria-label={t('audio.output.volume')}
             min={0}
-            max={100}
+            max={200}
             value={Math.round(volume * 100)}
-            onChange={(_, data) => setVolume(data.value / 100)}
+            // Only a drag snaps, so the arrow keys still step past 100%.
+            onPointerDown={() => (dragging.current = true)}
+            onKeyDown={() => (dragging.current = false)}
+            onChange={(_, data) => {
+              const snap = dragging.current && Math.abs(data.value - 100) <= MAGNET;
+              setVolume((snap ? 100 : data.value) / 100);
+            }}
           />
+          <Caption1
+            className={classes.percent}
+            aria-hidden
+          >
+            {Math.round(volume * 100)}%
+          </Caption1>
         </div>
         {blocked && <Caption1>{t('audio.output.blockedHint')}</Caption1>}
         {elsewhere && (

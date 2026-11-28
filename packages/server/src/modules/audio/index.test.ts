@@ -226,7 +226,14 @@ describe('room playback', () => {
     const started = waitFor<AudioPlayback[]>(playerClient, WebsocketEvents.AUDIO_STATE);
     gmClient.emit(WebsocketEvents.AUDIO_CONTROL, ['play', track.id]);
     expect(await started).toEqual([
-      { trackId: track.id, volume: 1, loop: true, paused: false, position: expect.any(Number) },
+      {
+        trackId: track.id,
+        volume: 1,
+        loop: true,
+        paused: false,
+        position: expect.any(Number),
+        sceneIds: [],
+      },
     ]);
 
     const paused = waitFor<AudioPlayback[]>(playerClient, WebsocketEvents.AUDIO_STATE);
@@ -235,7 +242,14 @@ describe('room playback', () => {
 
     const latecomer = await connect((await member(Permission.Viewer)).token);
     expect(await sync(latecomer)).toEqual([
-      { trackId: track.id, volume: 1, loop: true, paused: true, position: expect.any(Number) },
+      {
+        trackId: track.id,
+        volume: 1,
+        loop: true,
+        paused: true,
+        position: expect.any(Number),
+        sceneIds: [],
+      },
     ]);
 
     const quieter = waitFor<AudioPlayback[]>(playerClient, WebsocketEvents.AUDIO_STATE);
@@ -284,11 +298,11 @@ describe('room playback', () => {
 });
 
 describe('scene audio', () => {
-  test('activating a scene plays its tracks; tracks it shares play on, others stop', async () => {
+  test("a scene's tracks play while someone is in it, and stop once nobody is", async () => {
     const { headers } = await member(Permission.Gamemaster, gmId);
     const shared = await upload(headers);
     const combat = await upload(headers, { file: mp3('Combat.mp3') });
-    const otherScene = await upload(headers, { file: mp3('Market.mp3') });
+    const market = await upload(headers, { file: mp3('Market.mp3') });
     const global = await upload(headers, { file: mp3('Global.mp3') });
     const battle = crypto.randomUUID();
     SceneService.create({ roomId, sceneId: battle, name: 'Battle' });
@@ -300,28 +314,61 @@ describe('scene audio', () => {
     );
     expect(linked).toEqual([shared.id, combat.id]);
     expect((await scenes({ sceneId: battle }).get({ headers })).data).toEqual(linked);
-    await scenes({ sceneId }).put({ trackIds: [otherScene.id] }, { headers });
-
-    AudioService.control(roomId, ['play', shared.id]);
-    AudioService.control(roomId, ['play', otherScene.id]);
+    await scenes({ sceneId }).put({ trackIds: [market.id, shared.id] }, { headers });
     AudioService.control(roomId, ['play', global.id]);
-    const before = AudioStore.snapshot(roomId).find((track) => track.trackId === shared.id);
-    await Bun.sleep(20);
-    await SceneService.activate({ roomId, sceneId: battle });
-
-    const playing = AudioStore.snapshot(roomId);
-    expect(playing.map((track) => track.trackId).toSorted()).toEqual(
-      [shared.id, combat.id, global.id].toSorted(),
-    );
-    const after = playing.find((track) => track.trackId === shared.id);
-    expect(after?.position).toBeGreaterThan(before?.position ?? Infinity);
-
-    await SceneService.activate({ roomId, sceneId });
-    expect(
+    const playing = () =>
       AudioStore.snapshot(roomId)
         .map((track) => track.trackId)
-        .toSorted(),
-    ).toEqual([otherScene.id, global.id].toSorted());
+        .toSorted();
+
+    // Nobody is in a scene yet, so only the room-wide track plays.
+    expect(playing()).toEqual([global.id]);
+    const player = await connect((await member(Permission.Player)).token);
+    expect(playing()).toEqual([market.id, shared.id, global.id].toSorted());
+    const before = AudioStore.snapshot(roomId).find((track) => track.trackId === shared.id);
+    expect((await sync(player)).find((track) => track.trackId === global.id)?.sceneIds).toEqual([]);
+
+    await Bun.sleep(20);
+    await SceneService.activate({ roomId, sceneId: battle });
+    expect(playing()).toEqual([shared.id, combat.id, global.id].toSorted());
+    const after = AudioStore.snapshot(roomId).find((track) => track.trackId === shared.id);
+    expect(after?.position).toBeGreaterThan(before?.position ?? Infinity);
+
+    player.disconnect();
+    // The server notices the disconnect a moment later.
+    for (let tries = 0; tries < 50 && playing().length > 1; tries++) await Bun.sleep(10);
+    expect(playing()).toEqual([global.id]);
+  });
+
+  test('a scene track the gamemaster paused or stopped is not started by opening the scene, even after a restart', async () => {
+    const { headers } = await member(Permission.Gamemaster, gmId);
+    const paused = await upload(headers);
+    const stopped = await upload(headers, { file: mp3('Stopped.mp3') });
+    await api
+      .rooms({ id: roomId })
+      .audio.scenes({ sceneId })
+      .put({ trackIds: [paused.id, stopped.id] }, { headers });
+    const player = (await member(Permission.Player)).token;
+    const tracks = () =>
+      AudioStore.snapshot(roomId).map(({ trackId, paused }) => ({ trackId, paused }));
+
+    const first = await connect(player);
+    AudioService.control(roomId, ['pause', paused.id]);
+    AudioService.control(roomId, ['stop', stopped.id]);
+    first.disconnect();
+    for (let tries = 0; tries < 50 && SocketStore.getRoomSockets(roomId).length; tries++) {
+      await Bun.sleep(10);
+    }
+    await connect(player);
+    expect(tracks()).toEqual([{ trackId: paused.id, paused: true }]);
+
+    // Kept with the scene's audio, so a restart does not start them either.
+    _clearAudioStateForTesting();
+    AudioService.followScenes(roomId, sceneId);
+    expect(tracks()).toEqual([]);
+
+    AudioService.control(roomId, ['play', stopped.id]);
+    expect(tracks()).toContainEqual({ trackId: stopped.id, paused: false });
   });
 
   test('removing a playing or paused track from the scene stops it for everyone', async () => {

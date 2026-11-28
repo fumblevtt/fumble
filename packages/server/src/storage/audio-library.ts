@@ -125,26 +125,57 @@ export abstract class AudioLibrary {
       .map((row) => row.id);
   }
 
-  static assignedTrackIds(roomId: string): Set<string> {
+  static trackScenes(roomId: string): Map<string, string[]> {
+    const scenes = new Map<string, string[]>();
+    const rows = db
+      .query<{ trackId: string; sceneId: string }, [string]>(
+        `SELECT scene_audio.track_id AS trackId, scene_audio.scene_id AS sceneId FROM scene_audio
+         JOIN audio_track track ON track.id = scene_audio.track_id WHERE track.room_id = ?`,
+      )
+      .all(roomId);
+    for (const { trackId, sceneId } of rows)
+      scenes.set(trackId, [...(scenes.get(trackId) ?? []), sceneId]);
+    return scenes;
+  }
+
+  /** Rewritten in the given order, as the order is the rows'; tracks that stay keep being held. */
+  static setSceneTrackIds(sceneId: string, trackIds: readonly string[]) {
+    db.transaction(() => {
+      const held = new Set(
+        db
+          .query<{ trackId: string }, [string]>(
+            'SELECT track_id AS trackId FROM scene_audio WHERE scene_id = ? AND held = 1',
+          )
+          .all(sceneId)
+          .map((row) => row.trackId),
+      );
+      db.query('DELETE FROM scene_audio WHERE scene_id = ?').run(sceneId);
+      const insert = db.query(
+        'INSERT OR IGNORE INTO scene_audio (scene_id, track_id, held) VALUES (?, ?, ?)',
+      );
+      for (const trackId of trackIds) insert.run(sceneId, trackId, held.has(trackId) ? 1 : 0);
+    })();
+  }
+
+  static heldTrackIds(roomId: string, sceneId: string): Set<string> {
     return new Set(
       db
-        .query<{ id: string }, [string]>(
-          `SELECT DISTINCT track.id FROM scene_audio
-           JOIN audio_track track ON track.id = scene_audio.track_id
-           WHERE track.room_id = ?`,
+        .query<{ id: string }, [string, string]>(
+          `SELECT track.id FROM scene_audio JOIN audio_track track ON track.id = scene_audio.track_id
+           WHERE scene_audio.scene_id = ? AND track.room_id = ? AND scene_audio.held = 1`,
         )
-        .all(roomId)
+        .all(sceneId, roomId)
         .map((row) => row.id),
     );
   }
 
-  static setSceneTrackIds(sceneId: string, trackIds: readonly string[]) {
+  static hold(roomId: string, trackIds: readonly string[], held: boolean) {
+    const update = db.query(
+      `UPDATE scene_audio SET held = ? WHERE track_id = ?
+       AND track_id IN (SELECT id FROM audio_track WHERE room_id = ?)`,
+    );
     db.transaction(() => {
-      db.query('DELETE FROM scene_audio WHERE scene_id = ?').run(sceneId);
-      const insert = db.query(
-        'INSERT OR IGNORE INTO scene_audio (scene_id, track_id) VALUES (?, ?)',
-      );
-      for (const trackId of trackIds) insert.run(sceneId, trackId);
+      for (const trackId of trackIds) update.run(held ? 1 : 0, trackId, roomId);
     })();
   }
 

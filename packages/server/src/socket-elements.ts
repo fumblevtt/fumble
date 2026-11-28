@@ -7,7 +7,7 @@ import {
   Permission,
 } from '@fumblevtt/shared';
 
-const isHidden = (element: LayeredElement | undefined) =>
+export const isHidden = (element: LayeredElement | undefined) =>
   element?.customData?.layerId === Layers.GM;
 
 export type ElementViewer = { isAdmin: boolean; canSeeLink: (link: string) => boolean };

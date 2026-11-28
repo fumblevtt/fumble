@@ -5,10 +5,8 @@ import { useSceneTabs } from '@client/hooks/useSceneTabs';
 import { useTabsStore } from '@client/stores/tabs';
 import { isElementLink } from '@excalidraw/excalidraw';
 import type { ExcalidrawImperativeAPI, ExcalidrawProps } from '@excalidraw/excalidraw/types';
-import { parseAppLink, WebsocketEvents } from '@fumblevtt/shared';
+import { parseAppLink, parseElementLink, WebsocketEvents } from '@fumblevtt/shared';
 import { useEffect, useRef } from 'react';
-
-const ELEMENT_LINK_PATH = /^\/room\/([^/]+)\/scene\/([^/]+)\/?$/;
 
 export function useAppLinks({
   sceneId,
@@ -40,10 +38,9 @@ export function useAppLinks({
   };
 
   const elementLinkScene = (link: string) => {
-    if (!isElementLink(link)) return null;
-    const match = ELEMENT_LINK_PATH.exec(new URL(link).pathname);
-    if (match?.[1] !== roomId) return null;
-    return match[2] ?? null;
+    // isElementLink: only this site's links open in the app.
+    const target = isElementLink(link) ? parseElementLink(link) : null;
+    return target?.roomId === roomId ? target.sceneId : null;
   };
 
   const pendingElementLink = useRef<{ sceneId: string; link: string } | null>(null);
