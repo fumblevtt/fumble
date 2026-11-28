@@ -6,14 +6,12 @@ import { useRoomUsers } from '@client/api/room/useRoomUsers';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { Sash } from '@client/components/Sash';
 import { useDrawerStore } from '@client/stores/drawer';
-import { useRollModeStore } from '@client/stores/rollMode';
 import {
   Button,
   Caption1,
   Field,
   makeStyles,
   mergeClasses,
-  Switch,
   Textarea,
   tokens,
 } from '@fluentui/react-components';
@@ -107,8 +105,6 @@ export function ChatComposer() {
   const [closedFor, setClosedFor] = useState<string | null>(null);
   const [active, setActive] = useState({ list: '', index: 0 });
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const whisper = useRollModeStore((state) => state.whisper);
-  const setWhisper = useRollModeStore((state) => state.setWhisper);
 
   // The draft comes back once an edit is saved or cancelled.
   const [shownEdit, setShownEdit] = useState<string | null>(null);
@@ -328,11 +324,6 @@ export function ChatComposer() {
             />
           </div>
         </Field>
-        <Switch
-          label={t('chat.whisperRolls')}
-          checked={whisper}
-          onChange={(_, data) => setWhisper(data.checked)}
-        />
       </div>
     </>
   );

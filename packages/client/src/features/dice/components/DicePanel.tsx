@@ -211,7 +211,7 @@ export function DicePanel() {
         )}
 
         <Switch
-          label={t('dice.whisper')}
+          label={whisper ? t('dice.toGm') : t('dice.toEveryone')}
           checked={whisper}
           onChange={(_, data) => setWhisper(data.checked)}
         />
