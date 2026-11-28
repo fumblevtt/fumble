@@ -179,11 +179,7 @@ export function UserPointers({ api }: UserPointersProps) {
               <Cursor20Filled
                 style={{ color: userCssColor(user ?? { name: '' }), backgroundClip: 'text' }}
               />
-              {user ? (
-                <div className={classes.label}>
-                  {displayName(user)}
-                </div>
-              ) : null}
+              {user ? <div className={classes.label}>{displayName(user)}</div> : null}
             </div>
           );
         })}

@@ -7,7 +7,7 @@ import {
   useId,
   useToastController,
 } from '@fluentui/react-components';
-import React, { type ReactNode, useEffect } from 'react';
+import React, { type ReactElement, type ReactNode, useEffect } from 'react';
 import { registerToastController, type ToasterName } from './toast.service';
 
 export interface ToastProps {
@@ -15,6 +15,11 @@ export interface ToastProps {
   title: string;
   text?: string;
   body?: ReactNode;
+  subtitle?: string;
+  /** Replaces the intent's icon, e.g. with an avatar. */
+  media?: ReactElement;
+  /** Top right of the title, unless the toast is dismissible. */
+  titleAction?: ReactElement;
   intent?: ToastIntent;
   timeout?: number;
   position?: ToastPosition;

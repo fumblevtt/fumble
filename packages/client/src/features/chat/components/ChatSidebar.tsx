@@ -8,8 +8,12 @@ import { Panel, PanelHeader } from '@client/components/Explorer/Explorer';
 import { IconAction } from '@client/components/IconAction';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { showToast } from '@client/components/Toast/toast.service';
-import { formatDate, useDateTimeFormatStore } from '@client/stores/dateTimeFormat';
+import { formatDate, formatTime, useDateTimeFormatStore } from '@client/stores/dateTimeFormat';
+import { roomUsersQueryOptions } from '@client/api/room/useRoomUsers';
+import { queryClient } from '@client/lib/queryClient';
+import { userAvatarProps } from '@client/utils/userAppearance';
 import {
+  Avatar,
   Button,
   Caption1,
   Dialog,
@@ -320,20 +324,44 @@ export function ChatSidebar() {
         sound.currentTime = 0;
         void sound.play().catch(() => undefined);
       }
-      const label = audienceLabel(message, t);
+      const sender = queryClient
+        .getQueryData(roomUsersQueryOptions(roomId).queryKey)
+        ?.find((user) => user.id === message.playerId);
+      // Who rolled for a character, and who may read it, under the name.
+      const subtitle = [
+        message.characterName ? message.playerName : null,
+        audienceLabel(message, t),
+      ].filter(Boolean);
       showToast({
         intent: 'info',
         toaster: 'board',
         timeout: TOAST_TIMEOUT,
-        title: label ?? t(message.kind === 'roll' ? 'chat.newRoll' : 'chat.newMessage'),
-        body: <ChatMessageView message={message} />,
+        title: message.characterName ?? message.playerName,
+        media: sender && (
+          <Avatar
+            size={20}
+            {...userAvatarProps(sender)}
+          />
+        ),
+        titleAction: (
+          <Caption1 style={{ color: tokens.colorNeutralForeground3 }}>
+            {formatTime(message.at, useDateTimeFormatStore.getState().timeFormat)}
+          </Caption1>
+        ),
+        subtitle: subtitle.length ? subtitle.join(' · ') : undefined,
+        body: (
+          <ChatMessageView
+            message={message}
+            grouped
+          />
+        ),
       });
     };
     socket.on(WebsocketEvents.CHAT_MESSAGE, onMessage);
     return () => {
       socket.off(WebsocketEvents.CHAT_MESSAGE, onMessage);
     };
-  }, [socket, myId, t]);
+  }, [socket, myId, roomId, t]);
 
   const deleteMessage = (message: ChatMessage) => {
     if (isLocal(message)) {

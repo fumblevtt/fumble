@@ -31,7 +31,9 @@ export const showToast = (props: ToastProps) => {
   const controller = getController(props.toaster);
   if (!controller) return;
 
-  const toast: Required<Omit<ToastProps, 'text' | 'body' | 'id' | 'toaster'>> = {
+  const toast: Required<
+    Omit<ToastProps, 'text' | 'body' | 'subtitle' | 'media' | 'titleAction' | 'id' | 'toaster'>
+  > = {
     title: props.title,
     intent: props.intent ?? 'info',
     timeout: props.timeout ?? 3000,
@@ -42,17 +44,22 @@ export const showToast = (props: ToastProps) => {
   controller.dispatchToast(
     <Toast>
       <ToastTitle
+        media={props.media}
         action={
           toast.dismissible ? (
             <ToastTrigger>
               <Link>{i18n.t('toast.dismiss')}</Link>
             </ToastTrigger>
-          ) : undefined
+          ) : (
+            props.titleAction
+          )
         }
       >
         {toast.title}
       </ToastTitle>
-      {(props.body ?? props.text) ? <ToastBody>{props.body ?? props.text}</ToastBody> : null}
+      {(props.body ?? props.text) ? (
+        <ToastBody subtitle={props.subtitle}>{props.body ?? props.text}</ToastBody>
+      ) : null}
     </Toast>,
     {
       ...(props.id && { toastId: props.id }),
