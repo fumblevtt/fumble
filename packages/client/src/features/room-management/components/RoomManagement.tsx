@@ -273,9 +273,14 @@ export function RoomManagement(props: RoomManagementProps) {
                                         <Field
                                           className={classes.cell}
                                           validationState={
-                                            field.state.meta.isValid ? undefined : 'error'
+                                            field.state.meta.isValid ? 'none' : 'error'
                                           }
-                                          validationMessage={field.state.meta.errors.join(', ')}
+                                          validationMessage={
+                                            field.state.meta.errors.join(', ') ||
+                                            (saved?.alias
+                                              ? t('users.alias', { alias: saved.alias })
+                                              : undefined)
+                                          }
                                         >
                                           <Input
                                             className={classes.input}

@@ -13,9 +13,12 @@ describe('suggest', () => {
     expect(labels('/')).toEqual(['/w', '/r', '/roll', '/help']);
     expect(labels('/ro')).toEqual(['/roll']);
     expect(labels('/help')).toEqual([]);
+    expect(labels('/w ')).toEqual(['Sir Lance-a-lot', 'Game Master']);
+    expect(labels('/w ga')).toEqual(['Game Master']);
     expect(labels('/w [')).toEqual(['Sir Lance-a-lot', 'Game Master']);
     expect(labels('/w [Sir Lance-a-lot] [ga')).toEqual(['Game Master']);
     expect(labels('/w [Sir Lance-a-lot] hi [')).toEqual([]);
+    expect(labels('/w [Sir Lance-a-lot] ga')).toEqual([]);
     expect(labels('hey @lan')).toEqual(['Sir Lance-a-lot']);
     expect(labels('hey @[sir l')).toEqual(['Sir Lance-a-lot']);
     expect(labels('hey @sir l')).toEqual([]);
@@ -23,6 +26,8 @@ describe('suggest', () => {
   });
 
   test('replaces what was typed with the pick', () => {
+    const [master] = suggest('/w ga', members, String);
+    expect(master && accept('/w ga', 5, master)).toEqual({ text: '/w [Game Master] ', caret: 17 });
     const [knight] = suggest('/w [si', members, String);
     expect(knight && accept('/w [si', 6, knight)).toEqual({
       text: '/w [Sir Lance-a-lot] ',

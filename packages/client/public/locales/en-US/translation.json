@@ -516,6 +516,7 @@
   "userSelect.notJoined": "Not joined",
   "userSelect.passwordProtected": "Password protected",
   "users.add": "Add user",
+  "users.alias": "Alias: {{alias}}",
   "users.badge.new": "New",
   "users.column.name": "Name",
   "users.column.password": "Password",

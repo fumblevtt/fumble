@@ -9,13 +9,14 @@ export type Suggestion = {
 };
 
 export const COMMANDS = [
-  { name: 'w', insert: '/w [' },
+  { name: 'w', insert: '/w ' },
   { name: 'r', insert: '/r ' },
   { name: 'roll', insert: '/roll ' },
   { name: 'help', insert: '/help' },
 ] as const;
 
-const WHISPER_NAME = /^\/w(?:hisper)?(?:\s*\[[^\]\n]*\])*\s*\[([^\]\n]*)$/i;
+// The first name may start bare after the space; later ones need a bracket, or the message would match.
+const WHISPER_NAME = /^\/w(?:hisper)?(?:\s+([^\s[\]]*)|(?:\s*\[[^\]\n]*\])*\s*(\[[^\]\n]*))$/i;
 // Without a bracket a mention ends at a space; with one, names may contain spaces.
 const MENTION = /(?:^|\s)@(\[[^\]\n]*|[^\s[\]@]*)$/;
 
@@ -42,11 +43,11 @@ export function suggest(
   }
   const whisper = WHISPER_NAME.exec(before);
   const mention = whisper ? null : MENTION.exec(before);
-  const typed = whisper?.[1] ?? mention?.[1];
+  const typed = whisper ? (whisper[1] ?? whisper[2]) : mention?.[1];
   if (typed === undefined) return [];
   const query = typed.replace(/^\[/, '').toLowerCase();
   const prefix = whisper ? '[' : '@[';
-  const from = before.length - typed.length - 1;
+  const from = before.length - typed.length - (whisper ? 0 : 1);
   return members
     .filter((member) => !/[\]\n]/.test(member.name) && member.name.toLowerCase().includes(query))
     .toSorted((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name))
