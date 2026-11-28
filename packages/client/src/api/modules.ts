@@ -2,6 +2,7 @@ import { mutationKeys } from '@client/api/mutationKeys';
 import { queryKeys } from '@client/api/queryKeys';
 import { accountClient } from '@client/api/clients/account';
 import { playerClient } from '@client/api/clients/player';
+import { roomApi, type RoomScope } from '@client/api/room/roomApi';
 import { responseData } from '@client/api/response';
 import { queryClient } from '@client/lib/queryClient';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -13,17 +14,17 @@ export type ModuleChanges = { install: string[]; remove: string[] };
 const modulesApi = (roomId: string) => playerClient.rooms({ id: roomId }).modules;
 const accountModulesApi = (roomId: string) => accountClient.account.rooms({ id: roomId }).modules;
 
-export const roomModulesQuery = (roomId: string) => ({
+export const roomModulesQuery = (roomId: string, scope: RoomScope = 'player') => ({
   queryKey: queryKeys.room(roomId).modules,
-  queryFn: async () => responseData(await modulesApi(roomId).get()),
+  queryFn: async () => responseData(await roomApi(roomId, scope).modules.get()),
 });
 
 export type RoomModule = Awaited<
   ReturnType<ReturnType<typeof roomModulesQuery>['queryFn']>
 >[number];
 
-export function useRoomModules(roomId: string) {
-  return useQuery(roomModulesQuery(roomId));
+export function useRoomModules(roomId: string, scope?: RoomScope) {
+  return useQuery(roomModulesQuery(roomId, scope));
 }
 
 export function useKnownModules() {
@@ -43,7 +44,10 @@ export type ModuleDownloads = {
   check?: (moduleId: string) => Promise<ModuleDownload | null>;
 };
 
-export const roomModuleDownloads = (roomId: string): ModuleDownloads => ({
+export const roomModuleDownloads = (roomId: string, scope: RoomScope = 'player') =>
+  scope === 'account' ? accountModuleDownloads(roomId) : playerModuleDownloads(roomId);
+
+const playerModuleDownloads = (roomId: string): ModuleDownloads => ({
   download: async (source) => responseData(await modulesApi(roomId).downloads.post(source)),
   upload: async (files, paths) =>
     responseData(await modulesApi(roomId).uploads.post({ files, paths: JSON.stringify(paths) })),
@@ -73,39 +77,15 @@ export const accountModuleDownloads = (roomId?: string): ModuleDownloads => ({
 
 export type ModuleDownload = NonNullable<Awaited<ReturnType<typeof accountDownloads.post>>['data']>;
 
-export function useModuleMutations(roomId: string) {
+export function useModuleMutations(roomId: string, scope: RoomScope = 'player') {
   const keys = mutationKeys.room(roomId).modules;
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: queryKeys.room(roomId).modules });
   const apply = useMutation({
     mutationKey: keys.apply,
     mutationFn: async (changes: ModuleChanges) =>
-      responseData(await modulesApi(roomId).put(changes)),
+      responseData(await roomApi(roomId, scope).modules.put(changes)),
     onSuccess: invalidate,
-  });
-  return { apply };
-}
-
-export function useAccountRoomModules(roomId: string | undefined) {
-  return useQuery({
-    queryKey: queryKeys.account.roomModules(roomId ?? ''),
-    queryFn: async () => {
-      if (!roomId) return [];
-      return responseData(await accountModulesApi(roomId).get());
-    },
-    enabled: !!roomId,
-  });
-}
-
-export function useAccountModuleMutations() {
-  const keys = mutationKeys.account.rooms.modules;
-  const invalidate = (roomId: string) =>
-    queryClient.invalidateQueries({ queryKey: queryKeys.account.roomModules(roomId) });
-  const apply = useMutation({
-    mutationKey: keys.apply,
-    mutationFn: async ({ roomId, changes }: { roomId: string; changes: ModuleChanges }) =>
-      responseData(await accountModulesApi(roomId).put(changes)),
-    onSuccess: (_data, { roomId }) => invalidate(roomId),
   });
   return { apply };
 }

@@ -6,4 +6,8 @@ dist/
 .env
 .build/
 
+# Built by vendor/excalidraw/build.ts
+vendor/excalidraw/packages/*/dist/
+vendor/excalidraw/packages/.build-stamp
+
 TODO.md

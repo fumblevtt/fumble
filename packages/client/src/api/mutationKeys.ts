@@ -57,9 +57,6 @@ export const mutationKeys = {
       all: ['account', 'rooms'] as const,
       update: ['account', 'rooms', 'update'] as const,
       nextGame: ['account', 'rooms', 'nextGame'] as const,
-      modules: {
-        apply: ['account', 'rooms', 'modules', 'apply'] as const,
-      },
     },
   },
   room: roomKeys,

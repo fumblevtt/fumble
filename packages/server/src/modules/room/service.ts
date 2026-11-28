@@ -186,9 +186,19 @@ export abstract class RoomService {
   }
 
   static async update(id: string, data: RoomInputModel, accountId: string) {
+    if (!this.getEntity(id)) throw new ResourceNotFoundError();
+    this.assertCanManage(id, accountId);
+    return this.write(id, data, accountId);
+  }
+
+  /** For room members allowed to manage the room; they have no account to record. */
+  static async updateFromRoom(id: string, data: RoomInputModel) {
+    return this.write(id, data, null);
+  }
+
+  private static async write(id: string, data: RoomInputModel, updatedBy: string | null) {
     const existing = this.getEntity(id);
     if (!existing) throw new ResourceNotFoundError();
-    this.assertCanManage(id, accountId);
     if (isNullOrWhitespace(data.name)) throw new BadRequestError('Name is required');
 
     const imagePath = data.image ? await handleImage(id, data.image) : existing.image;
@@ -204,20 +214,29 @@ export abstract class RoomService {
       $nextGameAt: nextGameAt?.toISOString() ?? null,
       $description: data.description?.trim() ?? existing.description,
       $image: imagePath ?? null,
-      $updatedBy: accountId,
+      $updatedBy: updatedBy ?? existing.updated_by,
     });
     if (data.image && existing.image) await deleteImage(id, existing.image);
     return this.getById(id);
   }
 
   static async removeImage(id: string, accountId: string) {
+    if (!this.getEntity(id)) throw new ResourceNotFoundError();
+    this.assertCanManage(id, accountId);
+    await this.clearImage(id, accountId);
+  }
+
+  static async removeImageFromRoom(id: string) {
+    await this.clearImage(id, null);
+  }
+
+  private static async clearImage(id: string, updatedBy: string | null) {
     const existing = this.getEntity(id);
     if (!existing) throw new ResourceNotFoundError();
-    this.assertCanManage(id, accountId);
 
     db.query(
       `UPDATE room SET image = NULL, updated_by = $updatedBy, updated_at = unixepoch('subsec') WHERE id = $id`,
-    ).run({ $id: id, $updatedBy: accountId });
+    ).run({ $id: id, $updatedBy: updatedBy ?? existing.updated_by });
     if (existing.image) await deleteImage(id, existing.image);
   }
 

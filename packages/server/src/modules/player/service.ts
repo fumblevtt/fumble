@@ -4,6 +4,7 @@ import { STORAGE } from '@server/config/storage';
 import { rm } from 'node:fs/promises';
 import {
   BadRequestError,
+  ForbiddenError,
   GamemasterRequiredError,
   ResourceNotFoundError,
   UnauthorizedError,
@@ -11,6 +12,7 @@ import {
 import { SocketNotReadyError } from '@server/exceptions/SocketNotReadyError';
 import { joinScene, socketServerRef, applyRoleChange } from '@server/socket';
 import { Sessions } from '@server/auth/session';
+import { getCurrentRole } from '@server/auth/role';
 import { RoomStore } from '@server/store/rooms';
 import { SocketStore } from '@server/store/socket';
 import { RoomService } from '../room/service';
@@ -159,6 +161,38 @@ export abstract class PlayerService {
       if (!this.getEntity({ userId, roomId })) throw new ResourceNotFoundError('Player not found');
     }
     for (const userId of new Set(userIds)) await this.navigate({ roomId, sceneId, userId });
+  }
+
+  static async saveUsers(
+    roomId: string,
+    users: PlayerUpdateModel[],
+    { managesGamemasters, keepSession }: { managesGamemasters: boolean; keepSession?: string },
+  ) {
+    if (!managesGamemasters) {
+      for (const update of users) {
+        const existing = update.id ? this.getEntity({ userId: update.id, roomId }) : null;
+        const changesGamemaster =
+          existing?.permission === Permission.Gamemaster
+            ? update.permission !== Permission.Gamemaster ||
+              update.name !== existing.name ||
+              (update.password !== undefined && update.password !== '')
+            : update.permission === Permission.Gamemaster;
+        if (changesGamemaster) throw new ForbiddenError('Only gamemasters can manage gamemasters');
+      }
+    }
+    await this.updateUsers({ users, roomId });
+    for (const user of users) {
+      if (user.id && user.password) {
+        Sessions.endAll({ kind: 'player', subjectId: user.id, roomId }, keepSession);
+      }
+    }
+  }
+
+  static removeUser(roomId: string, userId: string, managesGamemasters: boolean) {
+    if (!managesGamemasters && getCurrentRole({ userId, roomId }) === Permission.Gamemaster) {
+      throw new ForbiddenError('Only gamemasters can remove gamemasters');
+    }
+    this.deleteUser({ roomId, userId });
   }
 
   static async updateUsers({ roomId, users }: { roomId: string; users: PlayerUpdateModel[] }) {

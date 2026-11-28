@@ -1,0 +1,376 @@
+diff --git a/packages/excalidraw/actions/manager.tsx b/packages/excalidraw/actions/manager.tsx
+index 97be8122..5108d4b7 100644
+--- a/packages/excalidraw/actions/manager.tsx
++++ b/packages/excalidraw/actions/manager.tsx
+@@ -89,6 +89,10 @@ export class ActionManager {
+   private isActionBlockedByViewportTransition = (action: Action) =>
+     action.navigation === true && this.app.viewport.isLockedTransitionPending;
+ 
++  /** @see ExcalidrawProps.isActionAllowed */
++  isActionAllowed = (action: Action) =>
++    this.app.props.isActionAllowed?.(action) !== false;
++
+   handleKeyDown(event: React.KeyboardEvent | KeyboardEvent) {
+     if (!this.app.isInteractionEnabled() && !this.app.isNavigationEnabled()) {
+       return false;
+@@ -120,6 +124,10 @@ export class ActionManager {
+ 
+     const action = data[0];
+ 
++    if (!this.isActionAllowed(action)) {
++      return false;
++    }
++
+     // in the non-interactive editor, only navigation actions are allowed
+     // (when navigation itself is)
+     if (!this.app.isInteractionEnabled() && action.navigation !== true) {
+@@ -164,7 +172,10 @@ export class ActionManager {
+       return;
+     }
+ 
+-    if (this.isActionBlockedByViewportTransition(action)) {
++    if (
++      this.isActionBlockedByViewportTransition(action) ||
++      (source !== "api" && !this.isActionAllowed(action))
++    ) {
+       return;
+     }
+ 
+@@ -185,6 +196,7 @@ export class ActionManager {
+     if (
+       this.actions[name] &&
+       "PanelComponent" in this.actions[name] &&
++      this.isActionAllowed(this.actions[name]) &&
+       (name in canvasActions
+         ? canvasActions[name as keyof typeof canvasActions]
+         : true)
+@@ -239,8 +251,9 @@ export class ActionManager {
+     const appState = this.getAppState();
+ 
+     return (
+-      !action.predicate ||
+-      action.predicate(elements, appState, this.app.props, this.app)
++      this.isActionAllowed(action) &&
++      (!action.predicate ||
++        action.predicate(elements, appState, this.app.props, this.app))
+     );
+   };
+ }
+diff --git a/packages/excalidraw/components/App.flowchart.ts b/packages/excalidraw/components/App.flowchart.ts
+index 50b92c6f..016abab7 100644
+--- a/packages/excalidraw/components/App.flowchart.ts
++++ b/packages/excalidraw/components/App.flowchart.ts
+@@ -51,6 +51,13 @@ export class AppFlowchart {
+   };
+ 
+   handleKeyEvent = (event: React.KeyboardEvent | KeyboardEvent): boolean => {
++    if (
++      this.app.scene
++        .getSelectedElements(this.app.state)
++        .some((element) => this.app.isElementMoveOnly(element))
++    ) {
++      return false;
++    }
+     const operation = this.resolveKeyboardEventToOperation(event);
+ 
+     switch (operation.type) {
+diff --git a/packages/excalidraw/components/App.selectionTool.ts b/packages/excalidraw/components/App.selectionTool.ts
+index 6a3c4318..b686507e 100644
+--- a/packages/excalidraw/components/App.selectionTool.ts
++++ b/packages/excalidraw/components/App.selectionTool.ts
+@@ -1248,7 +1248,10 @@ export class AppSelectionTool {
+     transformHandleType: TransformHandleType;
+   } | null {
+     const { state, editorInterface } = this.app;
+-    if (state.openDialog?.name === "elementLinkSelector") {
++    if (
++      state.openDialog?.name === "elementLinkSelector" ||
++      selectedElements.some((element) => this.app.isElementMoveOnly(element))
++    ) {
+       return null;
+     }
+ 
+diff --git a/packages/excalidraw/components/App.tsx b/packages/excalidraw/components/App.tsx
+index 6a3754d2..87f4a4d5 100644
+--- a/packages/excalidraw/components/App.tsx
++++ b/packages/excalidraw/components/App.tsx
+@@ -626,6 +626,10 @@ class App extends React.Component<AppProps, AppState> {
+    */
+   public host: AppHost = new AppHost(this);
+ 
++  /** @see ExcalidrawProps.isElementMoveOnly */
++  public isElementMoveOnly = (element: ExcalidrawElement) =>
++    !!this.props.isElementMoveOnly?.(element);
++
+   /** @see ExcalidrawProps.onBeforeIncrement */
+   public acceptsIncrement(increment: DurableIncrement): boolean {
+     if (this.props.onBeforeIncrement?.(increment) !== false) {
+@@ -5514,7 +5518,10 @@ class App extends React.Component<AppProps, AppState> {
+         event.preventDefault();
+       } else if (event.key === KEYS.ENTER) {
+         const selectedElements = this.scene.getSelectedElements(this.state);
+-        if (selectedElements.length === 1) {
++        if (
++          selectedElements.length === 1 &&
++          !this.isElementMoveOnly(selectedElements[0])
++        ) {
+           const selectedElement = selectedElements[0];
+           if (event[KEYS.CTRL_OR_CMD] || isLineElement(selectedElement)) {
+             if (isLinearElement(selectedElement)) {
+@@ -6249,6 +6256,11 @@ class App extends React.Component<AppProps, AppState> {
+     ) {
+       return;
+     }
++    const clicked = viewportCoordsToSceneCoords(event, this.state);
++    const clickedElement = this.getElementAtPosition(clicked.x, clicked.y);
++    if (clickedElement && this.isElementMoveOnly(clickedElement)) {
++      return;
++    }
+     // alt-clicks cycle the selection, so their double-click does nothing
+     // (autoshape doesn't select, alt is its free-text-at-point escape hatch;
+     // the crop editor doesn't cycle, alt mirrors the sides it uncrops)
+@@ -6368,7 +6380,11 @@ class App extends React.Component<AppProps, AppState> {
+       }
+     }
+ 
+-    if (selectedElements.length === 1 && isImageElement(selectedElements[0])) {
++    if (
++      selectedElements.length === 1 &&
++      isImageElement(selectedElements[0]) &&
++      !this.isElementMoveOnly(selectedElements[0])
++    ) {
+       if (
+         !this.selectionTool.maybeUncropSides(
+           selectedElements[0],
+diff --git a/packages/excalidraw/components/ContextMenu.tsx b/packages/excalidraw/components/ContextMenu.tsx
+index f3a54bf6..761ba235 100644
+--- a/packages/excalidraw/components/ContextMenu.tsx
++++ b/packages/excalidraw/components/ContextMenu.tsx
+@@ -39,13 +39,14 @@ export const ContextMenu = React.memo(
+       if (
+         item &&
+         (item === CONTEXT_MENU_SEPARATOR ||
+-          !item.predicate ||
+-          item.predicate(
+-            elements,
+-            appState,
+-            actionManager.app.props,
+-            actionManager.app,
+-          ))
++          (actionManager.isActionAllowed(item) &&
++            (!item.predicate ||
++              item.predicate(
++                elements,
++                appState,
++                actionManager.app.props,
++                actionManager.app,
++              ))))
+       ) {
+         acc.push(item);
+       }
+diff --git a/packages/excalidraw/components/HintViewer.tsx b/packages/excalidraw/components/HintViewer.tsx
+index 55db2f87..7e59ec09 100644
+--- a/packages/excalidraw/components/HintViewer.tsx
++++ b/packages/excalidraw/components/HintViewer.tsx
+@@ -174,6 +174,11 @@ const getHints = ({
+     });
+   }
+ 
++  // move-only elements can't be edited, nor grown into a flowchart
++  if (selectedElements.some((element) => app.isElementMoveOnly(element))) {
++    return null;
++  }
++
+   const toggleTextAutoResize = t("hints.toggleTextAutoResize", {
+     shortcut: getTaggedShortcutKey(["Alt", "W"]),
+   });
+diff --git a/packages/excalidraw/components/canvases/InteractiveCanvas.tsx b/packages/excalidraw/components/canvases/InteractiveCanvas.tsx
+index c5e65622..cf788490 100644
+--- a/packages/excalidraw/components/canvases/InteractiveCanvas.tsx
++++ b/packages/excalidraw/components/canvases/InteractiveCanvas.tsx
+@@ -167,6 +167,7 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
+         remotePointerUserStates,
+         selectionColor,
+         renderScrollbars: props.renderScrollbars,
++        isElementMoveOnly: props.app.isElementMoveOnly,
+         // NOTE not memoized on so we don't rerender on cursor move
+         lastViewportPosition: props.app.viewport.lastPosition,
+       },
+diff --git a/packages/excalidraw/index.tsx b/packages/excalidraw/index.tsx
+index c429c9f9..2474cfa2 100644
+--- a/packages/excalidraw/index.tsx
++++ b/packages/excalidraw/index.tsx
+@@ -75,6 +75,8 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
+     onThemeChange,
+     onIncrement,
+     onBeforeIncrement,
++    isElementMoveOnly,
++    isActionAllowed,
+     initialData,
+     initialState,
+     onExcalidrawAPI,
+@@ -219,6 +221,8 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
+           onThemeChange={onThemeChange}
+           onIncrement={onIncrement}
+           onBeforeIncrement={onBeforeIncrement}
++          isElementMoveOnly={isElementMoveOnly}
++          isActionAllowed={isActionAllowed}
+           initialData={initialData}
+           initialState={initialState}
+           onExcalidrawAPI={handleExcalidrawAPI}
+diff --git a/packages/excalidraw/renderer/interactiveScene.ts b/packages/excalidraw/renderer/interactiveScene.ts
+index 10ea01c7..665df9a9 100644
+--- a/packages/excalidraw/renderer/interactiveScene.ts
++++ b/packages/excalidraw/renderer/interactiveScene.ts
+@@ -1997,7 +1997,8 @@ const _renderInteractiveScene = ({
+         // do not show transform handles when text is being edited
+         !isTextElement(appState.editingTextElement) &&
+         // do not show transform handles when image is being cropped
+-        !appState.croppingElementId
++        !appState.croppingElementId &&
++        !renderConfig.isElementMoveOnly?.(selectedElements[0])
+       ) {
+         renderTransformHandles(
+           context,
+@@ -2024,7 +2025,9 @@ const _renderInteractiveScene = ({
+     } else if (
+       selectedElements.length > 1 &&
+       !appState.isRotating &&
+-      !selectedElements.some((el) => el.locked)
++      !selectedElements.some(
++        (el) => el.locked || renderConfig.isElementMoveOnly?.(el),
++      )
+     ) {
+       const dashedLinePadding =
+         (DEFAULT_TRANSFORM_HANDLE_SPACING * 2) / appState.zoom.value;
+diff --git a/packages/excalidraw/scene/types.ts b/packages/excalidraw/scene/types.ts
+index 7cc465d9..222e5436 100644
+--- a/packages/excalidraw/scene/types.ts
++++ b/packages/excalidraw/scene/types.ts
+@@ -99,6 +99,8 @@ export type InteractiveCanvasRenderConfig = {
+   // extra options passed to the renderer
+   // ---------------------------------------------------------------------------
+   renderScrollbars?: boolean;
++  /** @see ExcalidrawProps.isElementMoveOnly */
++  isElementMoveOnly?: (element: ExcalidrawElement) => boolean;
+ };
+ 
+ export type RenderInteractiveSceneCallback = {
+diff --git a/packages/excalidraw/tests/moveOnly.test.tsx b/packages/excalidraw/tests/moveOnly.test.tsx
+new file mode 100644
+index 00000000..6380a661
+--- /dev/null
++++ b/packages/excalidraw/tests/moveOnly.test.tsx
+@@ -0,0 +1,81 @@
++import React from "react";
++import { KEYS } from "@excalidraw/common";
++
++import type { ExcalidrawElement } from "@excalidraw/element/types";
++
++import { Excalidraw } from "../index";
++
++import { API } from "./helpers/api";
++import { Keyboard, Pointer, UI } from "./helpers/ui";
++import { render, unmountComponent } from "./test-utils";
++
++const { h } = window;
++const mouse = new Pointer("mouse");
++
++const renderWithMoveOnly = async (element: ExcalidrawElement) => {
++  await render(
++    <Excalidraw
++      handleKeyboardGlobally={true}
++      isElementMoveOnly={(candidate) => candidate.id === element.id}
++      isActionAllowed={(action) =>
++        !h.state?.selectedElementIds[element.id] ||
++        action.name !== "deleteSelectedElements"
++      }
++    />,
++  );
++  API.setElements([element]);
++  mouse.select(element);
++};
++
++describe("move-only elements", () => {
++  beforeEach(() => {
++    unmountComponent();
++  });
++
++  it("can be moved, but not resized", async () => {
++    const rect = API.createElement({
++      type: "rectangle",
++      width: 100,
++      height: 100,
++      backgroundColor: "red",
++      fillStyle: "solid",
++    });
++    await renderWithMoveOnly(rect);
++
++    UI.resize(rect, "se", [50, 50]);
++    expect(API.getElement(rect)).toMatchObject({ width: 100, height: 100 });
++
++    API.updateElement(API.getElement(rect), { x: 0, y: 0 });
++    mouse.downAt(50, 50);
++    mouse.moveTo(80, 70);
++    mouse.upAt();
++    expect(API.getElement(rect)).toMatchObject({ x: 30, y: 20 });
++  });
++
++  it("runs only the actions the host allows", async () => {
++    const rect = API.createElement({ type: "rectangle" });
++    await renderWithMoveOnly(rect);
++
++    Keyboard.keyPress(KEYS.DELETE);
++    expect(h.elements[0]).toMatchObject({ id: rect.id, isDeleted: false });
++  });
++
++  it("does not grow into a flowchart", async () => {
++    const rect = API.createElement({ type: "rectangle" });
++    await renderWithMoveOnly(rect);
++
++    Keyboard.withModifierKeys({ ctrl: true }, () => {
++      Keyboard.keyPress(KEYS.ARROW_DOWN);
++    });
++    Keyboard.keyUp(KEYS.CTRL_OR_CMD);
++    expect(h.elements).toHaveLength(1);
++  });
++
++  it("is not edited by a double-click", async () => {
++    const text = API.createElement({ type: "text", text: "label" });
++    await renderWithMoveOnly(text);
++
++    mouse.doubleClickAt(text.x + 1, text.y + 1);
++    expect(h.state.editingTextElement).toBe(null);
++  });
++});
+diff --git a/packages/excalidraw/types.ts b/packages/excalidraw/types.ts
+index 15f43e0e..d33aa175 100644
+--- a/packages/excalidraw/types.ts
++++ b/packages/excalidraw/types.ts
+@@ -931,6 +931,18 @@ export interface ExcalidrawProps {
+    * changes, are never passed here.
+    */
+   onBeforeIncrement?: (increment: DurableIncrement) => boolean | void;
++  /**
++   * Elements the user may select and move, but not resize, rotate, crop or
++   * edit: they get no transform handles, and double-click or Enter does not
++   * edit them.
++   */
++  isElementMoveOnly?: (element: ExcalidrawElement) => boolean;
++  /**
++   * Whether the user may run an action, from the keyboard, the context menu,
++   * panels or the command palette. Actions the host executes through the API
++   * are not checked.
++   */
++  isActionAllowed?: (action: Action) => boolean;
+   initialData?:
+     | (() => MaybePromise<ExcalidrawInitialDataState | null>)
+     | MaybePromise<ExcalidrawInitialDataState | null>;
+@@ -1251,6 +1263,7 @@ export type AppProps = Merge<
+  * in the app, eg Manager. Factored out into a separate type to keep DRY. */
+ export type AppClassProperties = {
+   props: AppProps;
++  isElementMoveOnly: App["isElementMoveOnly"];
+   state: AppState;
+   readonly ownerDocument: Document;
+   readonly ownerWindow: Window & typeof globalThis;

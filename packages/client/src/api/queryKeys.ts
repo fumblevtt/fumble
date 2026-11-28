@@ -28,7 +28,6 @@ export const queryKeys = {
     authOptions: ['account', 'authOptions'] as const,
     setup: ['account', 'setup'] as const,
     rooms: ['account', 'rooms'] as const,
-    roomModules: (roomId: string) => ['account', 'rooms', roomId, 'modules'] as const,
   },
   admin: {
     rooms: ['admin', 'rooms'] as const,

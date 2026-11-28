@@ -401,6 +401,32 @@ describe('RoomsController', () => {
     });
   });
 
+  describe('PATCH /rooms/:id', () => {
+    test('whoever manages users changes the room from inside it, a player may not', async () => {
+      const room = api.rooms({ id: roomId });
+      const renamed = await room.patch(
+        { name: 'Renamed inside' },
+        { headers: { cookie: playerCookie(gmToken) } },
+      );
+      expect(renamed.status).toBe(204);
+      expect(RoomService.getById(roomId).name).toBe('Renamed inside');
+
+      const playerId = createPlayer(roomId, sceneId);
+      const playerToken = await PlayerAuthentication.signAccessToken({
+        userId: playerId,
+        roomId,
+        name: 'Player',
+        role: Permission.Player,
+      });
+      const refused = await room.patch(
+        { name: 'Taken over' },
+        { headers: { cookie: playerCookie(playerToken) } },
+      );
+      expect(refused.status).toBe(403);
+      expect(RoomService.getById(roomId).name).toBe('Renamed inside');
+    });
+  });
+
   describe('POST /rooms/:id/logout', () => {
     test('should return 204 and disconnect the socket', async () => {
       const disconnectMock = mock(() => {});

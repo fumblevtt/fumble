@@ -32,7 +32,7 @@
   },
   "devDependencies": {
     "@elysiajs/eden": "^1.4.9",
-    "@excalidraw/excalidraw": "^0.18.1",
+    "@excalidraw/excalidraw": "workspace:*",
     "@types/bun": "^1.4.4",
     "jose": "^6.2.17",
     "socket.io-client": "^4.8.4",

@@ -38,10 +38,11 @@ import { useState } from 'react';
 import type { RoomListItemDTO } from '@server/modules/room/model';
 import { useTranslation } from 'react-i18next';
 import { showToast } from '@client/components/Toast/toast.service';
-import { RoomCardDialogForm } from './RoomCardDialogForm';
+import { RoomManagementDialog } from '@client/features/room-management/components/RoomManagement';
 import { useRoomCardStyles } from './RoomCard.styles';
 import { useCalendarProps } from './useCalendarProps';
-import { getNextGameInfo, getRoomImageSrc } from './RoomCard.utils';
+import { getRoomImageSrc } from '@client/utils/roomImage';
+import { getNextGameInfo } from './RoomCard.utils';
 
 const PREVIEW_HEIGHT = '200px';
 
@@ -235,9 +236,12 @@ export function RoomCard({ room, onDelete, creatorName }: RoomCardProps) {
         open={editDialogOpen}
         onOpenChange={(_event, data) => setEditDialogOpen(data.open)}
       >
-        <RoomCardDialogForm
+        <RoomManagementDialog
           room={room}
-          onOpenChange={(_event, data) => setEditDialogOpen(data.open)}
+          scope="account"
+          isGamemaster
+          isRoomAdmin
+          onClose={() => setEditDialogOpen(false)}
         />
       </Dialog>
 

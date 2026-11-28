@@ -4,18 +4,22 @@ import { showToast } from '@client/components/Toast/toast.service';
 import {
   Button,
   Caption1,
-  Checkbox,
+  createTableColumn,
   makeStyles,
   Spinner,
   Table,
   TableBody,
   TableCell,
+  type TableColumnId,
   TableHeader,
   TableHeaderCell,
   TableRow,
+  TableSelectionCell,
   Text,
   tokens,
   Tooltip,
+  useTableFeatures,
+  useTableSort,
 } from '@fluentui/react-components';
 import { AddRegular, ArrowSyncRegular, FolderArrowUpRegular } from '@fluentui/react-icons';
 import { useMutation } from '@tanstack/react-query';
@@ -58,6 +62,24 @@ const useStyles = makeStyles({
   addButtons: { display: 'flex', gap: tokens.spacingHorizontalS },
   hidden: { display: 'none' },
 });
+
+const sourceOf = (row: ModuleRow) => row.uploaded ?? sourceText(row.source);
+
+const COLUMNS = [
+  createTableColumn<ModuleRow>({
+    columnId: 'name',
+    compare: (a, b) => a.title.localeCompare(b.title),
+  }),
+  createTableColumn<ModuleRow>({
+    columnId: 'version',
+    compare: (a, b) =>
+      (a.version ?? '').localeCompare(b.version ?? '', undefined, { numeric: true }),
+  }),
+  createTableColumn<ModuleRow>({
+    columnId: 'source',
+    compare: (a, b) => sourceOf(a).localeCompare(sourceOf(b)),
+  }),
+];
 
 declare module 'react' {
   interface InputHTMLAttributes<T> {
@@ -143,21 +165,61 @@ export function ModuleTable({ rows, selection, onChange, downloads, disabled }: 
     else onChange(toggleModule(selection, row.key, checked));
   };
 
+  const checkedCount = rows.filter((row) => row.checked).length;
+  const allChecked = rows.length > 0 && checkedCount === rows.length;
+  const toggleAll = async () => {
+    let next = selection;
+    for (const row of rows.filter((candidate) => candidate.checked === allChecked)) {
+      if (allChecked || row.installed || row.downloadId) {
+        next = toggleModule(next, row.key, !allChecked);
+        continue;
+      }
+      const module = await download.mutateAsync(row.source).catch(() => null);
+      if (!module) break;
+      next = addModule(next, { ...module, source: row.source });
+    }
+    onChange(next);
+  };
+
+  const {
+    getRows,
+    sort: { getSortDirection, toggleColumnSort, sort },
+  } = useTableFeatures({ columns: COLUMNS, items: rows }, [
+    useTableSort({ defaultSortState: { sortColumn: 'name', sortDirection: 'ascending' } }),
+  ]);
+  const sortable = (columnId: TableColumnId) => ({
+    sortDirection: getSortDirection(columnId),
+    onClick: (event: React.MouseEvent) => toggleColumnSort(event, columnId),
+  });
+
   return (
     <div className={classes.root}>
       <Table
         className={classes.table}
         size="small"
+        sortable
         aria-label={t('modules.title')}
       >
         <TableHeader>
           <TableRow>
-            <TableHeaderCell className={classes.check} />
-            <TableHeaderCell>{t('modules.table.name')}</TableHeaderCell>
-            <TableHeaderCell className={classes.version}>
+            <TableSelectionCell
+              checked={allChecked ? true : checkedCount > 0 ? 'mixed' : false}
+              checkboxIndicator={{
+                'aria-label': t('modules.table.selectAll'),
+                disabled: disabled || busy || !rows.length,
+              }}
+              onClick={() => {
+                if (!disabled && !busy && rows.length) void toggleAll();
+              }}
+            />
+            <TableHeaderCell {...sortable('name')}>{t('modules.table.name')}</TableHeaderCell>
+            <TableHeaderCell
+              className={classes.version}
+              {...sortable('version')}
+            >
               {t('modules.table.version')}
             </TableHeaderCell>
-            <TableHeaderCell>{t('modules.table.source')}</TableHeaderCell>
+            <TableHeaderCell {...sortable('source')}>{t('modules.table.source')}</TableHeaderCell>
             {downloads.check && <TableHeaderCell className={classes.actions} />}
           </TableRow>
         </TableHeader>
@@ -169,16 +231,22 @@ export function ModuleTable({ rows, selection, onChange, downloads, disabled }: 
               </TableCell>
             </TableRow>
           )}
-          {rows.map((row) => (
-            <TableRow key={row.key}>
-              <TableCell>
-                <Checkbox
-                  checked={row.checked}
-                  disabled={disabled || busy}
-                  aria-label={t('modules.table.select', { title: row.title })}
-                  onChange={(_, data) => toggle(row, data.checked === true)}
-                />
-              </TableCell>
+          {sort(getRows()).map(({ item: row }) => (
+            <TableRow
+              key={row.key}
+              appearance={row.checked ? 'brand' : 'none'}
+              aria-selected={row.checked}
+            >
+              <TableSelectionCell
+                checked={row.checked}
+                checkboxIndicator={{
+                  'aria-label': t('modules.table.select', { title: row.title }),
+                  disabled: disabled || busy,
+                }}
+                onClick={() => {
+                  if (!disabled && !busy) toggle(row, !row.checked);
+                }}
+              />
               <TableCell>
                 <ModuleDetails row={row} />
               </TableCell>

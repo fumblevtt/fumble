@@ -1,5 +1,10 @@
 import { AccountAuthMiddleware } from '@server/middleware';
 import Elysia, { t } from 'elysia';
+import { WebsocketEvents } from '@fumblevtt/shared';
+import { socketServerRef } from '@server/socket';
+import { PermissionService, permissionsBody } from '../permission';
+import { PlayerModel } from '../player/model';
+import { PlayerService } from '../player/service';
 import { RoomModel } from '../room/model';
 import { RoomService } from '../room/service';
 import { notifyModulesChanged, RoomModuleModel, RoomModuleService } from '../room-module';
@@ -80,6 +85,50 @@ export const AccountRoomsController = new Elysia()
       return status(204);
     },
     { requireAccount: true, body: RoomModuleModel.discard },
+  )
+  .get(
+    '/account/rooms/:id/users',
+    ({ params: { id }, profile }) => {
+      RoomService.assertCanManage(id, profile.userId);
+      return PlayerService.getByRoomId(id);
+    },
+    { requireAccount: true, response: t.Array(PlayerModel.model) },
+  )
+  .patch(
+    '/account/rooms/:id/users',
+    async ({ params: { id }, body, profile, status }) => {
+      RoomService.assertCanManage(id, profile.userId);
+      await PlayerService.saveUsers(id, body.users, { managesGamemasters: true });
+      return status(204);
+    },
+    { requireAccount: true, body: t.Object({ users: t.Array(PlayerModel.updateModel) }) },
+  )
+  .delete(
+    '/account/rooms/:id/users/:userId',
+    ({ params: { id, userId }, profile, status }) => {
+      RoomService.assertCanManage(id, profile.userId);
+      PlayerService.removeUser(id, userId, true);
+      return status(204);
+    },
+    { requireAccount: true },
+  )
+  .get(
+    '/account/rooms/:id/permissions',
+    ({ params: { id }, profile }) => {
+      RoomService.assertCanManage(id, profile.userId);
+      return PermissionService.get(id);
+    },
+    { requireAccount: true },
+  )
+  .put(
+    '/account/rooms/:id/permissions',
+    ({ params: { id }, body, profile }) => {
+      RoomService.assertCanManage(id, profile.userId);
+      const permissions = PermissionService.set(id, body);
+      socketServerRef.current?.to(id).emit(WebsocketEvents.PERMISSIONS_UPDATE);
+      return permissions;
+    },
+    { requireAccount: true, body: permissionsBody },
   )
   .get(
     '/account/rooms/:id/modules',

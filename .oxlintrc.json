@@ -130,7 +130,8 @@
                   "@client/app/**",
                   "@client/features/**",
                   "!@client/features/rooms/**",
-                  "!@client/features/modules/**"
+                  "!@client/features/modules/**",
+                  "!@client/features/room-management/**"
                 ],
                 "message": "Features must not import from the app layer or from features they do not depend on."
               }

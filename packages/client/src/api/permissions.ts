@@ -10,22 +10,22 @@ import { queryOptions, useMutation, useQuery } from '@tanstack/react-query';
 import i18n from '@client/lib/i18n';
 import { queryClient } from '@client/lib/queryClient';
 import { useCallback } from 'react';
-import { playerClient } from './clients/player';
+import { roomApi, type RoomScope } from './room/roomApi';
 import { usePlayerProfile } from './player/useProfile';
 import { queryKeys } from './queryKeys';
 
-const rolePermissionsQuery = (roomId: string) =>
+const rolePermissionsQuery = (roomId: string, scope: RoomScope = 'player') =>
   queryOptions({
     queryKey: queryKeys.room(roomId).permissions,
     queryFn: async () => {
-      const response = await playerClient.rooms({ id: roomId }).permissions.get();
+      const response = await roomApi(roomId, scope).permissions.get();
       if (response.error) throw new Error(i18n.t('api.permissions.loadFailed'));
       return response.data as RolePermissions;
     },
   });
 
-export function useRolePermissions(roomId: string) {
-  return useQuery(rolePermissionsQuery(roomId));
+export function useRolePermissions(roomId: string, scope?: RoomScope) {
+  return useQuery(rolePermissionsQuery(roomId, scope));
 }
 
 /** UI-only check of the user's role permissions; defaults apply until loaded. */
@@ -51,12 +51,12 @@ export function useIsRoomAdmin(roomId: string) {
 
 type PermissionsChange = Partial<Record<Permission, Partial<Record<RolePermission, boolean>>>>;
 
-export function useSetRolePermissions(roomId: string) {
-  const { queryKey } = rolePermissionsQuery(roomId);
+export function useSetRolePermissions(roomId: string, scope: RoomScope = 'player') {
+  const { queryKey } = rolePermissionsQuery(roomId, scope);
   return useMutation({
     mutationKey: mutationKeys.room(roomId).permissions,
     mutationFn: async (change: PermissionsChange) => {
-      const response = await playerClient.rooms({ id: roomId }).permissions.put(change);
+      const response = await roomApi(roomId, scope).permissions.put(change);
       if (response.error) throw new Error(i18n.t('api.permissions.saveFailed'));
       return response.data as RolePermissions;
     },

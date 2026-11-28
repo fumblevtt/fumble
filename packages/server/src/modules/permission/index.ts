@@ -14,7 +14,7 @@ import { PermissionService } from './service';
 
 export * from './service';
 
-const permissionsBody = t.Partial(
+export const permissionsBody = t.Partial(
   t.Object(
     Object.fromEntries(
       ROLES.map((role) => [

@@ -1,5 +1,5 @@
 import { useRolePermissions, useSetRolePermissions } from '@client/api/permissions';
-import { useRoomId } from '@client/components/Room/RoomContext';
+import type { RoomScope } from '@client/api/room/roomApi';
 import { showToast } from '@client/components/Toast/toast.service';
 import {
   ROLE_PERMISSION_DEFAULTS,
@@ -11,6 +11,7 @@ import {
 import {
   Caption1,
   Checkbox,
+  createTableColumn,
   makeStyles,
   Table,
   TableBody,
@@ -21,7 +22,10 @@ import {
   Text,
   tokens,
   Tooltip,
+  useTableFeatures,
+  useTableSort,
 } from '@fluentui/react-components';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const PERMISSION_LABELS: Record<RolePermission, { label: string; description: string }> = {
@@ -83,90 +87,149 @@ const useStyles = makeStyles({
   cell: {
     textAlign: 'center',
   },
+  roleHeader: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+  },
 });
 
-export function RolePermissionsTable({ isGamemaster }: { isGamemaster: boolean }) {
+export function RolePermissionsTable({
+  roomId,
+  scope,
+  isGamemaster,
+}: {
+  roomId: string;
+  scope: RoomScope;
+  isGamemaster: boolean;
+}) {
   const { t } = useTranslation();
   const classes = useStyles();
-  const roomId = useRoomId();
-  const { data: permissions = ROLE_PERMISSION_DEFAULTS } = useRolePermissions(roomId);
-  const setPermissions = useSetRolePermissions(roomId);
+  const { data: permissions = ROLE_PERMISSION_DEFAULTS } = useRolePermissions(roomId, scope);
+  const setPermissions = useSetRolePermissions(roomId, scope);
+  const label = (permission: RolePermission) => t(PERMISSION_LABELS[permission].label);
+  const columns = useMemo(
+    () => [
+      createTableColumn<RolePermission>({
+        columnId: 'permission',
+        compare: (a, b) =>
+          t(PERMISSION_LABELS[a].label).localeCompare(t(PERMISSION_LABELS[b].label)),
+      }),
+    ],
+    [t],
+  );
+  const {
+    getRows,
+    sort: { getSortDirection, toggleColumnSort, sort },
+  } = useTableFeatures({ columns, items: [...ROLE_PERMISSIONS] }, [useTableSort({})]);
+
+  const fixedMessage = (role: Permission) =>
+    role === Permission.Gamemaster
+      ? 'permissions.gamemasterFixed'
+      : role === Permission.Assistant && !isGamemaster
+        ? 'permissions.assistantFixed'
+        : undefined;
+  const save = (change: Parameters<typeof setPermissions.mutate>[0]) =>
+    setPermissions.mutate(change, {
+      onError: (error) =>
+        showToast({ intent: 'error', title: t('permissions.changeFailed'), text: error.message }),
+    });
+  const withReason = (role: Permission, control: React.ReactElement) => {
+    const message = fixedMessage(role);
+    return message ? (
+      <Tooltip
+        content={t(message)}
+        relationship="description"
+      >
+        <span>{control}</span>
+      </Tooltip>
+    ) : (
+      control
+    );
+  };
 
   return (
     <Table
       className={classes.table}
       size="small"
+      sortable
       aria-label={t('permissions.table.label')}
     >
       <TableHeader>
         <TableRow>
-          <TableHeaderCell>{t('permissions.table.permission')}</TableHeaderCell>
-          {ROLES.map((role) => (
-            <TableHeaderCell
-              key={role}
-              className={classes.role}
-            >
-              {t(`roles.${role}`)}
-            </TableHeaderCell>
-          ))}
+          <TableHeaderCell
+            sortDirection={getSortDirection('permission')}
+            onClick={(event) => toggleColumnSort(event, 'permission')}
+          >
+            {t('permissions.table.permission')}
+          </TableHeaderCell>
+          {ROLES.map((role) => {
+            const granted = ROLE_PERMISSIONS.filter((permission) => permissions[role][permission]);
+            return (
+              <TableHeaderCell
+                key={role}
+                className={classes.role}
+              >
+                <div className={classes.roleHeader}>
+                  {t(`roles.${role}`)}
+                  {withReason(
+                    role,
+                    <Checkbox
+                      aria-label={t('permissions.table.all', { role: t(`roles.${role}`) })}
+                      checked={
+                        granted.length === ROLE_PERMISSIONS.length
+                          ? true
+                          : granted.length > 0
+                            ? 'mixed'
+                            : false
+                      }
+                      disabled={fixedMessage(role) !== undefined}
+                      onChange={() => {
+                        const grant = granted.length < ROLE_PERMISSIONS.length;
+                        save({
+                          [role]: Object.fromEntries(
+                            ROLE_PERMISSIONS.map((permission) => [permission, grant]),
+                          ),
+                        });
+                      }}
+                    />,
+                  )}
+                </div>
+              </TableHeaderCell>
+            );
+          })}
         </TableRow>
       </TableHeader>
       <TableBody>
-        {ROLE_PERMISSIONS.map((permission) => (
+        {sort(getRows()).map(({ item: permission }) => (
           <TableRow key={permission}>
             <TableCell>
               <div className={classes.permission}>
-                <Text weight="semibold">{t(PERMISSION_LABELS[permission].label)}</Text>
+                <Text weight="semibold">{label(permission)}</Text>
                 <Caption1 className={classes.description}>
                   {t(PERMISSION_LABELS[permission].description)}
                 </Caption1>
               </div>
             </TableCell>
             {ROLES.map((role) => {
-              const label = t('permissions.table.checkbox', {
-                permission: t(PERMISSION_LABELS[permission].label),
-                role: t(`roles.${role}`),
-              });
-              const fixedMessage =
-                role === Permission.Gamemaster
-                  ? 'permissions.gamemasterFixed'
-                  : role === Permission.Assistant && !isGamemaster
-                    ? 'permissions.assistantFixed'
-                    : undefined;
-              const checkbox = (
-                <Checkbox
-                  aria-label={label}
-                  checked={permissions[role][permission]}
-                  disabled={fixedMessage !== undefined}
-                  onChange={(_, data) =>
-                    setPermissions.mutate(
-                      { [role]: { [permission]: data.checked === true } },
-                      {
-                        onError: (error) =>
-                          showToast({
-                            intent: 'error',
-                            title: t('permissions.changeFailed'),
-                            text: error.message,
-                          }),
-                      },
-                    )
-                  }
-                />
-              );
               return (
                 <TableCell
                   key={role}
                   className={classes.cell}
                 >
-                  {fixedMessage ? (
-                    <Tooltip
-                      content={t(fixedMessage)}
-                      relationship="description"
-                    >
-                      <span>{checkbox}</span>
-                    </Tooltip>
-                  ) : (
-                    checkbox
+                  {withReason(
+                    role,
+                    <Checkbox
+                      aria-label={t('permissions.table.checkbox', {
+                        permission: label(permission),
+                        role: t(`roles.${role}`),
+                      })}
+                      checked={permissions[role][permission]}
+                      disabled={fixedMessage(role) !== undefined}
+                      onChange={(_, data) =>
+                        save({ [role]: { [permission]: data.checked === true } })
+                      }
+                    />,
                   )}
                 </TableCell>
               );

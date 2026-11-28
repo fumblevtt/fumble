@@ -1,0 +1,29 @@
+{
+  "private": true,
+  "name": "@excalidraw/fractional-indexing",
+  "version": "3.3.0",
+  "description": "Provides functions for generating ordering strings",
+  "license": "CC0-1.0",
+  "type": "module",
+  "main": "./dist/prod/index.js",
+  "module": "./dist/prod/index.js",
+  "types": "./dist/types/fractional-indexing/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/fractional-indexing/src/index.d.ts",
+      "development": "./dist/dev/index.js",
+      "production": "./dist/prod/index.js",
+      "default": "./dist/prod/index.js"
+    }
+  },
+  "files": [
+    "dist/*"
+  ],
+  "dependencies": {
+    "@excalidraw/common": "workspace:*",
+    "@excalidraw/laser-pointer": "workspace:*",
+    "@excalidraw/math": "workspace:*",
+    "@excalidraw/element": "workspace:*",
+    "@excalidraw/excalidraw": "workspace:*"
+  }
+}

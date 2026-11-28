@@ -1,12 +1,13 @@
 import { queryKeys } from '@client/api/queryKeys';
 import { responseData } from '@client/api/response';
 import { queryOptions, useQuery } from '@tanstack/react-query';
-import { playerClient } from '../clients/player';
+import { roomApi, type RoomScope } from './roomApi';
 
-export const useRoomUsers = (roomId: string) => useQuery(roomUsersQueryOptions(roomId));
+export const useRoomUsers = (roomId: string, scope: RoomScope = 'player') =>
+  useQuery(roomUsersQueryOptions(roomId, scope));
 
-export const roomUsersQueryOptions = (roomId: string) =>
+export const roomUsersQueryOptions = (roomId: string, scope: RoomScope = 'player') =>
   queryOptions({
     queryKey: queryKeys.room(roomId).users,
-    queryFn: async () => responseData(await playerClient.rooms({ id: roomId }).users.get()),
+    queryFn: async () => responseData(await roomApi(roomId, scope).users.get()),
   });

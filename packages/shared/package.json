@@ -22,7 +22,7 @@
     "@types/bun": "^1.4.4"
   },
   "peerDependencies": {
-    "@excalidraw/excalidraw": "^0.18.0",
+    "@excalidraw/excalidraw": "workspace:*",
     "typescript": "^5.9.3"
   }
 }

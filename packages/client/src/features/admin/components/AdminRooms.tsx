@@ -114,7 +114,7 @@ export function AdminRooms() {
         open={createOpen}
         onOpenChange={(_event, data) => setCreateOpen(data.open)}
       >
-        <RoomCardDialogForm onOpenChange={(_event, data) => setCreateOpen(data.open)} />
+        <RoomCardDialogForm onClose={() => setCreateOpen(false)} />
       </Dialog>
     </div>
   );

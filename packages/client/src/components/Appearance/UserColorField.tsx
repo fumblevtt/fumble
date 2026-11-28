@@ -19,7 +19,12 @@ import {
   TabList,
   tokens,
 } from '@fluentui/react-components';
-import { ChevronDownRegular } from '@fluentui/react-icons';
+import {
+  BrightnessHighRegular,
+  ChevronDownRegular,
+  ColorRegular,
+  NumberSymbolRegular,
+} from '@fluentui/react-icons';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -87,6 +92,12 @@ export interface UserColorFieldProps {
   onChange: (color: string | null) => void;
   disabled?: boolean;
 }
+
+const FORMAT_ICONS: Record<ColorFormat, React.ReactElement> = {
+  hex: <NumberSymbolRegular />,
+  rgb: <ColorRegular />,
+  hsl: <BrightnessHighRegular />,
+};
 
 export function UserColorField({
   color,
@@ -208,6 +219,7 @@ export function UserColorField({
                 <Tab
                   key={format}
                   value={format}
+                  icon={FORMAT_ICONS[format]}
                 >
                   {format.toUpperCase()}
                 </Tab>

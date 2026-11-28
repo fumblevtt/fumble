@@ -1,20 +1,5 @@
 import type { RoomDTO } from '@server/modules/room/model';
 
-export function getRoomImageSrc(image?: string | null) {
-  if (!image) return '';
-
-  if (
-    image.startsWith('blob:') ||
-    image.startsWith('data:') ||
-    image.startsWith('http://') ||
-    image.startsWith('https://')
-  ) {
-    return image;
-  }
-
-  return `/api/assets${image}`;
-}
-
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function startOfDay(date: Date) {

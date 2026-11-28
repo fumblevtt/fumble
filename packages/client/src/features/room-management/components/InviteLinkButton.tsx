@@ -1,6 +1,5 @@
 import { mutationKeys } from '@client/api/mutationKeys';
-import { playerClient } from '@client/api/clients/player';
-import { useRoomId } from '@client/components/Room/RoomContext';
+import { roomApi, type RoomScope } from '@client/api/room/roomApi';
 import { showToast } from '@client/components/Toast/toast.service';
 import {
   Menu,
@@ -15,14 +14,13 @@ import { ArrowSyncRegular, LinkRegular } from '@fluentui/react-icons';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
-export function InviteLinkButton() {
+export function InviteLinkButton({ roomId, scope }: { roomId: string; scope: RoomScope }) {
   const { t } = useTranslation();
-  const roomId = useRoomId();
 
   const copyLink = useMutation({
     mutationKey: mutationKeys.room(roomId).invite,
     mutationFn: async (reset: boolean) => {
-      const invite = playerClient.rooms({ id: roomId }).invite;
+      const invite = roomApi(roomId, scope).invite;
       const response = reset ? await invite.post() : await invite.get();
       if (response.error) throw new Error(t('invite.createFailed'));
       const link = `${window.location.origin}${response.data}`;

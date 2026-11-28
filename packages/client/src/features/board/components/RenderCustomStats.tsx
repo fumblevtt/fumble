@@ -18,7 +18,8 @@ import { useTranslation } from 'react-i18next';
 export interface RenderCustomStatsProps {
   api: ExcalidrawImperativeAPI | null;
   roomId: string;
-  elements: Record<string, LayeredElement>;
+  /** The element as stored, for its layer and owner. */
+  stored: (id: string) => LayeredElement | undefined;
   appState: UIAppState;
 }
 
@@ -38,7 +39,7 @@ export const LAYERS = [
   },
 ] as const;
 
-export function RenderCustomStats({ api, roomId, elements, appState }: RenderCustomStatsProps) {
+export function RenderCustomStats({ api, roomId, stored, appState }: RenderCustomStatsProps) {
   const { t } = useTranslation();
   const { data: users } = useRoomUsers(roomId);
   const { data: me } = usePlayerProfile(roomId);
@@ -48,9 +49,9 @@ export function RenderCustomStats({ api, roomId, elements, appState }: RenderCus
     .map(([id]) => id);
   const selectedElementIdSet = new Set(selectedElementIds);
 
-  const selectedLayers = new Set(selectedElementIds.map((id) => elements[id]?.customData?.layerId));
+  const selectedLayers = new Set(selectedElementIds.map((id) => stored(id)?.customData?.layerId));
   const selectedOwnerIds = Array.from(
-    new Set(selectedElementIds.map((id) => elements[id]?.customData?.ownerId)),
+    new Set(selectedElementIds.map((id) => stored(id)?.customData?.ownerId)),
   );
   const selectedOwnerId = selectedOwnerIds.length === 1 ? selectedOwnerIds[0] : '';
 
@@ -63,6 +64,8 @@ export function RenderCustomStats({ api, roomId, elements, appState }: RenderCus
         bumpVersion(updated);
         return updated;
       }),
+      // Committed now, so it is sent now, and can be undone.
+      captureUpdate: 'IMMEDIATELY',
     });
   };
 

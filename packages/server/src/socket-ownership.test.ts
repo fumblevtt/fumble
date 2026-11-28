@@ -4,6 +4,7 @@ import type {
   LayeredElement,
   ListenEventMap,
 } from '@fumblevtt/shared';
+import type { Radians } from '@excalidraw/excalidraw/math/types';
 import { DEFAULT_TOKEN, Permission, tokenFileId, WebsocketEvents } from '@fumblevtt/shared';
 import { PlayerAuthentication } from '@server/auth/player';
 import { registerSocketHandlers, socketServerRef } from '@server/socket';
@@ -51,7 +52,7 @@ describe('authorizeElementAction', () => {
         },
       });
       const result = authorizeElementAction(
-        ['update', 'e1', { x: 30, width: 999, angle: 2 }],
+        ['update', 'e1', { x: 30, width: 999, angle: 2 as Radians }],
         token,
         player,
       );

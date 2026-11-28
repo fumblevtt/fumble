@@ -1,5 +1,5 @@
 import { roomModuleDownloads, useModuleMutations, useRoomModules } from '@client/api/modules';
-import { useRoomId } from '@client/components/Room/RoomContext';
+import type { RoomScope } from '@client/api/room/roomApi';
 import { showToast } from '@client/components/Toast/toast.service';
 import {
   Button,
@@ -28,16 +28,23 @@ const useStyles = makeStyles({
   content: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
 });
 
-export function ModulesTab({ tabs }: { tabs: ReactNode }) {
+export function ModulesTab({
+  tabs,
+  roomId,
+  scope,
+}: {
+  tabs: ReactNode;
+  roomId: string;
+  scope: RoomScope;
+}) {
   const { t } = useTranslation();
   const classes = useStyles();
-  const roomId = useRoomId();
-  const modules = useRoomModules(roomId);
+  const modules = useRoomModules(roomId, scope);
   const installed = modules.data ?? [];
-  const { apply } = useModuleMutations(roomId);
+  const { apply } = useModuleMutations(roomId, scope);
   const [selection, setSelection] = useState(emptyModuleSelection);
   const removal = useConfirmModuleRemoval();
-  const downloads = roomModuleDownloads(roomId);
+  const downloads = roomModuleDownloads(roomId, scope);
   const rows = useModuleRows(installed, selection);
   const changes = moduleChanges(rows);
 

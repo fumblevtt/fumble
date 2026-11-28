@@ -1,13 +1,15 @@
 import { treaty } from '@elysiajs/eden';
-import { AccountPermission } from '@fumblevtt/shared';
+import { AccountPermission, Permission, RolePermission } from '@fumblevtt/shared';
 import { AccountAuthentication } from '@server/auth/account';
 import {
   cleanupTestStorage,
   copyTestSceneToStorage,
   createRoomFixture,
   getTestDatabase,
+  initSocketServerForTests,
+  type TestSocketServer,
 } from '@server/test/helpers';
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import Elysia from 'elysia';
 import { STORAGE } from '@server/config/storage';
 import { RoomService } from '../room/service';
@@ -20,6 +22,12 @@ import { AccountRoomsController } from './index';
 const db = getTestDatabase();
 
 afterEach(() => cleanupTestStorage());
+
+let socketServer: TestSocketServer;
+beforeAll(async () => {
+  socketServer = await initSocketServerForTests();
+});
+afterAll(() => socketServer.cleanup());
 
 function createApp() {
   return new Elysia().use(AccountRoomsController);
@@ -325,8 +333,44 @@ describe('AccountRoomsController', () => {
       expect((await rooms.invite.get({ headers })).status).toBe(403);
       expect((await rooms.modules.get({ headers })).status).toBe(403);
       expect((await rooms.modules.put({ install: [], remove: [] }, { headers })).status).toBe(403);
+      expect((await rooms.users.get({ headers })).status).toBe(403);
+      expect((await rooms.users.patch({ users: [] }, { headers })).status).toBe(403);
+      expect((await rooms.permissions.get({ headers })).status).toBe(403);
+      expect((await rooms.permissions.put({}, { headers })).status).toBe(403);
       expect((await rooms.delete(undefined, { headers })).status).toBe(403);
       expect(RoomService.getById(roomId).name).not.toBe('Taken over');
+    });
+
+    test('the creator manages users and permissions from the start page, gamemasters included', async () => {
+      const { roomId, ownerId, accountId } = createRoomFixture(db);
+      const headers = await userCookie(accountId);
+      const rooms = treaty(createApp()).account.rooms({ id: roomId });
+
+      const saved = await rooms.users.patch(
+        {
+          users: [
+            { id: ownerId, name: 'Renamed GM', permission: Permission.Gamemaster },
+            { name: 'Newcomer', permission: Permission.Gamemaster },
+          ],
+        },
+        { headers },
+      );
+      expect(saved.status).toBe(204);
+      const { data: users } = await rooms.users.get({ headers });
+      expect(users?.map((user) => user.name).sort()).toEqual(['Newcomer', 'Renamed GM']);
+
+      const newcomer = users?.find((user) => user.name === 'Newcomer');
+      expect(
+        (await rooms.users({ userId: newcomer?.id ?? '' }).delete(undefined, { headers })).status,
+      ).toBe(204);
+
+      const put = await rooms.permissions.put(
+        { [Permission.Player]: { [RolePermission.Draw]: false } },
+        { headers },
+      );
+      expect(put.status).toBe(200);
+      const { data: permissions } = await rooms.permissions.get({ headers });
+      expect(permissions?.[Permission.Player]?.[RolePermission.Draw]).toBe(false);
     });
 
     test('the administrator can manage rooms they did not create', async () => {

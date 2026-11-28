@@ -1,0 +1,193 @@
+diff --git a/packages/element/src/store.ts b/packages/element/src/store.ts
+index 38235e75..2d3d89d0 100644
+--- a/packages/element/src/store.ts
++++ b/packages/element/src/store.ts
+@@ -240,6 +240,11 @@ export class Store {
+     if (!storeDelta.isEmpty()) {
+       const increment = new DurableIncrement(storeChange, storeDelta);
+ 
++      // a refused change is rolled back by the app, so it is neither recorded nor emitted
++      if (!this.app.acceptsIncrement(increment)) {
++        return;
++      }
++
+       this.onDurableIncrementEmitter.trigger(increment);
+       this.onStoreIncrementEmitter.trigger(increment);
+     }
+diff --git a/packages/excalidraw/components/App.tsx b/packages/excalidraw/components/App.tsx
+index 354fb4c2..6a3754d2 100644
+--- a/packages/excalidraw/components/App.tsx
++++ b/packages/excalidraw/components/App.tsx
+@@ -211,6 +211,8 @@ import {
+   isEligibleFrameChildType,
+   getBindingStrategyForDraggingBindingElementEndpoints,
+   isNonDeletedElement,
++  orderByFractionalIndex,
++  type DurableIncrement,
+ } from "@excalidraw/element";
+ 
+ import type { GlobalPoint, LocalPoint } from "@excalidraw/math";
+@@ -313,7 +315,7 @@ import {
+   copyElementRenderOverrides,
+   getElementRenderOffsets,
+ } from "../renderOverrides";
+-import { History } from "../history";
++import { History, HistoryDelta } from "../history";
+ import { defaultLang, getLanguage, languages, setLanguage, t } from "../i18n";
+ 
+ import {
+@@ -624,6 +626,33 @@ class App extends React.Component<AppProps, AppState> {
+    */
+   public host: AppHost = new AppHost(this);
+ 
++  /** @see ExcalidrawProps.onBeforeIncrement */
++  public acceptsIncrement(increment: DurableIncrement): boolean {
++    if (this.props.onBeforeIncrement?.(increment) !== false) {
++      return true;
++    }
++    // after the commit in progress, which still takes the refused state as its snapshot
++    queueMicrotask(() => this.rollBackIncrement(increment));
++    return false;
++  }
++
++  private rollBackIncrement(increment: DurableIncrement) {
++    if (this.unmounted) {
++      return;
++    }
++    const [elements, appState] = HistoryDelta.inverse(increment.delta).applyTo(
++      this.scene.getElementsMapIncludingDeleted(),
++      this.state,
++      this.store.snapshot,
++      this.renderEnvironment,
++    );
++    this.updateScene({
++      elements: orderByFractionalIndex(Array.from(elements.values())),
++      appState,
++      captureUpdate: CaptureUpdateAction.NEVER,
++    });
++  }
++
+   /** @see AppHost.renderEnvironment */
+   public get renderEnvironment(): RenderEnvironment {
+     return this.host.renderEnvironment;
+diff --git a/packages/excalidraw/index.tsx b/packages/excalidraw/index.tsx
+index 44df1555..c429c9f9 100644
+--- a/packages/excalidraw/index.tsx
++++ b/packages/excalidraw/index.tsx
+@@ -74,6 +74,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
+     onChange,
+     onThemeChange,
+     onIncrement,
++    onBeforeIncrement,
+     initialData,
+     initialState,
+     onExcalidrawAPI,
+@@ -217,6 +218,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
+           onChange={onChange}
+           onThemeChange={onThemeChange}
+           onIncrement={onIncrement}
++          onBeforeIncrement={onBeforeIncrement}
+           initialData={initialData}
+           initialState={initialState}
+           onExcalidrawAPI={handleExcalidrawAPI}
+diff --git a/packages/excalidraw/tests/onBeforeIncrement.test.tsx b/packages/excalidraw/tests/onBeforeIncrement.test.tsx
+new file mode 100644
+index 00000000..34a0dce4
+--- /dev/null
++++ b/packages/excalidraw/tests/onBeforeIncrement.test.tsx
+@@ -0,0 +1,73 @@
++import React from "react";
++import { vi } from "vitest";
++import { CaptureUpdateAction, newElementWith } from "@excalidraw/element";
++
++import type { DurableIncrement } from "@excalidraw/element";
++import type { ExcalidrawElement } from "@excalidraw/element/types";
++
++import { Excalidraw } from "../index";
++
++import { API } from "./helpers/api";
++import { act, render, unmountComponent } from "./test-utils";
++
++const { h } = window;
++
++const refusesDeletes = (increment: DurableIncrement) =>
++  Object.keys(increment.delta.elements.removed).length === 0;
++
++describe("onBeforeIncrement", () => {
++  beforeEach(() => {
++    unmountComponent();
++  });
++
++  it("rolls a refused change back, without an undo entry or increment", async () => {
++    const onIncrement = vi.fn();
++    await render(
++      <Excalidraw
++        onBeforeIncrement={refusesDeletes}
++        onIncrement={onIncrement}
++      />,
++    );
++    const rect: ExcalidrawElement = API.createElement({ type: "rectangle" });
++    API.updateScene({
++      elements: [rect],
++      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
++    });
++    const durable = () =>
++      onIncrement.mock.calls.filter(([increment]) => increment.type === "durable");
++    expect(durable()).toHaveLength(1);
++
++    API.updateScene({
++      elements: [newElementWith(rect, { isDeleted: true })],
++      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
++    });
++    // the rollback runs after the commit that refused the change
++    await act(() => Promise.resolve());
++
++    expect(h.elements).toEqual([
++      expect.objectContaining({ id: rect.id, isDeleted: false }),
++    ]);
++    expect(API.getUndoStack()).toHaveLength(1);
++    expect(durable()).toHaveLength(1);
++  });
++
++  it("commits accepted changes as usual", async () => {
++    const onBeforeIncrement = vi.fn(() => true);
++    await render(<Excalidraw onBeforeIncrement={onBeforeIncrement} />);
++    const rect = API.createElement({ type: "rectangle" });
++
++    API.updateScene({
++      elements: [rect],
++      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
++    });
++    API.updateScene({
++      elements: [newElementWith(rect, { x: 50 })],
++      captureUpdate: CaptureUpdateAction.NEVER,
++    });
++
++    // uncaptured updates, such as remote changes, are not checked
++    expect(onBeforeIncrement).toHaveBeenCalledTimes(1);
++    expect(API.getUndoStack()).toHaveLength(1);
++    expect(h.elements).toEqual([expect.objectContaining({ x: 50 })]);
++  });
++});
+diff --git a/packages/excalidraw/types.ts b/packages/excalidraw/types.ts
+index aa28f48c..15f43e0e 100644
+--- a/packages/excalidraw/types.ts
++++ b/packages/excalidraw/types.ts
+@@ -920,6 +920,17 @@ export interface ExcalidrawProps {
+    * note: only subscribes if the props.onIncrement is defined on initial render
+    */
+   onIncrement?: (event: DurableIncrement | EphemeralIncrement) => void;
++  /**
++   * Called with each local change before it is committed, i.e. before it is
++   * recorded for undo / redo and emitted via `onIncrement`. Return `false` to
++   * refuse the change: it is then rolled back, without an undo entry or an
++   * increment. A gesture (e.g. a drag) is committed, and so checked, once it
++   * ends.
++   *
++   * Updates that are not captured (`captureUpdate: NEVER`), such as remote
++   * changes, are never passed here.
++   */
++  onBeforeIncrement?: (increment: DurableIncrement) => boolean | void;
+   initialData?:
+     | (() => MaybePromise<ExcalidrawInitialDataState | null>)
+     | MaybePromise<ExcalidrawInitialDataState | null>;

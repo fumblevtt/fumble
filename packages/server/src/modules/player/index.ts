@@ -7,7 +7,6 @@ import { Permission, RolePermission } from '@fumblevtt/shared';
 import { getCurrentRole } from '@server/auth/role';
 import { InviteMiddleware, PlayerAuthMiddleware } from '@server/middleware';
 import { ForbiddenError, ResourceNotFoundError } from '@server/exceptions';
-import { Sessions } from '@server/auth/session';
 import { PermissionService } from '@server/modules/permission/service';
 import { TokenService } from '@server/modules/token/service';
 
@@ -118,30 +117,10 @@ export const PlayersController = new Elysia()
   .patch(
     '/rooms/:id/users',
     async ({ params, body, status, profile }) => {
-      const roomId = params.id;
-
-      if (!managesGamemasters(profile)) {
-        for (const update of body.users) {
-          const existing = update.id
-            ? PlayerService.getEntity({ userId: update.id, roomId })
-            : null;
-          const changesGamemaster =
-            existing?.permission === Permission.Gamemaster
-              ? update.permission !== Permission.Gamemaster ||
-                update.name !== existing.name ||
-                (update.password !== undefined && update.password !== '')
-              : update.permission === Permission.Gamemaster;
-          if (changesGamemaster)
-            throw new ForbiddenError('Only gamemasters can manage gamemasters');
-        }
-      }
-
-      await PlayerService.updateUsers({ ...body, roomId });
-      for (const user of body.users) {
-        if (user.id && user.password) {
-          Sessions.endAll({ kind: 'player', subjectId: user.id, roomId }, profile.sid);
-        }
-      }
+      await PlayerService.saveUsers(params.id, body.users, {
+        managesGamemasters: managesGamemasters(profile),
+        keepSession: profile.sid,
+      });
       return status(204);
     },
     {
@@ -177,15 +156,8 @@ export const PlayersController = new Elysia()
   )
   .delete(
     '/rooms/:id/users/:userId',
-    async ({ params: { id: roomId, userId }, status, profile }) => {
-      if (
-        !managesGamemasters(profile) &&
-        getCurrentRole({ userId, roomId }) === Permission.Gamemaster
-      ) {
-        throw new ForbiddenError('Only gamemasters can remove gamemasters');
-      }
-
-      PlayerService.deleteUser({ roomId, userId });
+    ({ params: { id: roomId, userId }, status, profile }) => {
+      PlayerService.removeUser(roomId, userId, managesGamemasters(profile));
       return status(204);
     },
     { requirePermission: RolePermission.ManageUsers },

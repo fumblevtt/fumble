@@ -4,22 +4,6 @@
   --border-radius-lg: 4px;
 }
 
-.main-app:not(.permission-admin) .App-menu_top__left,
-.main-app:not(.permission-admin) .App-menu_top__left * {
-  visibility: hidden !important;
-  pointer-events: none !important;
-}
-
-.main-app:not(.permission-admin) .sidebar-trigger__label-element,
-.main-app:not(.permission-admin) .sidebar-trigger__label-element * {
-  display: none !important;
-}
-
-.main-app:not(.permission-admin) .undo-redo-buttons,
-.main-app:not(.permission-admin) .undo-redo-buttons * {
-  display: none !important;
-}
-
 .excalidraw .App-menu_bottom {
   --gap: 2;
   gap: calc(var(--space-factor) * var(--gap));

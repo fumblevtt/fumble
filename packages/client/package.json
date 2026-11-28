@@ -29,7 +29,7 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.15",
     "@elysiajs/eden": "^1.4.9",
-    "@excalidraw/excalidraw": "^0.18.1",
+    "@excalidraw/excalidraw": "workspace:*",
     "@fluentui-contrib/react-resize-handle": "^0.8.4",
     "@fluentui/react-calendar-compat": "^0.4.8",
     "@fluentui/react-components": "^9.75.2",

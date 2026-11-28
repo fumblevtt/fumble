@@ -11,6 +11,13 @@ export const useRoomManagementStyles = makeStyles({
   tabs: {
     marginBottom: tokens.spacingVerticalM,
   },
+  // Keeps a tab's DialogContent and DialogActions in DialogBody's grid.
+  contents: {
+    display: 'contents',
+  },
+  hidden: {
+    display: 'none',
+  },
   intro: {
     display: 'flex',
     alignItems: 'center',

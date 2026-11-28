@@ -15,6 +15,11 @@ export const roomStateQueryOptions = (roomId: string, sceneId: string | null) =>
     staleTime: 0,
   });
 
+/** The scene's elements, files and settings, as the server holds them. */
+export type RoomState = NonNullable<
+  Awaited<ReturnType<NonNullable<ReturnType<typeof roomStateQueryOptions>['queryFn']>>>
+>;
+
 export function useRoomState(roomId: string, sceneId: string | null) {
   return useQuery(roomStateQueryOptions(roomId, sceneId));
 }

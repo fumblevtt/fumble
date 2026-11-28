@@ -1,0 +1,5 @@
+{
+  "repository": "https://github.com/excalidraw/excalidraw.git",
+  "commit": "dabd83c4aa6b9e42d0dd0a42be62200eb8e3cce9",
+  "packages": ["common", "fractional-indexing", "laser-pointer", "math", "element", "excalidraw"]
+}
