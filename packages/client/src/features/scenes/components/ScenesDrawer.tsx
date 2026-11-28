@@ -108,7 +108,14 @@ export function ScenesDrawer({ sceneId, activeSceneId }: ScenesDrawerProps) {
       title={t('scenes.drawer.title')}
       search={search}
       onSearchChange={sceneTree.getState().setSearch}
-      topSection={canEdit && sceneId ? <SceneAudioSection sceneId={sceneId} /> : undefined}
+      footer={
+        canEdit && sceneId ? (
+          <SceneAudioSection
+            key="sceneAudio"
+            sceneId={sceneId}
+          />
+        ) : undefined
+      }
       actions={
         <>
           {canEdit && (

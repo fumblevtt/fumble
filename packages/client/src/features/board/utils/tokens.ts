@@ -57,42 +57,41 @@ export function renderStoredElements(
 export const indexTokenFiles = (files: TokenFiles): BinaryFiles =>
   Object.fromEntries(Object.values(files).map((file) => [file.id, file]));
 
-const shownTokenIds = new WeakMap<ExcalidrawImperativeAPI, Set<string>>();
+const shownFileIds = new WeakMap<ExcalidrawImperativeAPI, Set<string>>();
 
-async function decodeTokenFile(file: BinaryFileData, shown: Set<string>) {
+async function decodeFile(file: BinaryFileData, shown: Set<string>) {
   const image = new Image();
   image.src = file.dataURL;
   try {
     await image.decode();
   } catch (error) {
     shown.delete(file.id);
-    throw error;
+    console.error(`Failed to load image ${file.id}`, error);
   }
 }
 
-export function showTokens(api: ExcalidrawImperativeAPI, viewer: BoardViewer) {
-  const files = Object.values(viewer.tokenFiles);
+// Excalidraw keeps the placeholder drawn for element copies made while an image loads, so redraw fresh copies once decoded.
+export function showFiles(api: ExcalidrawImperativeAPI, files: BinaryFileData[]) {
   api.addFiles(files);
-  const shown = shownTokenIds.get(api) ?? new Set<string>();
-  shownTokenIds.set(api, shown);
+  const shown = shownFileIds.get(api) ?? new Set<string>();
+  shownFileIds.set(api, shown);
   const added = files.filter((file) => !shown.has(file.id));
   if (!added.length) return;
   for (const file of added) shown.add(file.id);
-  Promise.all(added.map((file) => decodeTokenFile(file, shown)))
-    .then(() => {
+  void Promise.all(added.map((file) => decodeFile(file, shown))).then(() => {
+    requestAnimationFrame(() =>
       requestAnimationFrame(() =>
-        requestAnimationFrame(() =>
-          api.updateScene({
-            elements: api.getSceneElementsIncludingDeleted().map((element) => ({ ...element })),
-            captureUpdate: 'NEVER',
-          }),
-        ),
-      );
-    })
-    .catch((error: unknown) => {
-      console.error('Failed to load token portraits', error);
-    });
+        api.updateScene({
+          elements: api.getSceneElementsIncludingDeleted().map((element) => ({ ...element })),
+          captureUpdate: 'NEVER',
+        }),
+      ),
+    );
+  });
 }
+
+export const showTokens = (api: ExcalidrawImperativeAPI, viewer: BoardViewer) =>
+  showFiles(api, Object.values(viewer.tokenFiles));
 
 const fileDataOf = (results: QueryObserverResult<BinaryFileData>[]) =>
   results.map((result) => result.data);

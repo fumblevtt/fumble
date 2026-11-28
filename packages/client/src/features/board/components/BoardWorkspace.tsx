@@ -57,6 +57,7 @@ import {
   fileIdOf,
   toBoardElement,
   asRemoteElements,
+  showFiles,
   showTokens,
   indexTokenFiles,
   renderStoredElements,
@@ -91,6 +92,13 @@ function stopDrawingKeys(event: React.KeyboardEvent) {
 
 const useStyles = makeStyles({
   board: { flex: 1, position: 'relative' },
+  loading: {
+    position: 'absolute',
+    inset: 0,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   sceneLayer: { position: 'absolute', inset: 0, zIndex: 1 },
   // Not `display: none`: Excalidraw would measure an empty viewport and flash it when shown again.
   hiddenScene: { visibility: 'hidden', pointerEvents: 'none', zIndex: 0 },
@@ -170,6 +178,7 @@ export function BoardWorkspace({ activeLayer }: { activeLayer: Layers }) {
       ? settingsChange.settings
       : { ...DEFAULT_SCENE_SETTINGS, ...state?.settings };
   const sceneSettingsRef = useRef<SceneSettings>(DEFAULT_SCENE_SETTINGS);
+  const appliedStateRef = useRef<unknown>(null);
 
   const { data: room } = useRoom(roomId);
 
@@ -237,7 +246,7 @@ export function BoardWorkspace({ activeLayer }: { activeLayer: Layers }) {
       filesRef.current = state.files;
       const elements = Object.values(state.elements).map((e) => structuredClone(e));
       elementsRef.current = Object.fromEntries(elements.map((e) => [e.id, e]));
-      api.addFiles(Object.values(filesRef.current));
+      showFiles(api, Object.values(filesRef.current));
 
       const settings = { ...DEFAULT_SCENE_SETTINGS, ...state.settings };
       sceneSettingsRef.current = settings;
@@ -246,6 +255,7 @@ export function BoardWorkspace({ activeLayer }: { activeLayer: Layers }) {
         appState: settings,
         captureUpdate: 'NEVER',
       });
+      appliedStateRef.current = state;
       showTokens(api, currentViewer());
     }
 
@@ -304,7 +314,7 @@ export function BoardWorkspace({ activeLayer }: { activeLayer: Layers }) {
     const onFileEvent = ([action, id, data]: FileActions) => {
       if (action === 'create') {
         filesRef.current[id] = { ...data };
-        api.addFiles(Object.values(filesRef.current));
+        showFiles(api, Object.values(filesRef.current));
       }
       if (action === 'delete') {
         delete filesRef.current[id];
@@ -355,6 +365,8 @@ export function BoardWorkspace({ activeLayer }: { activeLayer: Layers }) {
       if (!canDraw && !MOVE_TOOLS.has(appState.activeTool.type)) {
         api.setActiveTool({ type: 'selection' });
       }
+      // A newly shown instance reports its stale grid before the effect applies the scene's settings.
+      if (appliedStateRef.current !== state) return;
       const current = sceneSettingsRef.current;
       if (!isAdmin) {
         if (appState.gridStep !== current.gridStep) {
@@ -574,7 +586,10 @@ export function BoardWorkspace({ activeLayer }: { activeLayer: Layers }) {
               <Button onClick={() => void refetch()}>{t('common.refresh')}</Button>
             </div>
           ) : !user || !sceneId ? (
-            <Spinner label={t('common.loading')} />
+            <Spinner
+              className={classes.loading}
+              label={t('common.loading')}
+            />
           ) : (
             mountedSceneIds.map((id) => {
               const isShown = id === sceneId;

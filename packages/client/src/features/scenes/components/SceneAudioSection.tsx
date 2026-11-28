@@ -46,7 +46,6 @@ export function SceneAudioSection({ sceneId }: { sceneId: string }) {
       title={title}
       open={open}
       onOpenChange={sceneTree.getState().setAudioOpen}
-      placement="top"
     >
       {trackIds.length ? (
         <ul
