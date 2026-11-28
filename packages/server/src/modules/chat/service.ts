@@ -47,7 +47,43 @@ function base(sender: Sender) {
 }
 
 export const canSee = (message: ChatMessage, viewer: Viewer) =>
-  !message.whisper || viewer.isAdmin || message.playerId === viewer.userId;
+  message.playerId === viewer.userId ||
+  (message.recipients
+    ? message.recipients.some((recipient) => recipient.id === viewer.userId)
+    : !message.whisper || viewer.isAdmin);
+
+const WHISPER = /^\/w(?:hisper)?((?:\s*\[[^\]\n]+\])+)\s*([\s\S]*)$/i;
+
+function recipientsOf(roomId: string, names: string[]) {
+  const players = PlayerService.getByRoomId(roomId);
+  const recipients = new Map<string, string>();
+  for (const name of names) {
+    const player = players.find(
+      (candidate) => (candidate.alias || candidate.name).toLowerCase() === name.toLowerCase(),
+    );
+    if (!player) throw new BadRequestError(`No player named "${name}"`);
+    recipients.set(player.id, player.alias || player.name);
+  }
+  return [...recipients].map(([id, name]) => ({ id, name }));
+}
+
+function getMessage(roomId: string, messageId: string): ChatMessage {
+  const row = db
+    .query<{ body: string }, { $roomId: string; $id: string }>(
+      `SELECT body FROM chat_message WHERE room_id = $roomId AND id = $id`,
+    )
+    .get({ $roomId: roomId, $id: messageId });
+  if (!row) throw new ResourceNotFoundError('Message not found');
+  return JSON.parse(row.body);
+}
+
+// Players may change only their own text: a deleted roll could hide a bad result.
+function ownText(viewer: Viewer, message: ChatMessage) {
+  if (message.kind !== 'text' || message.playerId !== viewer.userId) {
+    throw new ForbiddenError('Not your message');
+  }
+  return message;
+}
 
 export abstract class ChatService {
   static list(viewer: Viewer): ChatMessage[] {
@@ -61,11 +97,29 @@ export abstract class ChatService {
       .reverse();
   }
 
-  static delete(roomId: string, messageId: string): void {
-    const { changes } = db
-      .query(`DELETE FROM chat_message WHERE room_id = $roomId AND id = $id`)
-      .run({ $roomId: roomId, $id: messageId });
-    if (!changes) throw new ResourceNotFoundError('Message not found');
+  static delete(viewer: Viewer, messageId: string): void {
+    const message = getMessage(viewer.roomId, messageId);
+    if (!viewer.isAdmin) ownText(viewer, message);
+    db.query(`DELETE FROM chat_message WHERE room_id = $roomId AND id = $id`).run({
+      $roomId: viewer.roomId,
+      $id: messageId,
+    });
+  }
+
+  static edit(viewer: Viewer, messageId: string, text: string): ChatMessage {
+    if (!PermissionService.can(viewer, RolePermission.Chat)) {
+      throw new ForbiddenError(`Not allowed: ${RolePermission.Chat}`);
+    }
+    const message = ownText(viewer, getMessage(viewer.roomId, messageId));
+    const trimmed = text.trim();
+    if (!trimmed) throw new BadRequestError('Message is empty');
+    const edited = { ...message, text: trimmed, editedAt: Date.now() };
+    db.query(`UPDATE chat_message SET body = $body WHERE room_id = $roomId AND id = $id`).run({
+      $body: JSON.stringify(edited),
+      $roomId: viewer.roomId,
+      $id: messageId,
+    });
+    return edited;
   }
 
   static clear(roomId: string): void {
@@ -78,6 +132,20 @@ export abstract class ChatService {
     const command = /^\/r(?:oll)?\s+(.+)$/i.exec(message);
     if (command?.[1]) {
       return this.roll(sender, { formula: command[1], label: command[1], characterId, whisper });
+    }
+    const whisperTo = WHISPER.exec(message);
+    if (whisperTo) {
+      const names = [...(whisperTo[1] ?? '').matchAll(/\[([^\]\n]+)\]/g)].map((match) =>
+        (match[1] ?? '').trim(),
+      );
+      const text = whisperTo[2]?.trim();
+      if (!text) throw new BadRequestError('Message is empty');
+      const recipients = recipientsOf(sender.roomId, names);
+      return store(sender.roomId, { ...base(sender), kind: 'text', text, recipients });
+    }
+    // Sent as is, a mistyped whisper would reach everyone.
+    if (/^\/w(?:hisper)?(?:\s|$)/i.test(message)) {
+      throw new BadRequestError('Put the names in brackets: /w [Name] message');
     }
     return store(sender.roomId, { ...base(sender), kind: 'text', text: message });
   }

@@ -34,6 +34,7 @@ const roomKeys = (roomId: string) => {
     },
     chat: {
       delete: [...all, 'chat', 'delete'] as const,
+      edit: [...all, 'chat', 'edit'] as const,
       clear: [...all, 'chat', 'clear'] as const,
     },
     modules: {

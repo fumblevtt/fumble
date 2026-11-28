@@ -263,6 +263,23 @@ describe('RoomModuleService', () => {
     ).toBeInstanceOf(BadRequestError);
   });
 
+  test('keeps the link of a linked module when its folder is uploaded', async () => {
+    fakeGitHub([], githubZip());
+    const { roomId } = createRoomFixture(db);
+    await RoomModuleService.install(roomId, { url: SHEETS });
+    const file = (text: string) => new File([text], 'x');
+    const download = await RoomModuleService.upload(
+      [file(JSON.stringify({ ...manifest, version: '0.9.0' })), file('export default 2;')],
+      JSON.stringify(['my-sheet/module.json', 'my-sheet/dist/index.js']),
+    );
+    const [installed] = await RoomModuleService.apply(roomId, {
+      install: [download.downloadId],
+      remove: [],
+    });
+    expect(installed).toMatchObject({ url: SHEETS, uploaded: null, version: '0.9.0' });
+    expect(await RoomModuleService.checkUpdate(roomId, 'dg')).toMatchObject({ version: '1.0.0' });
+  });
+
   test('keeps only the files a module needs', () => {
     const file = strToU8('x');
     const files = new Map([

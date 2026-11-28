@@ -7,11 +7,9 @@ import { ContextMenu, type ContextMenuPosition } from '@client/components/Explor
 import { Panel, PanelHeader } from '@client/components/Explorer/Explorer';
 import { IconAction } from '@client/components/IconAction';
 import { useRoomId } from '@client/components/Room/RoomContext';
-import { Sash } from '@client/components/Sash';
 import { showToast } from '@client/components/Toast/toast.service';
 import { formatDate, useDateTimeFormatStore } from '@client/stores/dateTimeFormat';
 import { isPanelShown, useDrawerStore } from '@client/stores/drawer';
-import { useRollModeStore } from '@client/stores/rollMode';
 import {
   Button,
   Caption1,
@@ -22,12 +20,10 @@ import {
   DialogSurface,
   DialogTitle,
   Divider,
-  Field,
   makeStyles,
   MenuItem,
+  mergeClasses,
   Spinner,
-  Switch,
-  Textarea,
   tokens,
 } from '@fluentui/react-components';
 import {
@@ -37,19 +33,20 @@ import {
   ArrowUpRegular,
   BroomRegular,
   DeleteRegular,
+  EditRegular,
 } from '@fluentui/react-icons';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useChat, useChatDeletion, useSendMessage } from '../api/chat';
+import { isLocal, isOwnText, useChat, useChatDeletion, useLocalChat } from '../api/chat';
+import { mentions } from '../utils/markdown';
+import { CHAT_INPUT_ID, ChatComposer } from './ChatComposer';
 import { ChatMessageView } from './ChatMessageView';
 
 const STICK_DISTANCE = 32;
 const DIVIDER_MARGIN = 12;
 const NO_MESSAGES: ChatMessage[] = [];
-const INPUT_HEIGHT = 112;
-const MIN_INPUT_HEIGHT = 40;
-const MIN_MESSAGES_HEIGHT = 96;
+const GROUP_MS = 5 * 60_000;
 
 const useStyles = makeStyles({
   messages: {
@@ -102,18 +99,18 @@ const useStyles = makeStyles({
     backgroundColor: tokens.colorNeutralBackground2,
     boxShadow: `0 4px 6px -6px ${tokens.colorNeutralShadowKey}`,
   },
-  // Shrinks with the panel: a field and a textarea are as wide as their content otherwise.
-  composer: {
-    display: 'flex',
-    flexDirection: 'column',
-    flexShrink: 0,
-    minWidth: 0,
-    padding: tokens.spacingHorizontalM,
-    borderTop: `1px solid ${tokens.colorNeutralStroke2}`,
+  spaced: { paddingTop: '12px' },
+  grouped: { paddingTop: '2px' },
+  private: {
+    paddingLeft: tokens.spacingHorizontalS,
+    borderLeft: `3px solid ${tokens.colorPaletteBerryBorderActive}`,
+    backgroundColor: tokens.colorPaletteBerryBackground1,
   },
-  field: { minWidth: 0 },
-  input: { width: '100%', minWidth: 0 },
-  textarea: { minWidth: 0, maxHeight: 'none' },
+  mentioned: {
+    paddingLeft: tokens.spacingHorizontalS,
+    borderLeft: `3px solid ${tokens.colorBrandStroke1}`,
+    backgroundColor: tokens.colorBrandBackground2,
+  },
   srOnly: {
     position: 'absolute',
     width: '1px',
@@ -126,6 +123,14 @@ const useStyles = makeStyles({
 
 const isSameDay = (a: number, b: number) =>
   new Date(a).toDateString() === new Date(b).toDateString();
+
+// Grouped messages share a header, so they must share who may read them.
+const audience = (message: ChatMessage) =>
+  message.recipients
+    ? message.recipients.map((recipient) => recipient.id).join() || 'self'
+    : message.whisper
+      ? 'gm'
+      : '';
 
 const rollSummary = (message: ChatMessage) =>
   message.kind === 'roll'
@@ -146,10 +151,18 @@ export function ChatSidebar() {
   const messages = useChat(roomId);
   const { remove, clear } = useChatDeletion(roomId);
   const [confirmClear, setConfirmClear] = useState(false);
-  const [menu, setMenu] = useState<(ContextMenuPosition & { messageId: string }) | null>(null);
+  const [menu, setMenu] = useState<(ContextMenuPosition & { message: ChatMessage }) | null>(null);
+  const localMessages = useLocalChat((state) => state.messages);
+  const setEditing = useLocalChat((state) => state.setEditing);
+  const myName = me ? me.alias || me.name : '';
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickToEnd = useRef(true);
-  const items = messages.data ?? NO_MESSAGES;
+  const items = useMemo(() => {
+    const stored = messages.data ?? NO_MESSAGES;
+    return localMessages.length
+      ? [...stored, ...localMessages].toSorted((a, b) => a.at - b.at)
+      : stored;
+  }, [messages.data, localMessages]);
   const dateFormat = useDateTimeFormatStore((state) => state.dateFormat);
 
   // Only the visible messages render; long roll histories made every keystroke slow.
@@ -159,7 +172,6 @@ export function ChatSidebar() {
     estimateSize: () => 56,
     getItemKey: (index) => items[index]?.id ?? index,
     overscan: 6,
-    gap: 12,
     paddingEnd: 12,
     scrollPaddingEnd: 12,
   });
@@ -168,6 +180,27 @@ export function ChatSidebar() {
     const previous = items[index - 1];
     const message = items[index];
     return !!message && (!previous || !isSameDay(previous.at, message.at));
+  };
+  const continues = (index: number) => {
+    const previous = items[index - 1];
+    const message = items[index];
+    return (
+      !!previous &&
+      !!message &&
+      !startsDay(index) &&
+      previous.playerId === message.playerId &&
+      previous.characterId === message.characterId &&
+      audience(previous) === audience(message) &&
+      message.at - previous.at < GROUP_MS
+    );
+  };
+  const audienceLabel = (message: ChatMessage) => {
+    if (message.recipients) {
+      return message.recipients.length
+        ? t('chat.whisperTo', { names: message.recipients.map((r) => r.name).join(', ') })
+        : t('chat.onlyYou');
+    }
+    return message.whisper ? t('chat.whispered') : null;
   };
   const dayLabel = (at: number) =>
     isSameDay(at, Date.now()) ? t('chat.today') : formatDate(at, dateFormat);
@@ -212,11 +245,16 @@ export function ChatSidebar() {
     };
   }, [socket]);
 
-  const deleteMessage = (messageId: string) =>
-    remove.mutate(messageId, {
+  const deleteMessage = (message: ChatMessage) => {
+    if (isLocal(message)) {
+      useLocalChat.getState().remove(message.id);
+      return;
+    }
+    remove.mutate(message.id, {
       onError: (error) =>
         showToast({ intent: 'error', title: t('chat.deleteFailed'), text: error.message }),
     });
+  };
 
   return (
     <Panel aria-label={t('chat.title')}>
@@ -276,6 +314,13 @@ export function ChatSidebar() {
           {virtualizer.getVirtualItems().map((row) => {
             const message = items[row.index];
             if (!message) return null;
+            const grouped = continues(row.index);
+            const label = audienceLabel(message);
+            const mentioned =
+              !!myName &&
+              message.kind === 'text' &&
+              message.playerId !== me?.id &&
+              mentions(message.text, myName);
             return (
               <li
                 key={row.key}
@@ -283,23 +328,34 @@ export function ChatSidebar() {
                 data-index={row.index}
                 aria-posinset={row.index + 1}
                 aria-setsize={items.length}
-                className={classes.item}
+                className={mergeClasses(
+                  classes.item,
+                  row.index > 0 && (grouped ? classes.grouped : classes.spaced),
+                )}
                 style={{ transform: `translateY(${row.start}px)` }}
                 onContextMenu={(event) => {
-                  if (!isAdmin) return;
+                  if (!isAdmin && !isOwnText(message, me?.id) && !isLocal(message)) return;
                   event.preventDefault();
-                  setMenu({ x: event.clientX, y: event.clientY, messageId: message.id });
+                  setMenu({ x: event.clientX, y: event.clientY, message });
                 }}
               >
                 {/* The first message of each day carries its day's divider, so the virtualizer measures both. */}
                 {startsDay(row.index) && (
                   <Divider className={classes.divider}>{dayLabel(message.at)}</Divider>
                 )}
-                {message.whisper && <Caption1 italic>{t('chat.whispered')}</Caption1>}
-                <ChatMessageView
-                  message={message}
-                  newest={newestRolls.has(message.id)}
-                />
+                <div
+                  className={mergeClasses(
+                    label !== null && classes.private,
+                    mentioned && classes.mentioned,
+                  )}
+                >
+                  {label !== null && !grouped && <Caption1 italic>{label}</Caption1>}
+                  <ChatMessageView
+                    message={message}
+                    newest={newestRolls.has(message.id)}
+                    grouped={grouped}
+                  />
+                </div>
               </li>
             );
           })}
@@ -316,10 +372,22 @@ export function ChatSidebar() {
         position={menu}
         onClose={() => setMenu(null)}
       >
+        {menu && isOwnText(menu.message, me?.id) && menu.message.kind === 'text' && (
+          <MenuItem
+            icon={<EditRegular />}
+            onClick={() => {
+              if (menu.message.kind === 'text') setEditing(menu.message);
+              // After the menu has closed and handed back the focus.
+              requestAnimationFrame(() => document.getElementById(CHAT_INPUT_ID)?.focus());
+            }}
+          >
+            {t('chat.edit')}
+          </MenuItem>
+        )}
         <MenuItem
           icon={<DeleteRegular />}
           onClick={() => {
-            if (menu) deleteMessage(menu.messageId);
+            if (menu) deleteMessage(menu.message);
           }}
         >
           {t('chat.delete')}
@@ -363,89 +431,5 @@ export function ChatSidebar() {
       </Dialog>
       {canChat && <ChatComposer />}
     </Panel>
-  );
-}
-
-/** Its own component, so typing does not re-render the messages. */
-function ChatComposer() {
-  const { t } = useTranslation();
-  const classes = useStyles();
-  const send = useSendMessage();
-  const [text, setText] = useState('');
-  const whisper = useRollModeStore((state) => state.whisper);
-  const setWhisper = useRollModeStore((state) => state.setWhisper);
-  // Remembered in every room; while dragging, only the composer updates, saved on release.
-  const savedHeight = useDrawerStore((state) => state.chatInputHeight) ?? INPUT_HEIGHT;
-  const setSavedHeight = useDrawerStore((state) => state.setChatInputHeight);
-  const [dragHeight, setDragHeight] = useState<number | null>(null);
-  const inputHeight = dragHeight ?? savedHeight;
-  const composerRef = useRef<HTMLDivElement>(null);
-  const dragStart = useRef({ height: inputHeight, max: inputHeight });
-
-  const maxHeight = () => {
-    const composer = composerRef.current;
-    const panel = composer?.parentElement;
-    if (!composer || !panel) return inputHeight;
-    const spare = panel.clientHeight - composer.offsetHeight - MIN_MESSAGES_HEIGHT;
-    return Math.max(MIN_INPUT_HEIGHT, inputHeight + spare);
-  };
-  const clamp = (height: number, max: number) =>
-    Math.round(Math.min(Math.max(height, MIN_INPUT_HEIGHT), max));
-
-  const submit = () => {
-    const value = text.trim();
-    if (!value || send.isPending) return;
-    send.mutate(value, { onSuccess: () => setText('') });
-  };
-
-  return (
-    <>
-      <Sash
-        label={t('chat.resizeInput')}
-        onDragStart={() => {
-          dragStart.current = { height: inputHeight, max: maxHeight() };
-        }}
-        onDrag={(delta) =>
-          setDragHeight(clamp(dragStart.current.height - delta, dragStart.current.max))
-        }
-        onDragEnd={() => {
-          if (dragHeight !== null) setSavedHeight(dragHeight);
-          // Dragged up, the input grows.
-          setDragHeight(null);
-        }}
-        onStep={(step) => setSavedHeight(clamp(inputHeight - step, maxHeight()))}
-      />
-      <div
-        ref={composerRef}
-        className={classes.composer}
-      >
-        <Field
-          className={classes.field}
-          label={t('chat.message')}
-          validationState={send.isError ? 'error' : 'none'}
-          validationMessage={send.isError ? send.error.message : undefined}
-        >
-          <Textarea
-            className={classes.input}
-            resize="none"
-            textarea={{ className: classes.textarea, style: { height: inputHeight } }}
-            value={text}
-            maxLength={2000}
-            placeholder={t('chat.placeholder')}
-            onChange={(_, data) => setText(data.value)}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter' || event.shiftKey) return;
-              event.preventDefault();
-              submit();
-            }}
-          />
-        </Field>
-        <Switch
-          label={t('chat.whisperRolls')}
-          checked={whisper}
-          onChange={(_, data) => setWhisper(data.checked)}
-        />
-      </div>
-    </>
   );
 }

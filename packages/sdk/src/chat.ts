@@ -7,7 +7,11 @@ type MessageBase = {
   characterId?: string;
   characterName?: string;
   at: number;
+  /** Seen by the sender and the gamemasters and assistants. */
   whisper?: boolean;
+  /** Seen only by the sender and these players, gamemasters included. */
+  recipients?: { id: string; name: string }[];
+  editedAt?: number;
 };
 
 export type TextMessage = MessageBase & { kind: 'text'; text: string };

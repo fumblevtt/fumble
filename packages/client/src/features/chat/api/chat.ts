@@ -5,11 +5,38 @@ import { apiError, responseData } from '@client/api/response';
 import { useRoomSocket } from '@client/api/socket/RoomSocketProvider';
 import { queryClient } from '@client/lib/queryClient';
 import { useRollModeStore } from '@client/stores/rollMode';
-import type { ChatMessage } from '@fumblevtt/sdk';
+import type { ChatMessage, TextMessage } from '@fumblevtt/sdk';
 import { WebsocketEvents } from '@fumblevtt/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import i18n from '@client/lib/i18n';
 import { useEffect } from 'react';
+import { create } from 'zustand';
+
+/** Messages only this client shows, like /help, and the message being edited. */
+export const useLocalChat = create<{
+  messages: TextMessage[];
+  editing: TextMessage | null;
+  add: (message: TextMessage) => void;
+  remove: (messageId: string) => void;
+  setEditing: (message: TextMessage | null) => void;
+}>()((set) => ({
+  messages: [],
+  editing: null,
+  add: (message) => set((state) => ({ messages: [...state.messages, message] })),
+  remove: (messageId) =>
+    set((state) => ({ messages: state.messages.filter((message) => message.id !== messageId) })),
+  setEditing: (editing) => set({ editing }),
+}));
+
+export const isLocal = (message: ChatMessage) => message.id.startsWith('local:');
+
+export const isOwnText = (message: ChatMessage, playerId: string | undefined) =>
+  !isLocal(message) && message.kind === 'text' && message.playerId === playerId;
+
+const replace = (roomId: string, message: ChatMessage) =>
+  queryClient.setQueryData<ChatMessage[]>(queryKeys.room(roomId).chat, (messages = []) =>
+    messages.map((existing) => (existing.id === message.id ? message : existing)),
+  );
 
 export function useChat(roomId: string) {
   const { socket } = useRoomSocket();
@@ -24,11 +51,14 @@ export function useChat(roomId: string) {
       queryClient.setQueryData<ChatMessage[]>(queryKey, (messages = []) =>
         messageId === null ? [] : messages.filter((message) => message.id !== messageId),
       );
+    const onUpdated = (message: ChatMessage) => replace(roomId, message);
     socket.on(WebsocketEvents.CHAT_MESSAGE, onMessage);
     socket.on(WebsocketEvents.CHAT_DELETED, onDeleted);
+    socket.on(WebsocketEvents.CHAT_UPDATED, onUpdated);
     return () => {
       socket.off(WebsocketEvents.CHAT_MESSAGE, onMessage);
       socket.off(WebsocketEvents.CHAT_DELETED, onDeleted);
+      socket.off(WebsocketEvents.CHAT_UPDATED, onUpdated);
     };
   }, [socket, roomId]);
 
@@ -53,6 +83,15 @@ export function useSendMessage() {
             else resolve(result);
           });
       }),
+  });
+}
+
+export function useEditMessage(roomId: string) {
+  return useMutation({
+    mutationKey: mutationKeys.room(roomId).chat.edit,
+    mutationFn: async ({ messageId, text }: { messageId: string; text: string }) =>
+      responseData(await playerClient.rooms({ id: roomId }).chat({ messageId }).patch({ text })),
+    onSuccess: (message) => replace(roomId, message),
   });
 }
 

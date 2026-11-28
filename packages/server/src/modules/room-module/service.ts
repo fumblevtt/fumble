@@ -418,10 +418,16 @@ export abstract class RoomModuleService {
       }
 
       const previous = getRow(roomId, staged.manifest.id);
+      // An upload over a linked module keeps its link, so it can still be updated from there.
+      const keepsLink =
+        staged.source.startsWith(UPLOAD_PREFIX) &&
+        previous !== null &&
+        !previous.source.startsWith(UPLOAD_PREFIX) &&
+        folderOf(previous.source) === null;
       const row: Row = {
         install_id: crypto.randomUUID(),
         module_id: staged.manifest.id,
-        source: staged.source,
+        source: keepsLink ? previous.source : staged.source,
         manifest: JSON.stringify(staged.manifest),
         files: staged.files,
       };

@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { Permission } from '@fumblevtt/shared';
-import { ForbiddenError, ResourceNotFoundError, UnauthorizedError } from '@server/exceptions';
+import {
+  BadRequestError,
+  ForbiddenError,
+  ResourceNotFoundError,
+  UnauthorizedError,
+} from '@server/exceptions';
 import { cleanupTestStorage, createRoomFixture, getTestDatabase } from '@server/test/helpers';
 import { ChatService } from './service';
 
@@ -43,9 +48,11 @@ describe('ChatService', () => {
     ChatService.send({ roomId, userId }, { text: 'two' });
     ChatService.send({ roomId: otherRoomId, userId: otherId }, { text: 'elsewhere' });
 
-    ChatService.delete(roomId, first.id);
+    ChatService.delete(viewer, first.id);
     expect(ChatService.list(viewer).map((message) => message.id)).not.toContain(first.id);
-    expect(() => ChatService.delete(otherRoomId, first.id)).toThrow(ResourceNotFoundError);
+    expect(() => ChatService.delete({ ...viewer, roomId: otherRoomId }, first.id)).toThrow(
+      ResourceNotFoundError,
+    );
 
     ChatService.clear(roomId);
     expect(ChatService.list(viewer)).toEqual([]);
@@ -63,6 +70,57 @@ describe('ChatService', () => {
     expect(ChatService.list({ roomId, userId, isAdmin: false })).toHaveLength(1);
     expect(ChatService.list({ roomId, userId: ownerId, isAdmin: true })).toHaveLength(1);
     expect(ChatService.list({ roomId, userId: otherId, isAdmin: false })).toHaveLength(0);
+  });
+
+  test('whispers to bracketed names, seen only by the sender and those players', () => {
+    const { roomId, ownerId } = createRoomFixture(db);
+    const userId = addPlayer(roomId, 'Sender');
+    const knightId = addPlayer(roomId, 'Sir Lance-a-lot');
+    const otherId = addPlayer(roomId, 'Other');
+    const whisper = ChatService.send(
+      { roomId, userId },
+      { text: '/w [sir lance-a-lot] [Sir Lance-a-lot] the door\nis trapped' },
+    );
+    expect(whisper).toMatchObject({
+      kind: 'text',
+      text: 'the door\nis trapped',
+      recipients: [{ id: knightId, name: 'Sir Lance-a-lot' }],
+    });
+
+    const sees = (id: string, isAdmin = false) =>
+      ChatService.list({ roomId, userId: id, isAdmin }).length;
+    expect([sees(userId), sees(knightId), sees(otherId), sees(ownerId, true)]).toEqual([
+      1, 1, 0, 0,
+    ]);
+
+    expect(() => ChatService.send({ roomId, userId }, { text: '/w [Nobody] hi' })).toThrow(
+      BadRequestError,
+    );
+    expect(() => ChatService.send({ roomId, userId }, { text: '/w Other hi' })).toThrow(
+      BadRequestError,
+    );
+  });
+
+  test('lets players edit and delete only their own text messages', () => {
+    const { roomId } = createRoomFixture(db);
+    const userId = addPlayer(roomId, 'Agent');
+    const otherId = addPlayer(roomId, 'Other');
+    const me = { roomId, userId, isAdmin: false };
+    const text = ChatService.send({ roomId, userId }, { text: 'helo' });
+    const roll = ChatService.send({ roomId, userId }, { text: '/r 1d6' });
+
+    expect(ChatService.edit(me, text.id, ' hello ')).toMatchObject({
+      text: 'hello',
+      editedAt: expect.any(Number),
+    });
+    expect(ChatService.list(me)[0]).toMatchObject({ text: 'hello' });
+    expect(() => ChatService.edit({ ...me, userId: otherId }, text.id, 'x')).toThrow(
+      ForbiddenError,
+    );
+    expect(() => ChatService.delete(me, roll.id)).toThrow(ForbiddenError);
+
+    ChatService.delete(me, text.id);
+    expect(ChatService.list(me).map((message) => message.id)).toEqual([roll.id]);
   });
 
   test('refuses players that are gone or may not chat', () => {

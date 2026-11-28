@@ -99,6 +99,7 @@ export type EmitEventMap = {
   [WebsocketEvents.NOTES_UPDATE]: () => void;
   [WebsocketEvents.CHAT_MESSAGE]: (message: ChatMessage) => void;
   [WebsocketEvents.CHAT_DELETED]: (messageId: string | null) => void;
+  [WebsocketEvents.CHAT_UPDATED]: (message: ChatMessage) => void;
   [WebsocketEvents.CHARACTER_UPDATE]: (update: CharacterUpdate) => void;
   [WebsocketEvents.CHARACTERS_UPDATE]: () => void;
   [WebsocketEvents.MODULES_UPDATE]: () => void;
@@ -148,13 +149,14 @@ export enum WebsocketEvents {
   NOTE_SAVE = 'note:save',
   NOTE_UPDATES = 'note:updates',
   NOTES_UPDATE = 'notes:update',
-  /** A chat line; `/r <formula>` rolls dice. */
+  /** A chat line; `/r <formula>` rolls dice, `/w [name] [name] <text>` whispers. */
   CHAT_SEND = 'chat:send',
   /** A roll from a character sheet or the dice panel; the server rolls the dice. */
   ROLL = 'roll',
   CHAT_MESSAGE = 'chat:message',
   /** A chat message was deleted, or with null, the whole chat. */
   CHAT_DELETED = 'chat:deleted',
+  CHAT_UPDATED = 'chat:updated',
   /** Both ways. */
   CHARACTER_UPDATE = 'character:update',
   CHARACTERS_UPDATE = 'characters:update',

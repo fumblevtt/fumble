@@ -8,12 +8,64 @@ import { useOpenCharacter } from '@client/features/characters/hooks/useOpenChara
 import { useSheetModule } from '@client/hooks/useSheetModule';
 import { createLocalize, type LoadedSheetModule } from '@client/lib/sheetModule';
 import { formatDate, formatTime, useDateTimeFormatStore } from '@client/stores/dateTimeFormat';
-import { Caption1, Link, makeStyles, Persona, Text, Tooltip } from '@fluentui/react-components';
-import { type ComponentType, Fragment } from 'react';
+import {
+  Caption1,
+  Link,
+  makeStyles,
+  Persona,
+  Text,
+  tokens,
+  Tooltip,
+} from '@fluentui/react-components';
+import { type ComponentType, Fragment, useMemo } from 'react';
+import { renderChatMarkdown } from '../utils/markdown';
 import { useTranslation } from 'react-i18next';
 
 // Without an avatar, only the "below" layout stacks the two lines; it centers them otherwise.
-const useStyles = makeStyles({ persona: { justifyItems: 'start' } });
+const useStyles = makeStyles({
+  persona: { justifyItems: 'start' },
+  text: {
+    fontSize: tokens.fontSizeBase300,
+    lineHeight: tokens.lineHeightBase300,
+    '& p, & ul, & ol, & pre, & blockquote': { margin: 0 },
+    '& ul, & ol': { paddingLeft: '20px' },
+    '& blockquote': {
+      paddingLeft: tokens.spacingHorizontalS,
+      borderLeft: `3px solid ${tokens.colorNeutralStroke1}`,
+      color: tokens.colorNeutralForeground2,
+    },
+    '& code': {
+      fontFamily: tokens.fontFamilyMonospace,
+      backgroundColor: tokens.colorNeutralBackground3,
+      borderRadius: tokens.borderRadiusSmall,
+      padding: '0 2px',
+    },
+    '& pre': { whiteSpace: 'pre-wrap' },
+    '& .mention': {
+      color: tokens.colorBrandForeground1,
+      backgroundColor: tokens.colorBrandBackground2,
+      borderRadius: tokens.borderRadiusSmall,
+      padding: '0 2px',
+      fontWeight: tokens.fontWeightSemibold,
+    },
+  },
+});
+
+function TextBody({ text, editedAt }: { text: string; editedAt?: number }) {
+  const classes = useStyles();
+  const { t } = useTranslation();
+  const html = useMemo(() => renderChatMarkdown(text), [text]);
+  return (
+    <>
+      <div
+        className={classes.text}
+        // Sanitized: only formatting tags and links survive.
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+      {editedAt && <Caption1 italic>{t('chat.edited')}</Caption1>}
+    </>
+  );
+}
 
 function ChatHeader({ message }: { message: ChatMessage }) {
   const classes = useStyles();
@@ -132,15 +184,21 @@ function DiceTotal({ roll }: { roll: Roll }) {
 export function ChatMessageView({
   message,
   newest = false,
+  grouped = false,
 }: {
   message: ChatMessage;
   newest?: boolean;
+  /** Follows a message of the same sender, whose header it shares. */
+  grouped?: boolean;
 }) {
   return (
     <article className="flex flex-col">
-      <ChatHeader message={message} />
+      {!grouped && <ChatHeader message={message} />}
       {message.kind === 'text' ? (
-        <Text className="whitespace-pre-wrap">{message.text}</Text>
+        <TextBody
+          text={message.text}
+          editedAt={message.editedAt}
+        />
       ) : (
         <RollBody
           roll={message}
