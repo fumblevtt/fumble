@@ -59,3 +59,4 @@
 - Fix TypeScript, lint, and test errors before completing changes.
 - Do not modify unrelated code or introduce unnecessary files.
 - Never suppress errors or disable lint rules to bypass issues.
+- NEVER allow comments. Code should be self-explanatory. Comments are only allowed for licensing, references, etc. Never to explain code.

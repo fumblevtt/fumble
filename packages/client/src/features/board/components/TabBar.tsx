@@ -306,7 +306,8 @@ export function TabBar() {
         const name = nameOf(tab);
         return (
           <div
-            key={key}
+            // Who cannot choose scenes has one scene tab, which the server moves: kept, so it does not flicker.
+            key={tab.kind === 'scene' && !canNavigate ? 'scene' : key}
             data-tab={key}
             data-tab-index={index}
             role="tab"
@@ -368,7 +369,10 @@ export function TabBar() {
               className={mergeClasses(
                 classes.label,
                 tab.preview && classes.preview,
-                tab.kind === 'scene' && tab.id === playersSceneId && classes.playersScene,
+                // The one scene tab of who cannot choose follows the players: it reaches a newly activated scene just after the room does.
+                tab.kind === 'scene' &&
+                  (!choosesScenes || tab.id === playersSceneId) &&
+                  classes.playersScene,
               )}
             >
               {name}
