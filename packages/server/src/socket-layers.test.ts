@@ -25,10 +25,12 @@ import { io as ioClient, type Socket } from 'socket.io-client';
 
 const db = getTestDatabase();
 
+// Indices that stack the layers in order, among the test scene's elements at a0 to a2.
+const LAYER_INDEX: Record<string, string> = { background: 'a0V', gm: 'a1V', token: 'b0' };
 const element = (layerId: string, extra: Partial<LayeredElement> = {}) =>
   ({
     id: 'e1',
-    index: 'a0',
+    index: LAYER_INDEX[layerId] ?? 'b0',
     type: 'rectangle',
     isDeleted: false,
     x: 0,
@@ -190,7 +192,10 @@ describe('element changes over sockets', () => {
       { customData: { layerId: 'token' } },
     ]);
     await settle();
-    expect(player.received).toEqual([['create', 'e1', element('token', { x: 3 })]]);
+    // Still just above the GM layer, which is the bottom of the token layer.
+    expect(player.received).toEqual([
+      ['create', 'e1', element('token', { x: 3, index: 'a1V' as LayeredElement['index'] })],
+    ]);
     expect(assistant.received.at(-1)).toEqual([
       'update',
       'e1',
@@ -202,6 +207,21 @@ describe('element changes over sockets', () => {
     await settle();
     expect(player.received.at(-1)).toEqual(['delete', 'e1']);
     expect(assistant.received.at(-1)).toEqual(['update', 'e1', { customData: { layerId: 'gm' } }]);
+  });
+
+  test('an element brought in front of a higher layer is put back for everyone, the sender too', async () => {
+    const gm = await connect(Permission.Gamemaster, gmId);
+    const assistant = await connect(Permission.Assistant);
+    gm.client.emit(WebsocketEvents.ELEMENTS, ['create', 'e1', element('background')]);
+    await Bun.sleep(100);
+    gm.client.emit(WebsocketEvents.ELEMENTS, ['update', 'e1', { index: 'c0' }]);
+    await Bun.sleep(100);
+
+    const [type, id, fix] = gm.received.at(-1) ?? [];
+    expect([type, id]).toEqual(['update', 'e1']);
+    // Back below the GM layer's diamond at a1.
+    expect((fix as { index: string }).index < 'a1').toBe(true);
+    expect(assistant.received.at(-1)).toEqual(gm.received.at(-1));
   });
 
   test('players see links only to what they may open', async () => {

@@ -2,12 +2,12 @@
   "type": "excalidraw",
   "elements": [
     {
-      "id": "DKvcQ01I-ONzS4uVZbicd",
-      "type": "rectangle",
-      "x": 278,
-      "y": 317,
-      "width": 179,
-      "height": 199,
+      "id": "irom-28CHrXu75TLji5_v",
+      "type": "ellipse",
+      "x": 370,
+      "y": 562,
+      "width": 229,
+      "height": 230,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -20,18 +20,18 @@
       "frameId": null,
       "index": "a0",
       "roundness": {
-        "type": 3
+        "type": 2
       },
-      "seed": 1907868322,
-      "version": 34,
-      "versionNonce": 1282480738,
+      "seed": 933159550,
+      "version": 81,
+      "versionNonce": 339542626,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1772555906598,
+      "updated": 1772555913806,
       "link": null,
       "locked": false,
       "customData": {
-        "layerId": "token",
+        "layerId": "background",
         "ownerId": "d3f41d54-5d5f-495c-a8da-6afa9bc6e8be"
       }
     },
@@ -70,12 +70,12 @@
       }
     },
     {
-      "id": "irom-28CHrXu75TLji5_v",
-      "type": "ellipse",
-      "x": 370,
-      "y": 562,
-      "width": 229,
-      "height": 230,
+      "id": "DKvcQ01I-ONzS4uVZbicd",
+      "type": "rectangle",
+      "x": 278,
+      "y": 317,
+      "width": 179,
+      "height": 199,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -88,18 +88,18 @@
       "frameId": null,
       "index": "a2",
       "roundness": {
-        "type": 2
+        "type": 3
       },
-      "seed": 933159550,
-      "version": 81,
-      "versionNonce": 339542626,
+      "seed": 1907868322,
+      "version": 34,
+      "versionNonce": 1282480738,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1772555913806,
+      "updated": 1772555906598,
       "link": null,
       "locked": false,
       "customData": {
-        "layerId": "background",
+        "layerId": "token",
         "ownerId": "d3f41d54-5d5f-495c-a8da-6afa9bc6e8be"
       }
     }

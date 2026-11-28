@@ -1,5 +1,6 @@
 import { Excalidraw } from '@excalidraw/excalidraw';
 import type { DurableIncrement } from '@excalidraw/excalidraw/element/store';
+import type { OrderedExcalidrawElement } from '@excalidraw/excalidraw/element/types';
 import type {
   ExcalidrawImperativeAPI,
   ExcalidrawMountPayload,
@@ -23,6 +24,8 @@ export interface ExcalidrawPlusProps {
   children?: ExcalidrawProps['children'];
   onReady?: (editor: BoardEditor) => void;
   onElementsChange?: (changes: readonly ElementChange[]) => void;
+  /** Elements changed by what is still going on, as a drag, committed only once it ends. */
+  onElementsLive?: (elements: readonly OrderedExcalidrawElement[]) => void;
   onFilesChange?: (changes: readonly FileChange[]) => void;
 }
 
@@ -32,6 +35,7 @@ export function ExcalidrawPlus({
   children,
   onReady,
   onElementsChange,
+  onElementsLive,
   onFilesChange,
 }: ExcalidrawPlusProps) {
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
@@ -43,7 +47,12 @@ export function ExcalidrawPlus({
 
   // Passed on every render: Excalidraw subscribes only if set on the first one.
   const onIncrement: ExcalidrawProps['onIncrement'] = (increment) => {
-    if (increment.type !== 'durable' || !onElementsChange) return;
+    if (increment.type === 'ephemeral') {
+      const elements = Object.values(increment.change.elements);
+      if (elements.length > 0) onElementsLive?.(elements);
+      return;
+    }
+    if (!onElementsChange) return;
     const changes = elementChangesOf(increment as DurableIncrement);
     if (changes.length > 0) onElementsChange(changes);
   };

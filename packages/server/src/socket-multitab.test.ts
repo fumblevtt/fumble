@@ -80,7 +80,7 @@ async function moveTab(userId: string, client: Socket, targetSceneId: string) {
 }
 
 function element(id: string) {
-  return { id, index: 'a0', type: 'rectangle', customData: { layerId: 'token' } } as LayeredElement;
+  return { id, index: 'b0', type: 'rectangle', customData: { layerId: 'token' } } as LayeredElement;
 }
 
 function collect<T>(client: Socket, event: string) {
@@ -216,7 +216,11 @@ test('after a role change, every tab sees what the new role sees', async () => {
     ],
   });
 
-  const hidden = { ...element('e1'), customData: { layerId: 'gm' } } as LayeredElement;
+  const hidden = {
+    ...element('e1'),
+    index: 'a1V',
+    customData: { layerId: 'gm' },
+  } as LayeredElement;
   gm.emit(WebsocketEvents.ELEMENTS, ['create', 'e1', hidden]);
   await Bun.sleep(100);
   for (const received of tabs) expect(received).toEqual([['create', 'e1', hidden]]);

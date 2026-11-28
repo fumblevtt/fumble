@@ -320,6 +320,7 @@ export function BoardWorkspace({ activeLayer }: { activeLayer: Layers }) {
                     onReady={(ready) => setEditors((prev) => ({ ...prev, [id]: ready }))}
                     // Changes go to the scene the socket is in: the shown one.
                     onElementsChange={isShown ? sync.onElementsChange : undefined}
+                    onElementsLive={isShown ? sync.onElementsLive : undefined}
                     onFilesChange={isShown ? sync.onFilesChange : undefined}
                     // Read once on mount, so built only then; the snapshot is applied again once the editor is ready.
                     initialData={() => ({

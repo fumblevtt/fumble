@@ -19,4 +19,15 @@ describe('createSceneStore', () => {
     store.apply(['delete', 'e']);
     expect(store.elements()).toEqual([]);
   });
+
+  test('lists elements in stacking order, also after an index changes', () => {
+    const at = (id: string, index: string) => ({ ...stored, id, index }) as LayeredElement;
+    const store = createSceneStore();
+    // By character code, 'Z' sorts before 'a', unlike in locale order.
+    store.load({ elements: [at('low', 'a0'), at('high', 'aZ'), at('mid', 'a1')], files: {} });
+    expect(store.elements().map((element) => element.id)).toEqual(['low', 'mid', 'high']);
+
+    store.apply(['update', 'low', { index: 'b0' } as Partial<LayeredElement>]);
+    expect(store.elements().map((element) => element.id)).toEqual(['mid', 'high', 'low']);
+  });
 });

@@ -2,6 +2,7 @@ import { playerClient } from '@client/api/clients/player';
 import type { RoomState } from '@client/api/room/useRoomState';
 import { useRoomSocket } from '@client/api/socket/RoomSocketProvider';
 import { useRoomId } from '@client/components/Room/RoomContext';
+import type { OrderedExcalidrawElement } from '@excalidraw/excalidraw/element/types';
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types';
 import {
   type ElementActions,
@@ -40,7 +41,8 @@ export function useSceneSync({
 }) {
   const roomId = useRoomId();
   const { socket } = useRoomSocket();
-  const toBoard = useEffectEvent((element: LayeredElement) => plugins.toBoard(element));
+  // Copies: Excalidraw changes the elements it is given while they are edited, and the store must keep what was last sent.
+  const toBoard = useEffectEvent((element: LayeredElement) => ({ ...plugins.toBoard(element) }));
 
   useEffect(() => {
     if (!api) return;
@@ -99,9 +101,13 @@ export function useSceneSync({
     };
   }, [api, socket, state, scene, tokensChanged]);
 
+  const boardOf = plugins.toBoard;
   useEffect(() => {
-    api?.updateScene({ elements: scene.elements().map(plugins.toBoard), captureUpdate: 'NEVER' });
-  }, [api, plugins.toBoard, scene]);
+    api?.updateScene({
+      elements: scene.elements().map((element) => ({ ...boardOf(element) })),
+      captureUpdate: 'NEVER',
+    });
+  }, [api, boardOf, scene]);
 
   // Only files of images deleted here are deleted on the server; others just forget them.
   const deletedFileIds = useRef(new Set<string>());
@@ -120,6 +126,25 @@ export function useSceneSync({
       if (touchesToken(sent, stored)) tokensChanged();
       boardSync.element(sent);
     }
+  };
+
+  // Remote changes are stored before they are shown, so only own changes differ in version.
+  const onElementsLive = (elements: readonly OrderedExcalidrawElement[]) => {
+    const changes: ElementChange[] = [];
+    for (const element of elements) {
+      const stored = scene.get(element.id);
+      // New elements go out once created.
+      if (!stored || stored.version === element.version) continue;
+      // Against what the board showed, so what plugins add to it is not taken for a change.
+      const shown = boardOf(stored) as unknown as Record<string, unknown>;
+      const changed = Object.fromEntries(
+        Object.entries(element).filter(
+          ([key, value]) => JSON.stringify(value) !== JSON.stringify(shown[key]),
+        ),
+      );
+      changes.push({ type: 'update', id: element.id, changes: changed, element });
+    }
+    if (changes.length > 0) onElementsChange(changes);
   };
 
   const onFilesChange = (changes: readonly FileChange[]) => {
@@ -147,5 +172,5 @@ export function useSceneSync({
     }
   };
 
-  return { onElementsChange, onFilesChange };
+  return { onElementsChange, onElementsLive, onFilesChange };
 }

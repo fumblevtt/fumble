@@ -17,7 +17,7 @@ import {
   tokens,
   Tooltip,
 } from '@fluentui/react-components';
-import { type ComponentType, Fragment, useMemo } from 'react';
+import { type ComponentType, Fragment, memo, useMemo } from 'react';
 import { renderChatMarkdown } from '../utils/markdown';
 import { useTranslation } from 'react-i18next';
 
@@ -77,9 +77,13 @@ function ChatHeader({ message }: { message: ChatMessage }) {
   // The tree lists exactly the characters this user may open.
   const { data: trees } = useCharacterTrees(roomId);
   const openCharacter = useOpenCharacter();
-  const character = message.characterId
-    ? trees?.flatMap((tree) => tree.entries).find((entry) => entry.id === message.characterId)
-    : undefined;
+  const character = useMemo(
+    () =>
+      message.characterId
+        ? trees?.flatMap((tree) => tree.entries).find((entry) => entry.id === message.characterId)
+        : undefined,
+    [trees, message.characterId],
+  );
   const timeFormat = useDateTimeFormatStore((state) => state.timeFormat);
   const dateFormat = useDateTimeFormatStore((state) => state.dateFormat);
   const name = message.characterName ?? message.playerName;
@@ -199,7 +203,8 @@ function DiceTotal({ roll }: { roll: Roll }) {
   );
 }
 
-export function ChatMessageView({
+// Memoized: the chat re-renders on every scroll frame, its messages need not.
+export const ChatMessageView = memo(function ChatMessageView({
   message,
   newest = false,
   grouped = false,
@@ -225,4 +230,4 @@ export function ChatMessageView({
       )}
     </article>
   );
-}
+});

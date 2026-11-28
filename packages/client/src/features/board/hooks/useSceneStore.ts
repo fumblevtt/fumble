@@ -1,6 +1,6 @@
 import type { RoomState } from '@client/api/room/useRoomState';
 import type { BinaryFileData, BinaryFiles } from '@excalidraw/excalidraw/types';
-import type { ElementActions, LayeredElement } from '@fumblevtt/shared';
+import { byIndex, type ElementActions, type LayeredElement } from '@fumblevtt/shared';
 import { useCallback, useState } from 'react';
 
 const NO_ELEMENTS: readonly LayeredElement[] = [];
@@ -17,7 +17,8 @@ export function createSceneStore() {
       files = { ...snapshot.files };
     },
     get: (id: string): LayeredElement | undefined => elements[id],
-    elements: (): readonly LayeredElement[] => Object.values(elements),
+    // Sorted on read, as a remote change of an element's index moves it in the stack.
+    elements: (): readonly LayeredElement[] => Object.values(elements).sort(byIndex),
     apply(action: ElementActions) {
       const [type, id] = action;
       if (type === 'create') elements[id] = action[2];

@@ -268,6 +268,13 @@ export function registerSocketHandlers(server: SocketServer): void {
         const { scene, id } = RoomStore.processElementAction(roomId, sceneId, action);
         RoomStore.schedulePersist({ roomId, sceneId });
         emitElementAction({ roomId, sceneId }, action, before, scene.elements[id], socket.id);
+        const restacks =
+          action[0] === 'create' ||
+          (action[0] === 'update' && ('index' in action[2] || !!action[2].customData?.layerId));
+        if (!restacks) return;
+        for (const fix of RoomStore.fixLayerOrder({ roomId, sceneId }, id)) {
+          emitElementAction({ roomId, sceneId }, fix.action, fix.before, fix.after);
+        }
       }),
     );
 

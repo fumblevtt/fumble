@@ -38,7 +38,7 @@ import {
   DeleteRegular,
   EditRegular,
 } from '@fluentui/react-icons';
-import { measureElement, useVirtualizer } from '@tanstack/react-virtual';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -49,11 +49,6 @@ import { CHAT_INPUT_ID, ChatComposer } from './ChatComposer';
 import { ChatMessageView } from './ChatMessageView';
 
 const STICK_DISTANCE = 32;
-const ROW_LINE = 20;
-const CAPTION_LINE = 16;
-const HEADER_TWO_LINES = ROW_LINE + CAPTION_LINE;
-const MODULE_ROLL = 100;
-const CHAR_WIDTH = 7;
 const DIVIDER_MARGIN = 12;
 const NO_MESSAGES: ChatMessage[] = [];
 const GROUP_MS = 5 * 60_000;
@@ -131,11 +126,6 @@ const useStyles = makeStyles({
   },
 });
 
-// Kept while the chat is hidden, so rows measured once are not guessed again.
-const measuredSizes = new Map<string, number>();
-// A module's rolls look alike: unmeasured ones are guessed from those already seen.
-const typicalSizes = new Map<string, { total: number; count: number }>();
-
 const isVisible = (element: HTMLElement) => element.offsetWidth > 0 && element.offsetHeight > 0;
 
 const isSameDay = (a: number, b: number) =>
@@ -205,70 +195,22 @@ export function ChatSidebar() {
       message.at - previous.at < GROUP_MS
     );
   };
-  // Close guesses keep the scrollbar from resizing as unmeasured rows scroll into view.
-  const rollShape = (index: number) => {
-    const message = items[index];
-    return message?.kind === 'roll'
-      ? `${message.moduleId ?? ''}:${continues(index)}:${startsDay(index)}`
-      : null;
-  };
-  const estimateRow = (index: number) => {
-    const message = items[index];
-    if (!message) return ROW_LINE;
-    const measured = measuredSizes.get(message.id);
-    if (measured) return measured;
-    const shape = rollShape(index);
-    const typical = shape ? typicalSizes.get(shape) : undefined;
-    if (typical) return typical.total / typical.count;
-    const grouped = continues(index);
-    let height = index === 0 ? 0 : grouped ? 2 : 12;
-    if (startsDay(index)) height += 2 * DIVIDER_MARGIN + ROW_LINE;
-    if (!grouped) height += message.characterName ? HEADER_TWO_LINES : ROW_LINE;
-    if (!grouped && audienceLabel(message, t) !== null) height += CAPTION_LINE;
-    if (message.kind === 'roll') return height + (message.moduleId ? MODULE_ROLL : ROW_LINE);
-    const perLine = Math.max(20, ((scrollRef.current?.clientWidth ?? 320) - 40) / CHAR_WIDTH);
-    const lines = message.text
-      .split('\n')
-      .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / perLine)), 0);
-    return height + lines * ROW_LINE + (message.editedAt ? CAPTION_LINE : 0);
-  };
   // Only the visible messages render; long roll histories made every keystroke slow.
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: (index) => estimateRow(index),
-    measureElement: (element, entry, instance) => {
-      const size = measureElement(element, entry, instance);
-      const index = Number(element.getAttribute('data-index'));
-      const message = items[index];
-      const shape = rollShape(index);
-      if (message && size > 0) {
-        // A module's roll grows once its sheet has loaded: the newest size replaces the first.
-        const previous = measuredSizes.get(message.id);
-        if (shape) {
-          const typical = typicalSizes.get(shape) ?? { total: 0, count: 0 };
-          typicalSizes.set(
-            shape,
-            previous === undefined
-              ? { total: typical.total + size, count: typical.count + 1 }
-              : { total: typical.total - previous + size, count: typical.count },
-          );
-        }
-        measuredSizes.set(message.id, size);
-      }
-      return size;
-    },
+    estimateSize: () => 56,
     getItemKey: (index) => items[index]?.id ?? index,
-    overscan: 20,
     paddingEnd: 12,
     scrollPaddingEnd: 12,
   });
+  // shortcut: "Today" is the day the chat mounted, so it stays until a reload after midnight.
+  const [mountedAt] = useState(Date.now);
   const dayLabel = (at: number) =>
-    isSameDay(at, Date.now()) ? t('chat.today') : formatDate(at, dateFormat);
+    isSameDay(at, mountedAt) ? t('chat.today') : formatDate(at, dateFormat);
   const scrollOffset = virtualizer.scrollOffset ?? 0;
-  const rows = virtualizer.getVirtualItems();
   // Laid out like a row's divider, so it takes over exactly as the row reaches the top.
-  const topRow = rows.findLast((row) => row.start < scrollOffset);
+  const topRow = virtualizer.getVirtualItems().findLast((row) => row.start < scrollOffset);
   const stickyMessage = topRow && items[topRow.index];
   const totalSize = virtualizer.getTotalSize();
   // A sheet may follow up only on a character's newest roll, so an old failure cannot be re-rolled.

@@ -6,11 +6,12 @@ import {
   type LayeredElement,
   type SceneSettings,
 } from '@fumblevtt/shared';
-import { throttle } from '@fumblevtt/shared';
+import { byIndex, throttle } from '@fumblevtt/shared';
 import { SceneService } from '@server/modules/scene/service';
 import { TokenLibrary } from '@server/storage/token-library';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { layerOrderFixes } from './layerOrder';
 
 export interface SceneData {
   users: Record<string, string>;
@@ -59,7 +60,7 @@ function ensureScene(roomId: string, sceneId: string) {
 function serializeScene(scene: SceneData) {
   return {
     type: 'excalidraw',
-    elements: Object.values(scene.elements).sort((a, b) => a.index.localeCompare(b.index)),
+    elements: Object.values(scene.elements).sort(byIndex),
     files: scene.files,
     appState: {
       gridModeEnabled: scene.settings.gridModeEnabled,
@@ -95,7 +96,8 @@ export abstract class RoomStore {
               : DEFAULT_SCENE_SETTINGS.gridStep,
         };
         target.loaded = true;
-        if (JSON.stringify(elements) !== JSON.stringify(content.elements ?? [])) {
+        const reordered = this.fixLayerOrder({ roomId, sceneId }).length > 0;
+        if (reordered || JSON.stringify(elements) !== JSON.stringify(content.elements ?? [])) {
           await this.persistScene({ roomId, sceneId });
         }
         return target;
@@ -221,6 +223,23 @@ export abstract class RoomStore {
     }
 
     return { scene, action, id, data };
+  }
+
+  /** Applies the indices that keep layers stacked in order; the updates are for everyone in the scene, the sender too. */
+  static fixLayerOrder({ roomId, sceneId }: { roomId: string; sceneId: string }, movedId?: string) {
+    const scene = ensureScene(roomId, sceneId);
+    return [...layerOrderFixes(Object.values(scene.elements), movedId)].map(([id, index]) => {
+      const before = scene.elements[id]!;
+      const update = {
+        index,
+        version: (before.version ?? 0) + 1,
+        versionNonce: Math.floor(Math.random() * 2 ** 31),
+        updated: Date.now(),
+      } as Partial<LayeredElement>;
+      const after = { ...before, ...update } as LayeredElement;
+      scene.elements[id] = after;
+      return { action: ['update', id, update] as ElementActions, before, after };
+    });
   }
 
   static processFileAction(roomId: string, sceneId: string, [action, id, data]: FileActions) {

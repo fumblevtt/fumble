@@ -99,7 +99,7 @@ test('one of two open connections going does not take the user out', async () =>
 
   // The new connection gets the scene's changes.
   const received = waitFor<ElementActions>(newConnection, WebsocketEvents.ELEMENTS);
-  const element = { id: 'e1', index: 'a0', type: 'rectangle', customData: { layerId: 'token' } };
+  const element = { id: 'e1', index: 'b0', type: 'rectangle', customData: { layerId: 'token' } };
   gm.emit(WebsocketEvents.ELEMENTS, ['create', 'e1', element as LayeredElement]);
   expect((await received)[1]).toBe('e1');
 });

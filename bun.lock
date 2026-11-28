@@ -86,6 +86,7 @@
         "@codemirror/state": "^6.7.6",
         "@elysiajs/jwt": "^1.4.2",
         "@elysiajs/server-timing": "^1.4.1",
+        "@excalidraw/fractional-indexing": "workspace:*",
         "@fumblevtt/sdk": "workspace:^",
         "@fumblevtt/shared": "workspace:^",
         "@socket.io/bun-engine": "^0.1.2",

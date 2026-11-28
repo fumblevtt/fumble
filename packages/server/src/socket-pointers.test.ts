@@ -154,7 +154,7 @@ test('pointers reach the others while elements change with them, as in a drag', 
   const pointers: unknown[] = [];
   bob.client.on(WebsocketEvents.POINTER, (pointer: unknown) => pointers.push(pointer));
 
-  const element = { id: 'e1', index: 'a0', type: 'rectangle', customData: { layerId: 'token' } };
+  const element = { id: 'e1', index: 'b0', type: 'rectangle', customData: { layerId: 'token' } };
   alice.client.emit(WebsocketEvents.ELEMENTS, ['create', 'e1', element as LayeredElement]);
   for (let step = 1; step <= 5; step++) {
     // Each sync of a drag: the element's change, then the pointer, at once.

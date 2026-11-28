@@ -31,7 +31,7 @@ const db = getTestDatabase();
 const element = (ownerId: string, extra: Partial<LayeredElement> = {}) =>
   ({
     id: 'e1',
-    index: 'a0',
+    index: 'b0',
     type: 'rectangle',
     x: 0,
     customData: { layerId: 'token', ownerId },
