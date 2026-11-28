@@ -1,6 +1,6 @@
 import { mutationKeys } from '@client/api/mutationKeys';
 import { userAvatarProps } from '@client/utils/userAppearance';
-import { displayName } from '@fumblevtt/shared';
+import { fullName } from '@fumblevtt/shared';
 import { playerClient } from '@client/api/clients/player';
 import { useIsRoomAdmin } from '@client/api/permissions';
 import { useRoomUsers } from '@client/api/room/useRoomUsers';
@@ -313,8 +313,8 @@ export function SceneItem(props: SceneItemProps) {
                     withArrow
                     content={
                       user.isOnline
-                        ? displayName(user)
-                        : t('common.offlineUser', { name: displayName(user) })
+                        ? fullName(user)
+                        : t('common.offlineUser', { name: fullName(user) })
                     }
                     relationship="label"
                   >

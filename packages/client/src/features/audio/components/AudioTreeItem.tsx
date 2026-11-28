@@ -19,7 +19,6 @@ import {
 } from '@fluentui/react-components';
 import {
   ArrowRepeatAllOffRegular,
-  ArrowRepeatAllRegular,
   ArrowUploadRegular,
   DeleteRegular,
   ErrorCircleRegular,
@@ -70,7 +69,6 @@ export type AudioTreeItemProps = {
   item: AudioLibraryEntry & TreeItemPosition;
   status: AudioTrackStatus | undefined;
   onControl: (action: AudioAction) => void;
-  onLoopChange: (item: AudioLibraryEntry, loop: boolean) => void;
   onRename: (item: AudioLibraryEntry, name: string) => void;
   onDelete: (item: AudioLibraryEntry) => void;
   onUpload: (parentPath: string) => void;
@@ -81,7 +79,6 @@ export function AudioTreeItem({
   item,
   status,
   onControl,
-  onLoopChange,
   onRename,
   onDelete,
   onUpload,
@@ -236,6 +233,12 @@ export function AudioTreeItem({
               >
                 {isPlaying ? t('audio.pause') : t('audio.play')}
               </MenuItem>
+              <MenuItem
+                icon={<ArrowRepeatAllOffRegular />}
+                onClick={() => item.id && onControl(['playOnce', item.id])}
+              >
+                {t('audio.playOnce')}
+              </MenuItem>
               {status && item.id && (
                 <MenuItem
                   icon={<StopRegular />}
@@ -244,12 +247,6 @@ export function AudioTreeItem({
                   {t('audio.stop')}
                 </MenuItem>
               )}
-              <MenuItem
-                icon={track.loop ? <ArrowRepeatAllOffRegular /> : <ArrowRepeatAllRegular />}
-                onClick={() => onLoopChange(item, !track.loop)}
-              >
-                {track.loop ? t('audio.loopOff') : t('audio.loopOn')}
-              </MenuItem>
             </>
           )
         )}

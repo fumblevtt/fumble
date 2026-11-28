@@ -88,7 +88,7 @@ export abstract class AudioService {
 
   static control(roomId: string, action: AudioAction) {
     const [kind] = action;
-    if (kind === 'play') AudioLibrary.hold(roomId, [action[1]], false);
+    if (kind === 'play' || kind === 'playOnce') AudioLibrary.hold(roomId, [action[1]], false);
     if (kind === 'pause' || kind === 'stop') AudioLibrary.hold(roomId, [action[1]], true);
     if (kind === 'stopAll') {
       const trackIds = AudioStore.snapshot(roomId).map((track) => track.trackId);
@@ -156,12 +156,16 @@ export abstract class AudioService {
         return AudioStore.pause(roomId, action[1]);
       case 'seek':
         return AudioStore.seek(roomId, action[1], action[2]);
-      case 'play': {
+      case 'play':
+      case 'playOnce': {
         const stored = AudioLibrary.find(roomId, action[1]);
         if (!stored) return false;
+        const once = action[0] === 'playOnce';
+        // From the start, whatever is playing, without changing the track's own loop.
+        if (once) AudioStore.stop(roomId, action[1]);
         AudioStore.play(roomId, action[1], {
           volume: stored.volume,
-          loop: stored.loop,
+          loop: stored.loop && !once,
           duration: stored.duration,
         });
         return true;

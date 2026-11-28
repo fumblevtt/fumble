@@ -183,15 +183,15 @@ export function PlaybackItem({
         </span>
         {track && (
           <Tooltip
-            content={track.loop ? t('audio.loopOn') : t('audio.loopOff')}
+            content={status.loop ? t('audio.loopOn') : t('audio.loopOff')}
             relationship="label"
           >
             <ToggleButton
               appearance="subtle"
               size="small"
-              checked={track.loop}
-              icon={track.loop ? <ArrowRepeatAllRegular /> : <ArrowRepeatAllOffRegular />}
-              onClick={() => onUpdate({ id: trackId, loop: !track.loop })}
+              checked={status.loop}
+              icon={status.loop ? <ArrowRepeatAllRegular /> : <ArrowRepeatAllOffRegular />}
+              onClick={() => onUpdate({ id: trackId, loop: !status.loop })}
             />
           </Tooltip>
         )}

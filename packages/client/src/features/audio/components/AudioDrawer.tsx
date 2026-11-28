@@ -141,9 +141,6 @@ export function AudioDrawer() {
 
   const itemActions = {
     onControl: control,
-    onLoopChange: (entry: AudioLibraryEntry, loop: boolean) => {
-      if (entry.id) update.mutate({ id: entry.id, loop }, { onError: showError });
-    },
     onRename: (entry: AudioLibraryEntry, name: string) =>
       rename.mutate(
         { path: entry.path, name },

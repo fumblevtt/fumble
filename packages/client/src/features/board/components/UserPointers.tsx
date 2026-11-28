@@ -42,9 +42,10 @@ const useStyles = makeStyles({
     gap: tokens.spacingHorizontalXS,
     lineHeight: '1',
     whiteSpace: 'nowrap',
-    fontSize: tokens.fontSizeBase200,
-    fontWeight: tokens.fontWeightSemibold,
+    fontSize: tokens.fontSizeBase100,
+    fontWeight: tokens.fontWeightRegular,
     fontFamily: tokens.fontFamilyBase,
+    opacity: 0.5,
   },
 });
 
@@ -180,11 +181,6 @@ export function UserPointers({ api }: UserPointersProps) {
               />
               {user ? (
                 <div className={classes.label}>
-                  <Avatar
-                    {...userAvatarProps(user)}
-                    size={16}
-                    aria-hidden
-                  />
                   {displayName(user)}
                 </div>
               ) : null}

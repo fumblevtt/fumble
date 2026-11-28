@@ -36,7 +36,8 @@ const useStyles = makeStyles({
     flexShrink: 0,
     flexDirection: 'column',
     alignItems: 'center',
-    width: '40px',
+    // 40px inside the border, so the buttons' hover does not cover it.
+    width: '41px',
     height: '100%',
     paddingTop: tokens.spacingVerticalM,
     paddingBottom: tokens.spacingVerticalM,

@@ -31,9 +31,8 @@ export const showToast = (props: ToastProps) => {
   const controller = getController(props.toaster);
   if (!controller) return;
 
-  const toast: Required<Omit<ToastProps, 'text' | 'id' | 'toaster'>> & { text?: string } = {
+  const toast: Required<Omit<ToastProps, 'text' | 'body' | 'id' | 'toaster'>> = {
     title: props.title,
-    text: props.text,
     intent: props.intent ?? 'info',
     timeout: props.timeout ?? 3000,
     position: props.position ?? 'bottom-end',
@@ -53,7 +52,7 @@ export const showToast = (props: ToastProps) => {
       >
         {toast.title}
       </ToastTitle>
-      {toast.text ? <ToastBody>{toast.text}</ToastBody> : null}
+      {(props.body ?? props.text) ? <ToastBody>{props.body ?? props.text}</ToastBody> : null}
     </Toast>,
     {
       ...(props.id && { toastId: props.id }),

@@ -9,7 +9,6 @@ import { IconAction } from '@client/components/IconAction';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { showToast } from '@client/components/Toast/toast.service';
 import { formatDate, useDateTimeFormatStore } from '@client/stores/dateTimeFormat';
-import { isPanelShown, useDrawerStore } from '@client/stores/drawer';
 import {
   Button,
   Caption1,
@@ -35,15 +34,22 @@ import {
   DeleteRegular,
   EditRegular,
 } from '@fluentui/react-icons';
-import { useVirtualizer } from '@tanstack/react-virtual';
+import { measureElement, useVirtualizer } from '@tanstack/react-virtual';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { type TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { isLocal, isOwnText, useChat, useChatDeletion, useLocalChat } from '../api/chat';
+import { useUnreadChat } from '../stores/unread';
 import { mentions } from '../utils/markdown';
 import { CHAT_INPUT_ID, ChatComposer } from './ChatComposer';
 import { ChatMessageView } from './ChatMessageView';
 
 const STICK_DISTANCE = 32;
+const ROW_LINE = 20;
+const CAPTION_LINE = 16;
+const HEADER_TWO_LINES = ROW_LINE + CAPTION_LINE;
+const MODULE_ROLL = 100;
+const CHAR_WIDTH = 7;
 const DIVIDER_MARGIN = 12;
 const NO_MESSAGES: ChatMessage[] = [];
 const GROUP_MS = 5 * 60_000;
@@ -121,6 +127,13 @@ const useStyles = makeStyles({
   },
 });
 
+// Kept while the chat is hidden, so rows measured once are not guessed again.
+const measuredSizes = new Map<string, number>();
+// A module's rolls look alike: unmeasured ones are guessed from those already seen.
+const typicalSizes = new Map<string, { total: number; count: number }>();
+
+const isVisible = (element: HTMLElement) => element.offsetWidth > 0 && element.offsetHeight > 0;
+
 const isSameDay = (a: number, b: number) =>
   new Date(a).toDateString() === new Date(b).toDateString();
 
@@ -132,13 +145,17 @@ const audience = (message: ChatMessage) =>
       ? 'gm'
       : '';
 
-const rollSummary = (message: ChatMessage) =>
-  message.kind === 'roll'
-    ? {
-        title: `${message.characterName ?? message.playerName}: ${message.label}`,
-        text: `${message.formula} = ${message.total}`,
-      }
-    : null;
+const audienceLabel = (message: ChatMessage, t: TFunction) => {
+  if (message.recipients) {
+    return message.recipients.length
+      ? t('chat.whisperTo', { names: message.recipients.map((r) => r.name).join(', ') })
+      : t('chat.onlyYou');
+  }
+  return message.whisper ? t('chat.whispered') : null;
+};
+
+const MESSAGE_SOUND = '/sounds/chat-message.ogg';
+const TOAST_TIMEOUT = 6000;
 
 export function ChatSidebar() {
   const { t } = useTranslation();
@@ -165,16 +182,6 @@ export function ChatSidebar() {
   }, [messages.data, localMessages]);
   const dateFormat = useDateTimeFormatStore((state) => state.dateFormat);
 
-  // Only the visible messages render; long roll histories made every keystroke slow.
-  const virtualizer = useVirtualizer({
-    count: items.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => 56,
-    getItemKey: (index) => items[index]?.id ?? index,
-    overscan: 6,
-    paddingEnd: 12,
-    scrollPaddingEnd: 12,
-  });
   const last = items.at(-1);
   const startsDay = (index: number) => {
     const previous = items[index - 1];
@@ -194,14 +201,64 @@ export function ChatSidebar() {
       message.at - previous.at < GROUP_MS
     );
   };
-  const audienceLabel = (message: ChatMessage) => {
-    if (message.recipients) {
-      return message.recipients.length
-        ? t('chat.whisperTo', { names: message.recipients.map((r) => r.name).join(', ') })
-        : t('chat.onlyYou');
-    }
-    return message.whisper ? t('chat.whispered') : null;
+  // Close guesses keep the scrollbar from resizing as unmeasured rows scroll into view.
+  const rollShape = (index: number) => {
+    const message = items[index];
+    return message?.kind === 'roll'
+      ? `${message.moduleId ?? ''}:${continues(index)}:${startsDay(index)}`
+      : null;
   };
+  const estimateRow = (index: number) => {
+    const message = items[index];
+    if (!message) return ROW_LINE;
+    const measured = measuredSizes.get(message.id);
+    if (measured) return measured;
+    const shape = rollShape(index);
+    const typical = shape ? typicalSizes.get(shape) : undefined;
+    if (typical) return typical.total / typical.count;
+    const grouped = continues(index);
+    let height = index === 0 ? 0 : grouped ? 2 : 12;
+    if (startsDay(index)) height += 2 * DIVIDER_MARGIN + ROW_LINE;
+    if (!grouped) height += message.characterName ? HEADER_TWO_LINES : ROW_LINE;
+    if (!grouped && audienceLabel(message, t) !== null) height += CAPTION_LINE;
+    if (message.kind === 'roll') return height + (message.moduleId ? MODULE_ROLL : ROW_LINE);
+    const perLine = Math.max(20, ((scrollRef.current?.clientWidth ?? 320) - 40) / CHAR_WIDTH);
+    const lines = message.text
+      .split('\n')
+      .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / perLine)), 0);
+    return height + lines * ROW_LINE + (message.editedAt ? CAPTION_LINE : 0);
+  };
+  // Only the visible messages render; long roll histories made every keystroke slow.
+  const virtualizer = useVirtualizer({
+    count: items.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: (index) => estimateRow(index),
+    measureElement: (element, entry, instance) => {
+      const size = measureElement(element, entry, instance);
+      const index = Number(element.getAttribute('data-index'));
+      const message = items[index];
+      const shape = rollShape(index);
+      if (message && size > 0) {
+        // A module's roll grows once its sheet has loaded: the newest size replaces the first.
+        const previous = measuredSizes.get(message.id);
+        if (shape) {
+          const typical = typicalSizes.get(shape) ?? { total: 0, count: 0 };
+          typicalSizes.set(
+            shape,
+            previous === undefined
+              ? { total: typical.total + size, count: typical.count + 1 }
+              : { total: typical.total - previous + size, count: typical.count },
+          );
+        }
+        measuredSizes.set(message.id, size);
+      }
+      return size;
+    },
+    getItemKey: (index) => items[index]?.id ?? index,
+    overscan: 20,
+    paddingEnd: 12,
+    scrollPaddingEnd: 12,
+  });
   const dayLabel = (at: number) =>
     isSameDay(at, Date.now()) ? t('chat.today') : formatDate(at, dateFormat);
   const scrollOffset = virtualizer.scrollOffset ?? 0;
@@ -220,7 +277,23 @@ export function ChatSidebar() {
     return new Set(newest.values());
   }, [items]);
 
-  const shown = useDrawerStore((state) => isPanelShown(state, 'chat'));
+  // From the chat's own size: the drawer may show it without naming it active.
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => setShown(isVisible(element)));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    const markRead = () => {
+      if (shown && !document.hidden) useUnreadChat.setState({ count: 0 });
+    };
+    markRead();
+    document.addEventListener('visibilitychange', markRead);
+    return () => document.removeEventListener('visibilitychange', markRead);
+  }, [shown]);
   // Follows new and late-growing rows (a sheet's roll) unless scrolled up; hidden, it has no size.
   useEffect(() => {
     if (!shown) {
@@ -232,18 +305,35 @@ export function ChatSidebar() {
     }
   }, [shown, items.length, totalSize, virtualizer]);
 
-  // The chat stays mounted while hidden; rolls then show as toasts instead.
+  // The chat stays mounted while hidden; messages then show as toasts instead.
+  const myId = me?.id;
   useEffect(() => {
+    const sound = new Audio(MESSAGE_SOUND);
+    sound.volume = 0.5;
     const onMessage = (message: ChatMessage) => {
-      const summary = rollSummary(message);
-      if (!summary || isPanelShown(useDrawerStore.getState(), 'chat')) return;
-      showToast({ intent: 'info', toaster: 'board', ...summary });
+      if (!document.hidden && scrollRef.current && isVisible(scrollRef.current)) return;
+      const own = message.playerId === myId;
+      // Own text was written in the chat; own rolls from a sheet still show their result.
+      if (own && message.kind === 'text') return;
+      if (!own) {
+        useUnreadChat.setState((state) => ({ count: state.count + 1 }));
+        sound.currentTime = 0;
+        void sound.play().catch(() => undefined);
+      }
+      const label = audienceLabel(message, t);
+      showToast({
+        intent: 'info',
+        toaster: 'board',
+        timeout: TOAST_TIMEOUT,
+        title: label ?? t(message.kind === 'roll' ? 'chat.newRoll' : 'chat.newMessage'),
+        body: <ChatMessageView message={message} />,
+      });
     };
     socket.on(WebsocketEvents.CHAT_MESSAGE, onMessage);
     return () => {
       socket.off(WebsocketEvents.CHAT_MESSAGE, onMessage);
     };
-  }, [socket]);
+  }, [socket, myId, t]);
 
   const deleteMessage = (message: ChatMessage) => {
     if (isLocal(message)) {
@@ -316,7 +406,7 @@ export function ChatSidebar() {
             const message = items[row.index];
             if (!message) return null;
             const grouped = continues(row.index);
-            const label = audienceLabel(message);
+            const label = audienceLabel(message, t);
             const mentioned =
               !!myName &&
               message.kind === 'text' &&

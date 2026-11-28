@@ -234,7 +234,6 @@ export function ModuleTable({ rows, selection, onChange, downloads, disabled }: 
           {sort(getRows()).map(({ item: row }) => (
             <TableRow
               key={row.key}
-              appearance={row.checked ? 'brand' : 'none'}
               aria-selected={row.checked}
             >
               <TableSelectionCell

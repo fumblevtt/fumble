@@ -3,7 +3,7 @@ import { usePlayerProfile } from '@client/api/player/useProfile';
 import { useRoomUsers } from '@client/api/room/useRoomUsers';
 import { bumpVersion } from '@excalidraw/excalidraw';
 import { type ExcalidrawImperativeAPI, type UIAppState } from '@excalidraw/excalidraw/types';
-import { displayName, isRoomAdmin, type LayeredElement, Layers } from '@fumblevtt/shared';
+import { fullName, isRoomAdmin, type LayeredElement, Layers } from '@fumblevtt/shared';
 import { AvatarGroup, AvatarGroupItem, ToggleButton, Tooltip } from '@fluentui/react-components';
 import {
   BoardGamesFilled,
@@ -14,6 +14,7 @@ import {
   MapRegular,
 } from '@fluentui/react-icons';
 import { useTranslation } from 'react-i18next';
+import { useActiveLayer } from '../stores/activeLayer';
 
 export interface RenderCustomStatsProps {
   api: ExcalidrawImperativeAPI | null;
@@ -43,6 +44,8 @@ export function RenderCustomStats({ api, roomId, stored, appState }: RenderCusto
   const { t } = useTranslation();
   const { data: users } = useRoomUsers(roomId);
   const { data: me } = usePlayerProfile(roomId);
+  const activeLayer = useActiveLayer((state) => state.layer);
+  const setActiveLayer = useActiveLayer((state) => state.setLayer);
 
   const selectedElementIds = Object.entries(appState.selectedElementIds)
     .filter(([, selected]) => selected)
@@ -69,7 +72,30 @@ export function RenderCustomStats({ api, roomId, stored, appState }: RenderCusto
     });
   };
 
-  if (!selectedElementIds.length || !isRoomAdmin(me?.permission)) return null;
+  if (!isRoomAdmin(me?.permission)) return null;
+
+  const layerButtons = (isActive: (layer: Layers) => boolean, onPick: (layer: Layers) => void) => (
+    <div className="flex flex-row items-center">
+      {LAYERS.map(({ id, label, Icon, ActiveIcon }) => (
+        <Tooltip
+          key={id}
+          withArrow
+          content={t(label)}
+          relationship="label"
+          positioning="below"
+        >
+          <ToggleButton
+            icon={isActive(id) ? <ActiveIcon /> : <Icon />}
+            appearance="subtle"
+            shape="square"
+            checked={isActive(id)}
+            size="large"
+            onClick={() => onPick(id)}
+          />
+        </Tooltip>
+      ))}
+    </div>
+  );
 
   return (
     <div style={{ marginTop: 12 }}>
@@ -80,65 +106,55 @@ export function RenderCustomStats({ api, roomId, stored, appState }: RenderCusto
         VTT
       </div>
       <div className="flex flex-col gap-1">
-        <div>{t('board.stats.layer')}</div>
-        <div className="flex flex-row items-center">
-          {LAYERS.map(({ id, label, Icon, ActiveIcon }) => (
-            <Tooltip
-              key={id}
-              withArrow
-              content={t(label)}
-              relationship="label"
-              positioning="below"
-            >
-              <ToggleButton
-                icon={selectedLayers.has(id) ? <ActiveIcon /> : <Icon />}
-                appearance="subtle"
-                shape="square"
-                checked={selectedLayers.has(id)}
-                size="large"
-                onClick={() => updateCustomData('layerId', id)}
-              />
-            </Tooltip>
-          ))}
-        </div>
-
-        <div>{t('board.stats.owner')}</div>
-        <AvatarGroup
-          layout="spread"
-          size={28}
-          role="radiogroup"
-          aria-label={t('board.stats.owner')}
-        >
-          {users?.map((user) => {
-            const isOwner = user.id === selectedOwnerId;
-            return (
-              <Tooltip
-                key={user.id}
-                withArrow
-                content={displayName(user)}
-                relationship="label"
-                positioning="below"
-              >
-                <AvatarGroupItem
-                  {...userAvatarProps(user)}
-                  active={isOwner ? 'active' : 'inactive'}
-                  activeAppearance="ring"
-                  role="radio"
-                  aria-checked={isOwner}
-                  tabIndex={0}
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => updateCustomData('ownerId', user.id)}
-                  onKeyDown={(event) => {
-                    if (event.key !== 'Enter' && event.key !== ' ') return;
-                    event.preventDefault();
-                    updateCustomData('ownerId', user.id);
-                  }}
-                />
-              </Tooltip>
-            );
-          })}
-        </AvatarGroup>
+        <div>{t('board.stats.activeLayer')}</div>
+        {layerButtons((id) => id === activeLayer, setActiveLayer)}
       </div>
+      {selectedElementIds.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <div>{t('board.stats.layer')}</div>
+          {layerButtons(
+            (id) => selectedLayers.has(id),
+            (id) => updateCustomData('layerId', id),
+          )}
+
+          <div>{t('board.stats.owner')}</div>
+          <AvatarGroup
+            layout="spread"
+            size={28}
+            role="radiogroup"
+            aria-label={t('board.stats.owner')}
+          >
+            {users?.map((user) => {
+              const isOwner = user.id === selectedOwnerId;
+              return (
+                <Tooltip
+                  key={user.id}
+                  withArrow
+                  content={fullName(user)}
+                  relationship="label"
+                  positioning="below"
+                >
+                  <AvatarGroupItem
+                    {...userAvatarProps(user)}
+                    active={isOwner ? 'active' : 'inactive'}
+                    activeAppearance="ring"
+                    role="radio"
+                    aria-checked={isOwner}
+                    tabIndex={0}
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => updateCustomData('ownerId', user.id)}
+                    onKeyDown={(event) => {
+                      if (event.key !== 'Enter' && event.key !== ' ') return;
+                      event.preventDefault();
+                      updateCustomData('ownerId', user.id);
+                    }}
+                  />
+                </Tooltip>
+              );
+            })}
+          </AvatarGroup>
+        </div>
+      )}
     </div>
   );
 }

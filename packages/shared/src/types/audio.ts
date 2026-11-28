@@ -26,6 +26,7 @@ export type AudioPlayback = AudioSettings & {
 
 export type AudioAction =
   | ['play', trackId: string]
+  | ['playOnce', trackId: string]
   | ['pause', trackId: string]
   | ['stop', trackId: string]
   | ['seek', trackId: string, position: number]

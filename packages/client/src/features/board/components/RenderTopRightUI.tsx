@@ -2,7 +2,7 @@ import { usePlayerProfile } from '@client/api/player/useProfile';
 import { useRoomUsers } from '@client/api/room/useRoomUsers';
 import { useUserSettings } from '@client/features/user-settings/components/UserSettings';
 import { userAvatarProps } from '@client/utils/userAppearance';
-import { displayName } from '@fumblevtt/shared';
+import { fullName } from '@fumblevtt/shared';
 import { Avatar, Tooltip } from '@fluentui/react-components';
 import { useTranslation } from 'react-i18next';
 
@@ -19,7 +19,7 @@ export function RenderTopRightUI({ roomId }: { roomId: string }) {
       aria-label={t('board.onlinePlayers')}
     >
       {[...(me ? [me] : []), ...online].map((player) => {
-        const name = displayName(player);
+        const name = fullName(player);
         const avatar = (
           <Avatar
             {...userAvatarProps(player)}

@@ -1,7 +1,7 @@
 import { mutationKeys } from '@client/api/mutationKeys';
 import { accountModuleDownloads } from '@client/api/modules';
 import { queryKeys } from '@client/api/queryKeys';
-import { roomApi, type RoomScope } from '@client/api/room/roomApi';
+import { accountClient } from '@client/api/clients/account';
 import { ModuleTable } from '@client/features/modules/components/ModuleTable';
 import {
   emptyModuleSelection,
@@ -93,13 +93,11 @@ export type RoomCreateInput = {
 /** Creates a room with its modules, or, given one, edits its general settings under the given tabs. */
 export function RoomForm({
   room,
-  scope = 'account',
   tabs,
   onCreate,
   onClose,
 }: {
   room?: EditedRoom;
-  scope?: RoomScope;
   tabs?: ReactNode;
   onCreate?: (input: RoomCreateInput) => Promise<void>;
   onClose: () => void;
@@ -119,7 +117,7 @@ export function RoomForm({
       description?: string;
       image?: RoomImage | null;
     }) => {
-      const api = roomApi(id, scope);
+      const api = accountClient.account.rooms({ id });
       const response = await api.patch({
         name: form.name,
         description: form.description,

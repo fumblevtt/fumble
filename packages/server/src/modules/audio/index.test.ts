@@ -24,6 +24,7 @@ import { io as ioClient, type Socket } from 'socket.io-client';
 import { SceneService } from '../scene/service';
 import { AudioController } from './index';
 import { AudioService } from './service';
+import { AudioLibrary } from '@server/storage/audio-library';
 
 const db = getTestDatabase();
 const api = treaty(new Elysia({ prefix: '/api' }).use(AudioController)).api;
@@ -278,6 +279,18 @@ describe('room playback', () => {
     expect(await sync(gmClient)).toEqual([]);
     gmClient.emit(WebsocketEvents.AUDIO_CONTROL, ['play', track.id]);
     expect(await sync(gmClient)).toHaveLength(1);
+  });
+
+  test('playing once restarts a track without its loop, and keeps the track looping', async () => {
+    const gm = await member(Permission.Gamemaster, gmId);
+    const track = await upload(gm.headers);
+    const gmClient = await connect(gm.token);
+    const playerClient = await connect((await member(Permission.Player)).token);
+
+    const once = waitFor<AudioPlayback[]>(playerClient, WebsocketEvents.AUDIO_STATE);
+    gmClient.emit(WebsocketEvents.AUDIO_CONTROL, ['playOnce', track.id]);
+    expect((await once)[0]).toMatchObject({ loop: false, paused: false });
+    expect(AudioLibrary.find(roomId, track.id)?.loop).toBe(true);
   });
 
   test('deleting a playing track stops it for everyone', async () => {

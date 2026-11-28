@@ -27,6 +27,8 @@ export type AudioTrackStatus = {
   paused: boolean;
   ended: boolean;
   failed: boolean;
+  /** Of this playback: a track played once does not loop, whatever its setting. */
+  loop: boolean;
   /** Started by a scene rather than from the library. */
   scene: boolean;
 };
@@ -349,6 +351,7 @@ export class AudioEngine {
             paused: channel.playback.paused,
             ended: channel.ended,
             failed: channel.failed,
+            loop: channel.playback.loop,
             scene: !!channel.playback.sceneIds?.length,
           },
         ]),

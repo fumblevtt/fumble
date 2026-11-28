@@ -10,6 +10,7 @@ import { showToast } from '@client/components/Toast/toast.service';
 import { getActiveTab, useTabsStore } from '@client/stores/tabs';
 import { isSaveShortcut } from '@client/utils/keyboard';
 import { MainMenu } from '@excalidraw/excalidraw';
+import { useThemeStore } from '@client/stores/theme';
 import {
   isRoomAdmin,
   type Layers,
@@ -90,6 +91,16 @@ const useStyles = makeStyles({
     zIndex: tokens.zIndexOverlay,
   },
 });
+
+function ToggleTheme() {
+  const theme = useThemeStore((state) => state.theme);
+  return (
+    <MainMenu.DefaultItems.ToggleTheme
+      allowSystemTheme
+      theme={theme}
+    />
+  );
+}
 
 export function BoardWorkspace({ activeLayer }: { activeLayer: Layers }) {
   const { socket, sceneId: joinedSceneId } = useRoomSocket();
@@ -208,8 +219,16 @@ export function BoardWorkspace({ activeLayer }: { activeLayer: Layers }) {
         ),
       );
   });
+  const toggleZenMode = useEffectEvent(() => {
+    if (api) api.updateScene({ appState: { zenModeEnabled: !api.getAppState().zenModeEnabled } });
+  });
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'F11' && event.shiftKey) {
+        event.preventDefault();
+        toggleZenMode();
+        return;
+      }
       if (!isSaveShortcut(event)) return;
       event.preventDefault();
       event.stopPropagation();
@@ -302,8 +321,8 @@ export function BoardWorkspace({ activeLayer }: { activeLayer: Layers }) {
                     // Changes go to the scene the socket is in: the shown one.
                     onElementsChange={isShown ? sync.onElementsChange : undefined}
                     onFilesChange={isShown ? sync.onFilesChange : undefined}
-                    // Read once on mount; the snapshot is applied again once the editor is ready.
-                    initialData={{
+                    // Read once on mount, so built only then; the snapshot is applied again once the editor is ready.
+                    initialData={() => ({
                       elements: isShown
                         ? state.elements.map((element) => plugins.toBoard(structuredClone(element)))
                         : [],
@@ -314,19 +333,19 @@ export function BoardWorkspace({ activeLayer }: { activeLayer: Layers }) {
                         name: t('board.sceneName', { roomId }),
                         gridSize: 50,
                         ...(isShown ? settings.sceneSettings : DEFAULT_SCENE_SETTINGS),
-                        ...(user.permission === Permission.Gamemaster && {
+                        ...(isAdmin && {
                           stats: { open: true, panels: STATS_PANELS.generalStats },
                         }),
                       },
                       scrollToContent: true,
-                    }}
+                    })}
                   >
                     <MainMenu>
                       <MainMenu.DefaultItems.LoadScene />
                       <MainMenu.DefaultItems.SaveAsImage />
                       <MainMenu.DefaultItems.ClearCanvas />
                       <MainMenu.DefaultItems.Export />
-                      <MainMenu.DefaultItems.ToggleTheme allowSystemTheme={false} />
+                      <ToggleTheme />
                     </MainMenu>
                   </ExcalidrawPlus>
                 </div>

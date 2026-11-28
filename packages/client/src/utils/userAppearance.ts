@@ -10,7 +10,7 @@ import {
   type UserColor,
   userColor,
 } from '@fumblevtt/shared';
-import { useThemeStore } from '@client/stores/theme';
+import { useResolvedTheme } from '@client/stores/theme';
 import { cropRegion } from './crop';
 import {
   type AvatarNamedColor,
@@ -88,7 +88,7 @@ export function rgbToHsv({ r, g, b }: Rgb): Hsv {
 }
 
 export function usePaletteRgb(): (color: UserColor) => Rgb {
-  const isLight = useThemeStore((state) => state.theme === 'light');
+  const isLight = useResolvedTheme() === 'light';
   return useCallback(
     (color: UserColor) => {
       const theme = isLight ? webLightTheme : webDarkTheme;

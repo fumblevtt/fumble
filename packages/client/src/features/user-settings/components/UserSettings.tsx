@@ -7,6 +7,7 @@ import { UserColorField } from '@client/components/Appearance/UserColorField';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { showToast } from '@client/components/Toast/toast.service';
 import { type Language, LANGUAGES } from '@client/lib/i18n';
+import { type ThemePreference, useThemeStore } from '@client/stores/theme';
 import {
   useUserSettingsState,
   useUserSettingsStore,
@@ -34,6 +35,8 @@ import {
   Input,
   makeStyles,
   Option,
+  Radio,
+  RadioGroup,
   tokens,
 } from '@fluentui/react-components';
 import { useEffect, useState } from 'react';
@@ -61,6 +64,7 @@ type Draft = {
   alias: string;
   color: string | null;
   language: Language;
+  theme: ThemePreference;
   avatar?: AvatarImage | null;
 };
 
@@ -90,7 +94,12 @@ function UserSettingsBody({ user, onClose }: { user: SettingsUser; onClose: () =
     alias: user.alias ?? '',
     color: parseColor(user.color)?.value ?? null,
     language: LANGUAGES.find((language) => language === i18n.resolvedLanguage) ?? 'en-US',
+    theme: useThemeStore.getState().theme,
   }));
+  const applyPreferences = () => {
+    void i18n.changeLanguage(draft.language);
+    useThemeStore.getState().setTheme(draft.theme);
+  };
 
   const pickedImageUrl = draft.avatar?.file ? draft.avatar.url : undefined;
   useEffect(() => {
@@ -101,7 +110,7 @@ function UserSettingsBody({ user, onClose }: { user: SettingsUser; onClose: () =
 
   const save = () => {
     if (!editsProfile) {
-      void i18n.changeLanguage(draft.language);
+      applyPreferences();
       onClose();
       return;
     }
@@ -114,7 +123,7 @@ function UserSettingsBody({ user, onClose }: { user: SettingsUser; onClose: () =
       },
       {
         onSuccess: () => {
-          if (isSelf) void i18n.changeLanguage(draft.language);
+          if (isSelf) applyPreferences();
           onClose();
         },
         onError: (error) =>
@@ -164,6 +173,28 @@ function UserSettingsBody({ user, onClose }: { user: SettingsUser; onClose: () =
             />
           </Field>
 
+          {isSelf && (
+            <Field label={t('settings.theme.label')}>
+              <RadioGroup
+                layout="horizontal"
+                value={draft.theme}
+                onChange={(_, data) => setDraft({ ...draft, theme: data.value as ThemePreference })}
+              >
+                <Radio
+                  value="system"
+                  label={t('settings.theme.system')}
+                />
+                <Radio
+                  value="light"
+                  label={t('settings.theme.light')}
+                />
+                <Radio
+                  value="dark"
+                  label={t('settings.theme.dark')}
+                />
+              </RadioGroup>
+            </Field>
+          )}
           {isSelf ? (
             <Field label={t('settings.language.label')}>
               <Dropdown

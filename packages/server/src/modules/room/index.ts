@@ -1,4 +1,4 @@
-import { isRoomAdmin, type LayeredElement, RolePermission } from '@fumblevtt/shared';
+import { isRoomAdmin, type LayeredElement } from '@fumblevtt/shared';
 import { InviteAuthentication, PlayerAuthentication } from '@server/auth';
 import { Sessions } from '@server/auth/session';
 import { ResourceNotFoundError, UnauthorizedError } from '@server/exceptions';
@@ -55,22 +55,6 @@ export const RoomsController = new Elysia()
     '/rooms/:id/invite',
     ({ params }) => RoomService.resetInviteLink(params.id, roomCreator(params.id)),
     { isPlayerGamemaster: true },
-  )
-  .patch(
-    '/rooms/:id',
-    async ({ params: { id }, body, status }) => {
-      await RoomService.updateFromRoom(id, body);
-      return status(204);
-    },
-    { requirePermission: RolePermission.ManageUsers, body: RoomModel.roomInputModel },
-  )
-  .delete(
-    '/rooms/:id/image',
-    async ({ params: { id }, status }) => {
-      await RoomService.removeImageFromRoom(id);
-      return status(204);
-    },
-    { requirePermission: RolePermission.ManageUsers },
   )
   .get('/rooms/:id', ({ params }) => RoomService.getJoinInfo(params.id), {
     isRoomAccessible: true,

@@ -2,7 +2,7 @@ import { useCan } from '@client/api/permissions';
 import { useRoomUsers } from '@client/api/room/useRoomUsers';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { useDrawerStore } from '@client/stores/drawer';
-import { useThemeStore } from '@client/stores/theme';
+import { useResolvedTheme, useThemeStore } from '@client/stores/theme';
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types';
 import { RolePermission } from '@fumblevtt/shared';
 import { useMemo } from 'react';
@@ -24,7 +24,7 @@ export function useWorkspacePlugin({
 }): BoardPlugin {
   const roomId = useRoomId();
   const { i18n } = useTranslation();
-  const theme = useThemeStore((state) => state.theme);
+  const theme = useResolvedTheme();
   const setTheme = useThemeStore((state) => state.setTheme);
   const canShowPointer = useCan(roomId)(RolePermission.ShowPointer);
   const { data: users } = useRoomUsers(roomId);
@@ -37,7 +37,7 @@ export function useWorkspacePlugin({
       props: {
         // Controlled, so every mounted scene shares it.
         theme,
-        onThemeChange: (next) => setTheme(next === 'dark' ? 'dark' : 'light'),
+        onThemeChange: setTheme,
         langCode: i18n.resolvedLanguage,
         detectScroll: true,
         // Editors mount when shown.

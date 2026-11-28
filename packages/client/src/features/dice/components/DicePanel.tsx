@@ -11,12 +11,17 @@ import {
   CounterBadge,
   Field,
   Input,
+  InteractionTag,
+  InteractionTagPrimary,
+  InteractionTagSecondary,
   makeStyles,
   SpinButton,
   Switch,
+  TagGroup,
   tokens,
   Tooltip,
 } from '@fluentui/react-components';
+import { ArrowResetRegular } from '@fluentui/react-icons';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -54,7 +59,7 @@ const useStyles = makeStyles({
   row: { display: 'flex', gap: tokens.spacingHorizontalS, alignItems: 'end' },
   grow: { flex: 1, minWidth: 0 },
   formulaInput: { minWidth: 0 },
-  recent: { display: 'flex', flexWrap: 'wrap', gap: tokens.spacingHorizontalXS },
+  recent: { flexWrap: 'wrap', rowGap: tokens.spacingVerticalXS },
 });
 
 const ICON: Record<Die, DiceIconName> = {
@@ -93,6 +98,7 @@ export function DicePanel() {
   const setWhisper = useRollModeStore((state) => state.setWhisper);
   const recent = useRecentRolls((state) => state.formulas);
   const remember = useRecentRolls((state) => state.remember);
+  const forget = useRecentRolls((state) => state.forget);
   const roll = useRoll();
   const pool = parsePool(formula);
 
@@ -174,6 +180,24 @@ export function DicePanel() {
               value={formula}
               placeholder={t('dice.formulaPlaceholder')}
               onChange={(_, data) => setFormula(data.value)}
+              contentAfter={
+                formula || label ? (
+                  <Tooltip
+                    content={t('dice.reset')}
+                    relationship="label"
+                  >
+                    <Button
+                      appearance="transparent"
+                      size="small"
+                      icon={<ArrowResetRegular />}
+                      onClick={() => {
+                        setFormula('');
+                        setLabel('');
+                      }}
+                    />
+                  </Tooltip>
+                ) : undefined
+              }
             />
           </Field>
           <Button
@@ -195,18 +219,27 @@ export function DicePanel() {
 
         {recent.length > 0 && (
           <Field label={t('dice.again')}>
-            <div className={classes.recent}>
+            <TagGroup
+              className={classes.recent}
+              size="small"
+              disabled={roll.isPending}
+              onDismiss={(_, data) => forget(String(data.value))}
+            >
               {recent.map((previous) => (
-                <Button
+                <InteractionTag
                   key={previous}
-                  size="small"
-                  disabled={roll.isPending}
-                  onClick={() => rollFormula(previous)}
+                  value={previous}
                 >
-                  {previous}
-                </Button>
+                  <InteractionTagPrimary
+                    hasSecondaryAction
+                    onClick={() => rollFormula(previous)}
+                  >
+                    {previous}
+                  </InteractionTagPrimary>
+                  <InteractionTagSecondary aria-label={t('dice.forget', { formula: previous })} />
+                </InteractionTag>
               ))}
-            </div>
+            </TagGroup>
           </Field>
         )}
 

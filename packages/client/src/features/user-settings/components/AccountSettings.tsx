@@ -1,7 +1,7 @@
 import { AppHeader } from '@client/components/AppHeader/AppHeader';
 import { LANGUAGES } from '@client/lib/i18n';
 import { DATE_FORMATS, TIME_FORMATS, useDateTimeFormatStore } from '@client/stores/dateTimeFormat';
-import { useThemeStore } from '@client/stores/theme';
+import { type ThemePreference, useThemeStore } from '@client/stores/theme';
 import {
   Dropdown,
   Field,
@@ -60,8 +60,12 @@ export function AccountSettings() {
             <RadioGroup
               layout="horizontal"
               value={theme}
-              onChange={(_, data) => setTheme(data.value === 'dark' ? 'dark' : 'light')}
+              onChange={(_, data) => setTheme(data.value as ThemePreference)}
             >
+              <Radio
+                value="system"
+                label={t('settings.theme.system')}
+              />
               <Radio
                 value="light"
                 label={t('settings.theme.light')}

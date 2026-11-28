@@ -48,3 +48,8 @@ export function userColor(user: { name: string; color?: string | null }): UserCo
 export function displayName(user: { name: string; alias?: string | null }): string {
   return user.alias?.trim() || user.name;
 }
+
+export function fullName(user: { name: string; alias?: string | null }): string {
+  const alias = user.alias?.trim();
+  return alias ? `${alias} (${user.name})` : user.name;
+}

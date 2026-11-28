@@ -57,7 +57,9 @@ export function RoomManagementDialog({
 }: RoomManagementDialogProps) {
   const { t } = useTranslation();
   const classes = useRoomManagementStyles();
-  const [tab, setTab] = useState<RoomManagementTab>('general');
+  // In the room, general settings are left to the start page.
+  const hasGeneral = scope === 'account';
+  const [tab, setTab] = useState<RoomManagementTab>(hasGeneral ? 'general' : 'users');
 
   const tabList = (
     <TabList
@@ -68,12 +70,14 @@ export function RoomManagementDialog({
         if (next) setTab(next);
       }}
     >
-      <Tab
-        value="general"
-        icon={<SettingsRegular />}
-      >
-        {t('roomCard.form.tabs.general')}
-      </Tab>
+      {hasGeneral && (
+        <Tab
+          value="general"
+          icon={<SettingsRegular />}
+        >
+          {t('roomCard.form.tabs.general')}
+        </Tab>
+      )}
       <Tab
         value="users"
         icon={<PeopleRegular />}
@@ -121,15 +125,15 @@ export function RoomManagementDialog({
           {t('roomManagement.title')}
         </DialogTitle>
 
-        {panel(
-          'general',
-          <RoomForm
-            room={room}
-            scope={scope}
-            tabs={tabList}
-            onClose={onClose}
-          />,
-        )}
+        {hasGeneral &&
+          panel(
+            'general',
+            <RoomForm
+              room={room}
+              tabs={tabList}
+              onClose={onClose}
+            />,
+          )}
         {panel(
           'users',
           <UsersTab

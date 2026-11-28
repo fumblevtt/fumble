@@ -32,6 +32,7 @@ Run `bun run excalidraw:build` to rebuild regardless.
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
 | `0001-onBeforeIncrement.patch` | `onBeforeIncrement`: refuse a local change before it is committed; it is rolled back                           |
 | `0002-moveOnlyElements.patch`  | `isElementMoveOnly` and `isActionAllowed`: elements that can only be moved, and which actions the user may run |
+| `0003-linkEditCapture.patch`   | A link set or removed in the link editor is committed at once, sent and undoable, not with the next change     |
 
 ## Updating Excalidraw
 

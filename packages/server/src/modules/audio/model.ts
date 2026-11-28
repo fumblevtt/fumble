@@ -35,7 +35,10 @@ export namespace AudioModel {
 
   export const action = TypeCompiler.Compile(
     t.Union([
-      t.Tuple([t.Union([t.Literal('play'), t.Literal('pause'), t.Literal('stop')]), trackId]),
+      t.Tuple([
+        t.Union([t.Literal('play'), t.Literal('playOnce'), t.Literal('pause'), t.Literal('stop')]),
+        trackId,
+      ]),
       t.Tuple([t.Literal('seek'), trackId, t.Number({ minimum: 0, maximum: 86_400 })]),
       t.Tuple([t.Literal('stopAll')]),
     ]),

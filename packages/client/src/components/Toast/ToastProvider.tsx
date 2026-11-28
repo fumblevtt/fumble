@@ -14,6 +14,7 @@ export interface ToastProps {
   id?: string;
   title: string;
   text?: string;
+  body?: ReactNode;
   intent?: ToastIntent;
   timeout?: number;
   position?: ToastPosition;
