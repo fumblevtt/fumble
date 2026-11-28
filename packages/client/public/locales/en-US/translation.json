@@ -299,7 +299,6 @@
   "modules.title": "Modules",
   "modules.upToDate": "{{title}}: the latest version is already installed",
   "modules.upload": "Upload folder",
-  "modules.uploaded": "Uploaded: {{name}}",
   "notes.actions.collapseFolders": "Collapse folders",
   "notes.actions.newFolder": "New folder...",
   "notes.actions.newNote": "New note...",

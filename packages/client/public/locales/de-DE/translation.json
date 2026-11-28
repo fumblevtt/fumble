@@ -299,7 +299,6 @@
   "modules.title": "Module",
   "modules.upToDate": "{{title}}: Aktuellste Version bereits installiert",
   "modules.upload": "Ordner hochladen",
-  "modules.uploaded": "Hochgeladen: {{name}}",
   "notes.actions.collapseFolders": "Ordner einklappen",
   "notes.actions.newFolder": "Neuer Ordner...",
   "notes.actions.newNote": "Neue Notiz...",

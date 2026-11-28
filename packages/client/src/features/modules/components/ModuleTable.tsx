@@ -63,8 +63,6 @@ const useStyles = makeStyles({
   hidden: { display: 'none' },
 });
 
-const sourceOf = (row: ModuleRow) => row.uploaded ?? sourceText(row.source);
-
 const COLUMNS = [
   createTableColumn<ModuleRow>({
     columnId: 'name',
@@ -77,7 +75,7 @@ const COLUMNS = [
   }),
   createTableColumn<ModuleRow>({
     columnId: 'source',
-    compare: (a, b) => sourceOf(a).localeCompare(sourceOf(b)),
+    compare: (a, b) => sourceText(a.source).localeCompare(sourceText(b.source)),
   }),
 ];
 
@@ -141,9 +139,6 @@ export function ModuleTable({ rows, selection, onChange, downloads, disabled }: 
     if (ids.length) void downloads.discard(ids);
   });
   useEffect(() => () => discardDownloads(), []);
-
-  const sourceLabel = (row: ModuleRow) =>
-    row.uploaded ? t('modules.uploaded', { name: row.uploaded }) : sourceText(row.source);
 
   const add = (link: ModuleSource, onAdded?: () => void) => {
     if (busy) return;
@@ -260,9 +255,9 @@ export function ModuleTable({ rows, selection, onChange, downloads, disabled }: 
               <TableCell>
                 <Caption1
                   className={classes.source}
-                  title={sourceLabel(row)}
+                  title={sourceText(row.source)}
                 >
-                  {sourceLabel(row)}
+                  {sourceText(row.source)}
                 </Caption1>
               </TableCell>
               {downloads.check && (
