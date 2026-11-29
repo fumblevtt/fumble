@@ -41,6 +41,7 @@ const guard =
 
 export function leaveBoard(socket: AppSocket, sceneId: string) {
   const { roomId, userId } = socket.data.profile;
+  socket.data.presence = undefined;
   socket
     .to(sceneId)
     .emit(WebsocketEvents.BOARD_PRESENCE, { peerId: socket.id, userId, state: null });
@@ -92,6 +93,7 @@ export function registerBoardHandlers(server: SocketServer, socket: AppSocket) {
         PermissionService.can(profile, RolePermission.ShowPointer),
       );
       if (!state) return;
+      socket.data.presence = { ...socket.data.presence, ...state };
       socket.to(sceneId).emit(WebsocketEvents.BOARD_PRESENCE, { peerId: socket.id, userId, state });
     }),
   );
@@ -114,6 +116,20 @@ export function registerBoardHandlers(server: SocketServer, socket: AppSocket) {
       await TokenService.settled(roomId);
       const host = currentHost();
       callback?.(host ? host.snapshotFor(boardActorOf(profile)) : null);
+      for (const other of host?.sockets() ?? []) {
+        if (other.id === socket.id || !other.data.presence) continue;
+        const { laser: _laser, ...cached } = other.data.presence;
+        const state = presenceOf(
+          cached,
+          PermissionService.can(other.data.profile, RolePermission.ShowPointer),
+        );
+        if (!state) continue;
+        socket.emit(WebsocketEvents.BOARD_PRESENCE, {
+          peerId: other.id,
+          userId: other.data.profile.userId,
+          state,
+        });
+      }
     }),
   );
 }

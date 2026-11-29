@@ -266,6 +266,23 @@ describe('presence, previews and pings', () => {
     expect((await presence).state).not.toHaveProperty('cursor');
   });
 
+  test('peers who join later receive the names already sent', async () => {
+    const gm = await join(Permission.Gamemaster, gmId);
+    gm.client.emit(WebsocketEvents.BOARD_PRESENCE, {
+      name: 'GM',
+      color: 'red',
+      cursor: { x: 1, y: 2 },
+    });
+    await Bun.sleep(50);
+    const late = await join(Permission.Player);
+    const presence = waitFor<BoardPresence>(late.client, WebsocketEvents.BOARD_PRESENCE);
+    await resync(late);
+    expect(await presence).toMatchObject({
+      userId: gmId,
+      state: { name: 'GM', color: 'red', cursor: { x: 1, y: 2 } },
+    });
+  });
+
   test('a leaving peer clears its presence for the others', async () => {
     const gm = await join(Permission.Gamemaster, gmId);
     const player = await join(Permission.Player);

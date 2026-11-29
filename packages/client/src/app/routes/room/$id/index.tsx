@@ -8,7 +8,9 @@ import { RoomConnectionLoading } from '@client/features/rooms/components/RoomJoi
 import { requirePlayerProfile } from './-profile';
 
 export const Route = createFileRoute('/room/$id/')({
-  beforeLoad: async ({ params }) => {
+  validateSearch: (search: Record<string, unknown>): { element?: string } =>
+    typeof search.element === 'string' ? { element: search.element } : {},
+  beforeLoad: async ({ params, search }) => {
     // Fresh, as it holds the scene shown last.
     const profile = await requirePlayerProfile(params.id, { fresh: true });
     if (!isRoomAdmin(profile.permission)) return;
@@ -18,6 +20,7 @@ export const Route = createFileRoute('/room/$id/')({
     throw redirect({
       to: '/room/$id/scene/$sceneId',
       params: { id: params.id, sceneId },
+      search,
       replace: true,
     });
   },

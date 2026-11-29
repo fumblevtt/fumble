@@ -25,6 +25,7 @@ import { useSceneTabSync } from '@client/hooks/useSceneTabs';
 import { ConnectionBanner } from './ConnectionBanner';
 import type { CanvasView } from '@neo-excalidraw/canvas';
 import { useRingRgb, useUserRgb } from '@client/utils/userAppearance';
+import { useSearch } from '@tanstack/react-router';
 import { useRoomUsers } from '@client/api/room/useRoomUsers';
 import { useTokenPlacement } from '../hooks/useTokenPlacement';
 import { applyBoardActor } from '../neo/boardEditor';
@@ -142,7 +143,12 @@ export function BoardWorkspace() {
     presence: { name: user ? displayName(user) : '', color: ownColor },
     pingColor: colorOfUser,
   });
-  useBoardLinks(editor, sceneId);
+  const [mountedSceneId, setMountedSceneId] = useState<string | undefined>(undefined);
+  const focusElement = useSearch({
+    strict: false,
+    select: (search) => (typeof search.element === 'string' ? search.element : undefined),
+  });
+  useBoardLinks({ editor, sceneId, mountedSceneId, focusElement });
 
   const tokenPlacement = useTokenPlacement({
     editor,
@@ -273,6 +279,7 @@ export function BoardWorkspace() {
                     pingColor={ownColor}
                     onMount={(mounted) => {
                       view.current = mounted;
+                      setMountedSceneId(sceneId);
                     }}
                     onDragOver={isAdmin ? tokenPlacement.onTokenDragOver : undefined}
                     onDrop={isAdmin ? tokenPlacement.onTokenDrop : undefined}

@@ -78,11 +78,15 @@ type BoardHandle = {
   };
   images: { insert(input: { file: Blob; x: number; y: number }): Promise<string> };
   assets: { flush(): Promise<void>; get(id: string): { src?: string } | undefined };
-  viewport: { worldToScreen(point: { x: number; y: number }): { x: number; y: number } };
+  viewport: {
+    worldToScreen(point: { x: number; y: number }): { x: number; y: number };
+    visibleBounds(): { minX: number; minY: number; maxX: number; maxY: number };
+  };
   interactions: { remotePreviews(): unknown[] };
   presence: { list(): { state: { cursor?: unknown } }[] };
   overlays: { list(filter: { kind: string }): unknown[] };
   links: { set(id: string, url: string): void };
+  snapping: { gridActive(): boolean };
 };
 type BoardWindow = Window & { __fumbleBoard: BoardHandle };
 
@@ -281,4 +285,76 @@ test('a fumble:// link opens a note', async ({ browser }) => {
   await gm.page.mouse.click(center.x, center.y);
   await gm.page.keyboard.up('Control');
   await expect(gm.page.getByRole('tab', { name: /Lore/ })).toBeVisible();
+});
+
+async function centerOfView(page: Page) {
+  return page.evaluate(() => {
+    const editor = (window as unknown as Partial<BoardWindow>).__fumbleBoard;
+    if (!editor) return null;
+    const bounds = editor.viewport.visibleBounds();
+    return {
+      x: Math.round((bounds.minX + bounds.maxX) / 2),
+      y: Math.round((bounds.minY + bounds.maxY) / 2),
+    };
+  });
+}
+
+test('element links open their scene centered on the element', async ({ browser }) => {
+  const gm = await gamemaster(browser);
+  const created: { id: string } = JSON.parse(
+    (await api(gm.page, 'POST', `/api/rooms/${gm.roomId}/scenes/`, { name: 'Cave' })).text,
+  );
+  const sceneId = await gm.page.evaluate(() => location.pathname.split('/').at(-1) ?? '');
+
+  await gm.page.goto(`/room/${gm.roomId}/scene/${created.id}`);
+  await gm.page.waitForFunction(() => Reflect.get(window, '__fumbleBoard') !== undefined);
+  const target = await gm.page.evaluate(() =>
+    (window as unknown as BoardWindow).__fumbleBoard.elements.create({
+      type: 'core.rectangle',
+      x: 2000,
+      y: 1500,
+      w: 100,
+      h: 100,
+    }),
+  );
+
+  const linkPage = await gm.page.context().newPage();
+  await linkPage.goto(`/room/${gm.roomId}/scene/${created.id}?element=${target}`);
+  await linkPage.waitForFunction(() => Reflect.get(window, '__fumbleBoard') !== undefined);
+  await expect.poll(() => centerOfView(linkPage)).toEqual({ x: 2050, y: 1550 });
+  await linkPage.close();
+
+  await gm.page.goto(`/room/${gm.roomId}/scene/${sceneId}`);
+  await gm.page.waitForFunction(() => Reflect.get(window, '__fumbleBoard') !== undefined);
+  const source = await gm.page.evaluate(
+    ([roomId, scene, element]) => {
+      const editor = (window as unknown as BoardWindow).__fumbleBoard;
+      const id = editor.elements.create({
+        type: 'core.rectangle',
+        x: 100,
+        y: 100,
+        w: 120,
+        h: 80,
+        style: { fillStyle: 'solid', fillColor: '#ffec99' },
+      });
+      editor.links.set(id, `${location.origin}/room/${roomId}/scene/${scene}?element=${element}`);
+      return id;
+    },
+    [gm.roomId, created.id, target] as const,
+  );
+  const center = await screenOf(gm.page, source);
+  await gm.page.keyboard.down('Control');
+  await gm.page.mouse.click(center.x, center.y);
+  await gm.page.keyboard.up('Control');
+  await expect.poll(() => gm.page.evaluate(() => location.pathname)).toContain(created.id);
+  await expect.poll(() => centerOfView(gm.page)).toEqual({ x: 2050, y: 1550 });
+});
+
+test('grid snapping follows the grid toggle', async ({ browser }) => {
+  const gm = await gamemaster(browser);
+  const active = () =>
+    gm.page.evaluate(() => (window as unknown as BoardWindow).__fumbleBoard.snapping.gridActive());
+  expect(await active()).toBe(false);
+  await gm.page.getByTestId('grid-toggle').click();
+  expect(await active()).toBe(true);
 });

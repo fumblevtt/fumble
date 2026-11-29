@@ -5,6 +5,7 @@ import {
   type Permission,
   WebsocketEvents,
 } from '@fumblevtt/shared';
+import type { PresenceState } from '@neo-excalidraw/core';
 import type { Server, Socket } from 'socket.io';
 import type { PlayerAccessTokenPayload } from './auth/player';
 import { getCurrentRole } from './auth/role';
@@ -16,6 +17,7 @@ export type SocketData = {
   profile: PlayerAccessTokenPayload;
   sceneId?: string;
   follows?: boolean;
+  presence?: Partial<PresenceState>;
 };
 
 type ServerEventMap = Record<string, never>;

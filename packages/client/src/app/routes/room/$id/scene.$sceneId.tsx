@@ -6,9 +6,11 @@ import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { requirePlayerProfile } from './-profile';
 
 export const Route = createFileRoute('/room/$id/scene/$sceneId')({
-  beforeLoad: async ({ params }) => {
+  validateSearch: (search: Record<string, unknown>): { element?: string } =>
+    typeof search.element === 'string' ? { element: search.element } : {},
+  beforeLoad: async ({ params, search }) => {
     const profile = await requirePlayerProfile(params.id);
-    if (!isRoomAdmin(profile.permission)) throw redirect({ to: '/room/$id', params });
+    if (!isRoomAdmin(profile.permission)) throw redirect({ to: '/room/$id', params, search });
   },
   component: RouteComponent,
 });

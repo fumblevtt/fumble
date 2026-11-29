@@ -18,6 +18,7 @@ export function useUserEventHandler(
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.room(id).users }),
         queryClient.invalidateQueries({ queryKey: meKey }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.room(id).characters }),
       ]);
       // The snapshot is filtered by role, e.g. the GM layer.
       const after = queryClient.getQueryData(meKey)?.permission;

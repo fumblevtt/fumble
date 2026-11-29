@@ -8,13 +8,33 @@ import { asElementId } from '@neo-excalidraw/core';
 import { useEffect, useEffectEvent, useRef } from 'react';
 import type { BoardEditor } from './boardEditor';
 
-export function useBoardLinks(editor: BoardEditor | undefined, sceneId: string | undefined) {
+type FocusTarget = { sceneId: string | undefined; elementId: string };
+
+function centerWhenLoaded(editor: BoardEditor, sceneId: string, target: FocusTarget | null) {
+  if (!target || (target.sceneId !== undefined && target.sceneId !== sceneId)) return false;
+  const id = asElementId(target.elementId);
+  if (!editor.elements.get(id)) return false;
+  void editor.viewport.centerOn(id, { animate: { duration: 300 } }).catch(() => undefined);
+  return true;
+}
+
+export function useBoardLinks({
+  editor,
+  sceneId,
+  mountedSceneId,
+  focusElement,
+}: {
+  editor: BoardEditor | undefined;
+  sceneId: string | undefined;
+  mountedSceneId: string | undefined;
+  focusElement: string | undefined;
+}) {
   const roomId = useRoomId();
   const tabs = useTabsStore();
   const { openScene } = useSceneTabs();
   const { socket } = useRoomSocket();
   const audio = useAudioEngine();
-  const pending = useRef<{ sceneId: string; elementId: string } | null>(null);
+  const pending = useRef<FocusTarget | null>(null);
 
   const openAppLink = useEffectEvent((link: string) => {
     const target = parseAppLink(link);
@@ -31,28 +51,35 @@ export function useBoardLinks(editor: BoardEditor | undefined, sceneId: string |
     }
   });
 
+  const focus = useEffectEvent(() => {
+    if (!editor || !sceneId || mountedSceneId !== sceneId) return;
+    if (centerWhenLoaded(editor, sceneId, pending.current)) pending.current = null;
+  });
+
   const openWebLink = useEffectEvent((link: string) => {
     const target = new URL(link).origin === window.location.origin ? parseElementLink(link) : null;
     if (!target || target.roomId !== roomId) {
       window.open(link, '_blank', 'noopener,noreferrer');
       return;
     }
-    if (target.sceneId === sceneId && editor) {
-      void editor.viewport.centerOn(asElementId(target.elementId)).catch(() => undefined);
-      return;
-    }
     pending.current = { sceneId: target.sceneId, elementId: target.elementId };
-    openScene(target.sceneId, { preview: false });
+    if (target.sceneId === sceneId) focus();
+    else openScene(target.sceneId, { preview: false });
   });
 
   useEffect(() => {
+    if (focusElement) pending.current = { sceneId: undefined, elementId: focusElement };
+    focus();
+  }, [focusElement, mountedSceneId, sceneId]);
+
+  useEffect(() => {
     if (!editor) return;
-    const target = pending.current;
-    if (target && target.sceneId === sceneId) {
-      pending.current = null;
-      void editor.viewport.centerOn(asElementId(target.elementId)).catch(() => undefined);
-    }
+    const retry = () => {
+      if (pending.current) focus();
+    };
     const offs = [
+      editor.events.on('document.change', retry),
+      editor.events.on('document.load', retry),
       editor.links.registerScheme('fumble', {
         open: (link) => openAppLink(link),
         canOpen: (link) => parseAppLink(link) !== null,
@@ -63,5 +90,5 @@ export function useBoardLinks(editor: BoardEditor | undefined, sceneId: string |
     return () => {
       for (const off of offs) off();
     };
-  }, [editor, sceneId]);
+  }, [editor]);
 }
