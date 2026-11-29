@@ -1,13 +1,12 @@
 node_modules
 .tanstack/
 .storage/
+.storage-e2e/
+test-results/
+playwright-report/
 dist/
 *.tsbuildinfo
 .env
 .build/
-
-# Built by vendor/excalidraw/build.ts
-vendor/excalidraw/packages/*/dist/
-vendor/excalidraw/packages/.build-stamp
 
 TODO.md

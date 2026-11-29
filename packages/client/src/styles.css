@@ -1,20 +1,29 @@
 @import 'tailwindcss';
 
-.excalidraw.excalidraw {
-  --border-radius-lg: 4px;
-}
-
-.excalidraw .App-menu_bottom {
-  --gap: 2;
-  gap: calc(var(--space-factor) * var(--gap));
-  justify-content: start;
-}
-
 .fui-TreeItemLayout__main {
   overflow: hidden;
 }
 
-.Stack.Stack_horizontal.App-toolbar-container .Avatar-Container {
-  box-sizing: content-box;
-  padding: calc(1 * var(--space-factor));
+.fumble-board {
+  position: absolute;
+  inset: 0;
+}
+
+.fumble-board .nx-editor {
+  --nx-color-surface: var(--colorNeutralBackground1);
+  --nx-color-surface-muted: var(--colorNeutralBackground3);
+  --nx-color-surface-hover: var(--colorNeutralBackground1Hover);
+  --nx-color-text: var(--colorNeutralForeground1);
+  --nx-color-text-muted: var(--colorNeutralForeground3);
+  --nx-color-primary: var(--colorBrandBackground);
+  --nx-color-primary-soft: var(--colorBrandBackground2);
+  --nx-color-on-primary: var(--colorNeutralForegroundOnBrand);
+  --nx-color-border: var(--colorNeutralStroke2);
+  --nx-color-danger: var(--colorPaletteRedForeground1);
+  --nx-color-focus: var(--colorStrokeFocus2);
+  --nx-color-backdrop: var(--colorBackgroundOverlay);
+  --nx-shadow-island: var(--shadow8);
+  --nx-radius: var(--borderRadiusLarge);
+  --nx-radius-small: var(--borderRadiusMedium);
+  --nx-font-ui: var(--fontFamilyBase);
 }

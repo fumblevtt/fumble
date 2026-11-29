@@ -16,13 +16,14 @@
     "typecheck": "tsc -b tsconfig.json --checkers 4"
   },
   "dependencies": {
-    "@fumblevtt/sdk": "workspace:^"
+    "@fumblevtt/sdk": "workspace:^",
+    "@neo-excalidraw/core": "link:@neo-excalidraw/core",
+    "valibot": "^1.0.0"
   },
   "devDependencies": {
     "@types/bun": "^1.4.4"
   },
   "peerDependencies": {
-    "@excalidraw/excalidraw": "workspace:*",
     "typescript": "^5.9.3"
   }
 }

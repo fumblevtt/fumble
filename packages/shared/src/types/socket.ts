@@ -1,5 +1,11 @@
 import type { ChatMessage, Roll, RollRequest } from '@fumblevtt/sdk';
-import type { AudioAction, AudioPlayback, ElementActions, FileActions, UserActions } from '.';
+import type {
+  ChangeSet,
+  DocumentSnapshot,
+  InteractionPreviewEvent,
+  PresenceState,
+} from '@neo-excalidraw/core';
+import type { AudioAction, AudioPlayback, UserActions } from '.';
 
 export type SocketError = { error: string };
 
@@ -18,22 +24,29 @@ export type NoteUpdate = { clientID: string; changes: unknown };
 /** A note as the server holds it while it is open; epoch changes when it is loaded anew. */
 export type NoteSession = { epoch: string; version: number; doc: string };
 
-/** Scene coordinates; laser is 1 while drawing with the laser pointer (a number to save bytes). */
-export type PointerUpdate = [x: number, y: number, laser?: 0 | 1];
+export type BoardChangeResult = { ok: true } | { ok: false; reason: string };
+
+export type BoardRejection = { id: string; reason: string; correction: ChangeSet };
+
+export type BoardPresence = {
+  peerId: string;
+  userId: string;
+  state: Partial<PresenceState> | null;
+};
 
 export type ListenEventMap = {
   /** Answers the scene the connection joined, null for a tab without a scene. */
   [WebsocketEvents.ROOM_JOIN]: (callback: (sceneId: string | null) => void) => void;
   [WebsocketEvents.SCENE_SWITCH]: (sceneId: string, callback: (switched: boolean) => void) => void;
   [WebsocketEvents.ROOM_LEAVE]: (userId: string) => void;
-  [WebsocketEvents.ELEMENTS]: (update: ElementActions) => void;
-  [WebsocketEvents.FILES]: (update: FileActions) => void;
-  [WebsocketEvents.POINTER]: (data: PointerUpdate) => void;
-  [WebsocketEvents.POINTERS]: (
-    callback: (pointers: [userId: string, x: number, y: number][]) => void,
+  [WebsocketEvents.BOARD_CHANGES]: (
+    changeSet: ChangeSet,
+    ack: (result: BoardChangeResult) => void,
   ) => void;
-  [WebsocketEvents.PING]: (data: [x: number, y: number]) => void;
-  [WebsocketEvents.SCENE_SETTINGS]: (settings: Partial<SceneSettings>) => void;
+  [WebsocketEvents.BOARD_PREVIEW]: (preview: InteractionPreviewEvent) => void;
+  [WebsocketEvents.BOARD_PRESENCE]: (presence: Partial<PresenceState>) => void;
+  [WebsocketEvents.BOARD_PING]: (data: [x: number, y: number]) => void;
+  [WebsocketEvents.BOARD_RESYNC]: (callback: (snapshot: DocumentSnapshot | null) => void) => void;
   [WebsocketEvents.SCENE_SAVE]: (callback: (saved: boolean) => void) => void;
   [WebsocketEvents.AUDIO_SYNC]: (callback: (playback: AudioPlayback[]) => void) => void;
   [WebsocketEvents.AUDIO_CONTROL]: (action: AudioAction) => void;
@@ -63,15 +76,6 @@ export type ListenEventMap = {
   ) => void;
 };
 
-export type SceneSettings = {
-  gridModeEnabled: boolean;
-  /** 1 to 100. */
-  gridStep: number;
-};
-
-/** Excalidraw's defaults. */
-export const DEFAULT_SCENE_SETTINGS: SceneSettings = { gridModeEnabled: false, gridStep: 5 };
-
 export type EmitEventMap = {
   [WebsocketEvents.ROOM_JOIN]: (userId: string) => void;
   [WebsocketEvents.ROOM_LEAVE]: (userId: string) => void;
@@ -80,12 +84,16 @@ export type EmitEventMap = {
   [WebsocketEvents.SCENE_MOVED]: (data: { sceneId: string }) => void;
   [WebsocketEvents.SCENE_ACTIVATE]: (data: { sceneId: string }) => void;
   [WebsocketEvents.SCENES_UPDATE]: () => void;
-  [WebsocketEvents.ELEMENTS]: (update: ElementActions) => void;
-  [WebsocketEvents.FILES]: (update: FileActions) => void;
-  [WebsocketEvents.POINTER]: (data: [userId: string, x: number, y: number, laser?: 0 | 1]) => void;
-  [WebsocketEvents.PING]: (data: [userId: string, x: number, y: number]) => void;
+  [WebsocketEvents.BOARD_CHANGES]: (changeSet: ChangeSet) => void;
+  [WebsocketEvents.BOARD_REJECTED]: (rejection: BoardRejection) => void;
+  [WebsocketEvents.BOARD_PREVIEW]: (data: {
+    peerId: string;
+    preview: InteractionPreviewEvent;
+  }) => void;
+  [WebsocketEvents.BOARD_PRESENCE]: (presence: BoardPresence) => void;
+  [WebsocketEvents.BOARD_PING]: (data: [userId: string, x: number, y: number]) => void;
+  [WebsocketEvents.BOARD_RESET]: (snapshot: DocumentSnapshot) => void;
   [WebsocketEvents.USER_UPDATE]: (data: UserActions) => void;
-  [WebsocketEvents.SCENE_SETTINGS]: (settings: SceneSettings) => void;
   [WebsocketEvents.PERMISSIONS_UPDATE]: () => void;
   [WebsocketEvents.TOKENS_UPDATE]: () => void;
   [WebsocketEvents.AUDIO_STATE]: (playback: AudioPlayback[]) => void;
@@ -120,19 +128,22 @@ export enum WebsocketEvents {
   /** Shows another scene in a gamemaster's or assistant's tab, without moving their other tabs. */
   SCENE_SWITCH = 'scene:switch',
 
-  POINTER = 'pointer',
-  /** Asked when showing a scene: answers with the others' last pointers. */
-  POINTERS = 'pointers',
-  PING = 'ping',
-
-  ELEMENTS = 'elements',
+  /** Change sets: both ways; the server answers the sender with an ack and others with their projection. */
+  BOARD_CHANGES = 'board:changes',
+  /** A change the server refused, with the records as the sender may see them. */
+  BOARD_REJECTED = 'board:rejected',
+  BOARD_PREVIEW = 'board:preview',
+  /** Cursors, selections and lasers; a null state means the peer left the scene. */
+  BOARD_PRESENCE = 'board:presence',
+  BOARD_PING = 'board:ping',
+  /** Asks for the scene as this user may see it. */
+  BOARD_RESYNC = 'board:resync',
+  /** The whole scene again, after what this user may see of it changed. */
+  BOARD_RESET = 'board:reset',
 
   SCENE_ACTIVATE = 'scene:activate',
   SCENES_UPDATE = 'scenes:update',
-  FILES = 'files',
   USER_UPDATE = 'user:update',
-  /** Sent by gamemasters and assistants on change, relayed by the server to the scene. */
-  SCENE_SETTINGS = 'scene:settings',
   /** Asked on Ctrl+S to persist the scene immediately; answers whether it was written. */
   SCENE_SAVE = 'scene:save',
   PERMISSIONS_UPDATE = 'permissions:update',

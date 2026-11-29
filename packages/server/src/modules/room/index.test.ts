@@ -1,11 +1,13 @@
 import { treaty } from '@elysiajs/eden';
-import { AccountPermission, Permission } from '@fumblevtt/shared';
+import { AccountPermission, BoardLayer, Permission } from '@fumblevtt/shared';
+import type { DocumentSnapshot } from '@neo-excalidraw/core';
 import { AccountAuthentication } from '@server/auth/account';
 import { InviteAuthentication } from '@server/auth/invite';
 import { PlayerAuthentication } from '@server/auth/player';
 import { RoomStore } from '@server/store/rooms';
 import { SocketStore } from '@server/store/socket';
 import {
+  boardElement,
   cleanupTestStorage,
   copyTestSceneToStorage,
   createRoomFixture,
@@ -248,8 +250,7 @@ describe('RoomsController', () => {
       });
 
       expect(status).toBe(200);
-      expect(data).toHaveProperty('elements');
-      expect(data).toHaveProperty('files');
+      expect(data).toHaveProperty('document');
     });
 
     test('should return 401 without token', async () => {
@@ -283,15 +284,23 @@ describe('RoomsController', () => {
     });
 
     test('filters GM-layer elements from Player; GM receives all elements', async () => {
-      await copyTestSceneToStorage(roomId, sceneId);
+      await copyTestSceneToStorage(roomId, sceneId, [
+        boardElement('open', { layerId: BoardLayer.Token }),
+        boardElement('map', { layerId: BoardLayer.Background }),
+        boardElement('secret', { layerId: BoardLayer.GM }),
+      ]);
       db.query(`UPDATE player SET scene_id = ? WHERE id = ?`).run(sceneId, ownerId);
+      const elementIds = (data: unknown) =>
+        (data as { document: DocumentSnapshot }).document.records
+          .filter((record) => record.kind === 'element')
+          .map((record) => String(record.id))
+          .sort();
 
       const gmRes = await api.rooms({ id: roomId }).state.get({
         headers: { cookie: playerCookie(gmToken) },
       });
       expect(gmRes.status).toBe(200);
-      const gmElements = (gmRes.data as { elements: unknown[] }).elements;
-      expect(gmElements).toHaveLength(3);
+      expect(elementIds(gmRes.data)).toEqual(['map', 'open', 'secret']);
 
       const playerId = crypto.randomUUID();
       db.query(
@@ -308,11 +317,7 @@ describe('RoomsController', () => {
         headers: { cookie: playerCookie(playerToken) },
       });
       expect(playerRes.status).toBe(200);
-      const playerElements = (
-        playerRes.data as { elements: { customData?: { layerId?: string } }[] }
-      ).elements;
-      expect(playerElements).toHaveLength(2);
-      expect(playerElements.every((el) => el.customData?.layerId !== 'gm')).toBe(true);
+      expect(elementIds(playerRes.data)).toEqual(['map', 'open']);
     });
   });
 

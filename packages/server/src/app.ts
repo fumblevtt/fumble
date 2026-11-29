@@ -17,9 +17,9 @@ import { AdminController } from './modules/admin';
 import { AssetsController } from './modules/assets';
 import { AudioController } from './modules/audio';
 import { AuthController } from './modules/auth';
+import { BoardAssetsController } from './board';
 import { CharactersController } from './modules/character';
 import { ChatController } from './modules/chat';
-import { FilesController } from './modules/files';
 import { NotesController } from './modules/note';
 import { OAuthController } from './modules/oauth';
 import { PermissionsController } from './modules/permission';
@@ -56,7 +56,7 @@ export const webApi = new Elysia({ prefix: '/api' })
   .use(AccountRoomsController)
   .use(AdminController)
   .use(AssetsController)
-  .use(FilesController)
+  .use(BoardAssetsController)
   .use(RoomsController)
   .use(ScenesController)
   .use(NotesController)

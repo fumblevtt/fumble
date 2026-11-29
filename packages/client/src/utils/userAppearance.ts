@@ -31,7 +31,7 @@ export type UserAppearance = {
 const pascalCase = (color: UserColor) =>
   color.replace(/(^|-)([a-z])/g, (_, __, letter: string) => letter.toUpperCase());
 
-function readableTextColor({ r, g, b }: Rgb): string {
+export function readableTextColor({ r, g, b }: Rgb): string {
   const [red, green, blue] = [r, g, b].map((value) => {
     const channel = value / 255;
     return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
@@ -202,7 +202,7 @@ export const TOKEN_SIZE = 256;
 
 export type TokenImage = { dataURL: string; mimeType: 'image/webp' | 'image/png' };
 
-function initialsOf(name: string): string {
+export function initialsOf(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   const letters = words.length > 1 ? [words[0], words[words.length - 1]] : words;
   return letters.map((word) => Array.from(word)[0]?.toUpperCase() ?? '').join('');

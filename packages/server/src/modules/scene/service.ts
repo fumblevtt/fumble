@@ -4,13 +4,14 @@ import { db } from '@server/db/client';
 import { BadRequestError, ResourceNotFoundError, SocketNotReadyError } from '@server/exceptions';
 import { joinScene, socketServerRef } from '@server/socket';
 import type { AppSocket } from '@server/socket-server';
-import { readSceneJson } from '@server/storage/scene-files';
 import { createFileTree } from '@server/storage/file-tree';
-import { RoomStore } from '@server/store/rooms';
+import { SceneHosts } from '@server/board/scene-host';
 import { SocketStore } from '@server/store/socket';
 import { RoomService } from '../room/service';
 import { SceneModel } from './model';
 import { relative, sep } from 'node:path';
+
+export const SCENE_EXTENSION = '.board.json';
 
 const toScenePath = (roomId: string, file: string) =>
   `/${relative(STORAGE.getSceneDir(roomId), file).split(sep).join('/')}`;
@@ -38,7 +39,7 @@ async function moveConnectedPlayers(
 const tree = createFileTree({
   kind: 'scene',
   root: (roomId) => STORAGE.getSceneDir(roomId),
-  extension: '.excalidraw',
+  extension: SCENE_EXTENSION,
   emptyContent: '{}',
   rows: {
     list: (roomId) =>
@@ -77,7 +78,7 @@ const tree = createFileTree({
   },
   // Persist first, so copies include unsaved in-memory changes.
   beforeCopy: async (roomId, ids) => {
-    for (const sceneId of ids) await RoomStore.persistScene({ roomId, sceneId });
+    for (const sceneId of ids) SceneHosts.persist(roomId, sceneId);
   },
   beforeDelete: (roomId, ids) => {
     if (ids.includes(RoomService.getById(roomId).activeSceneId)) {
@@ -85,7 +86,7 @@ const tree = createFileTree({
     }
   },
   afterDelete: async (roomId, ids) => {
-    for (const sceneId of ids) RoomStore.unloadScene({ roomId, sceneId });
+    for (const sceneId of ids) SceneHosts.discard(roomId, sceneId);
     const deleted = new Set(ids);
     await moveConnectedPlayers(roomId, RoomService.getById(roomId).activeSceneId, (socket) =>
       deleted.has(socket.data.sceneId ?? ''),
@@ -116,10 +117,6 @@ export abstract class SceneService {
     return STORAGE.getSceneFileByPath(scene.room_id, scene.filePath);
   }
 
-  static async getContentById({ roomId, sceneId }: { roomId: string; sceneId: string }) {
-    return readSceneJson(this.getFilePathById({ roomId, sceneId }));
-  }
-
   static create({
     roomId,
     sceneId,
@@ -134,7 +131,7 @@ export abstract class SceneService {
 
   static async activate({ roomId, sceneId }: { roomId: string; sceneId: string }) {
     if (!this.getEntityById({ sceneId, roomId })) throw new ResourceNotFoundError();
-    await RoomStore.loadScene({ roomId, sceneId });
+    await SceneHosts.load(roomId, sceneId);
 
     db.transaction(() => {
       db.query(`UPDATE room SET active_scene_id = $sceneId WHERE id = $roomId`).run({

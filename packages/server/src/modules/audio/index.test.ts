@@ -1,3 +1,4 @@
+import { SceneHosts } from '@server/board/scene-host';
 import { treaty } from '@elysiajs/eden';
 import { type AudioPlayback, Permission, WebsocketEvents } from '@fumblevtt/shared';
 import { PlayerAuthentication } from '@server/auth/player';
@@ -96,6 +97,7 @@ afterEach(() => {
   for (const client of clients.splice(0)) client.disconnect();
   SocketStore.sockets = {};
   _clearRoomStateForTesting();
+  SceneHosts._clearForTesting();
   _clearAudioStateForTesting();
   db.run('DELETE FROM scene_audio');
   db.run('DELETE FROM audio_track');

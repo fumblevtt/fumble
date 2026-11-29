@@ -1,5 +1,3 @@
-import type { BinaryFiles } from '@excalidraw/excalidraw/types';
-import type { LayeredElement } from '@fumblevtt/shared';
 import { t } from 'elysia';
 
 export namespace SceneModel {
@@ -30,9 +28,3 @@ export namespace SceneModel {
 }
 
 export type SceneDTO = typeof SceneModel.model.static;
-
-export type SceneFile = {
-  elements: LayeredElement[];
-  files: BinaryFiles;
-  appState?: { gridModeEnabled?: boolean; gridStep?: number };
-};

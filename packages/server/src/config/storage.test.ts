@@ -49,7 +49,7 @@ describe('resolveRequestPathUnderRoot', () => {
 describe('getSceneFilePath', () => {
   test('returns path under root with roomId and sceneId', () => {
     const p = STORAGE.getSceneFilePath('r1', 's1');
-    expect(p).toEndWith('r1/scenes/s1.excalidraw');
+    expect(p).toEndWith('r1/scenes/s1.board.json');
     expect(p).toContain(STORAGE.getRootDir());
   });
 });

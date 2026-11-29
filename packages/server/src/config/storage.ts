@@ -18,7 +18,7 @@ export const STORAGE = {
   },
 
   getSceneFilePath(roomId: string, name: string) {
-    return this.resolve(roomId, 'scenes', `${name}.excalidraw`);
+    return this.resolve(roomId, 'scenes', `${name}.board.json`);
   },
 
   getRoomRoot(roomId: string) {

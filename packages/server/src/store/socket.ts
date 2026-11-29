@@ -31,16 +31,6 @@ export abstract class SocketStore {
     return this.getSockets({ userId, roomId }).some((socket) => socket.data.sceneId === sceneId);
   }
 
-  static getPointers({ roomId, sceneId }: { roomId: string; sceneId: string }) {
-    return Object.entries(this.sockets[roomId] ?? {}).flatMap(([userId, sockets]) =>
-      [...sockets].flatMap(({ data }) =>
-        data.sceneId === sceneId && data.pointer
-          ? [[userId, ...data.pointer] as [string, number, number]]
-          : [],
-      ),
-    );
-  }
-
   static disconnect(key: UserKey) {
     for (const socket of this.getSockets(key)) socket.disconnect();
   }

@@ -9,18 +9,9 @@ import { BoardToaster } from '@client/components/Toast/ToastProvider';
 import { showToast } from '@client/components/Toast/toast.service';
 import { getActiveTab, useTabsStore } from '@client/stores/tabs';
 import { isSaveShortcut } from '@client/utils/keyboard';
-import { MainMenu } from '@excalidraw/excalidraw';
-import { useThemeStore } from '@client/stores/theme';
-import {
-  isRoomAdmin,
-  type Layers,
-  Permission,
-  DEFAULT_SCENE_SETTINGS,
-  RolePermission,
-  WebsocketEvents,
-} from '@fumblevtt/shared';
-import { Button, makeStyles, mergeClasses, Spinner, tokens } from '@fluentui/react-components';
-import { useEffect, useEffectEvent, useMemo, useState } from 'react';
+import { displayName, isRoomAdmin, RolePermission, WebsocketEvents } from '@fumblevtt/shared';
+import { Button, makeStyles, Spinner, tokens } from '@fluentui/react-components';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NoteTabs } from '@client/features/notes/components/NoteTabs';
 import { CharacterTabs } from '@client/features/characters/components/CharacterTabs';
@@ -32,27 +23,16 @@ import { DRAWER_PANEL_DRAG_TYPE, DrawerPanelSidebar, SideDrawer } from './SideDr
 import { TabBar } from './TabBar';
 import { useSceneTabSync } from '@client/hooks/useSceneTabs';
 import { ConnectionBanner } from './ConnectionBanner';
-import { type BoardEditor, ExcalidrawPlus } from '../excalidraw/ExcalidrawPlus';
-import { composePlugins } from '../excalidraw/plugin';
-import { useBoardSync } from '../hooks/useBoardSync';
-import { useSceneStore } from '../hooks/useSceneStore';
-import { useSceneSync } from '../hooks/useSceneSync';
+import type { CanvasView } from '@neo-excalidraw/canvas';
+import { useRingRgb, useUserRgb } from '@client/utils/userAppearance';
+import { useRoomUsers } from '@client/api/room/useRoomUsers';
 import { useTokenPlacement } from '../hooks/useTokenPlacement';
-import type { BoardViewer } from '../plugins/editRights';
-import { useEditRightsPlugin } from '../plugins/useEditRightsPlugin';
-import { useLayersPlugin } from '../plugins/useLayersPlugin';
-import { useLinksPlugin } from '../plugins/useLinksPlugin';
-import { useRoleUiPlugin } from '../plugins/useRoleUiPlugin';
-import { useSceneSettingsPlugin } from '../plugins/useSceneSettingsPlugin';
-import { useTokensPlugin } from '../plugins/useTokensPlugin';
-import { useWorkspacePlugin } from '../plugins/useWorkspacePlugin';
-import { indexTokenFiles, useTokenFiles } from '../utils/tokens';
-import { UserPings } from './UserPings';
-import { UserPointers } from './UserPointers';
+import { applyBoardActor } from '../neo/boardEditor';
+import { SceneEditors } from '../neo/sceneEditors';
+import { useBoardLinks } from '../neo/useBoardLinks';
+import { useBoardSync } from '../neo/useBoardSync';
+import { Board } from './Board';
 
-const STATS_PANELS = { generalStats: 1, elementProperties: 2 } as const;
-/** Recently shown scenes stay mounted (hidden), keeping their undo history and viewport. */
-const MAX_MOUNTED_SCENES = 5;
 const AUDIO_DRAG_TYPE = 'application/x-fumblevtt-audio-item';
 const RIGHT_DROP_ZONE_WIDTH = 32;
 
@@ -67,8 +47,6 @@ const useStyles = makeStyles({
     justifyContent: 'center',
   },
   sceneLayer: { position: 'absolute', inset: 0, zIndex: 1 },
-  // Not `display: none`: Excalidraw would measure an empty viewport and flash it when shown again.
-  hiddenScene: { visibility: 'hidden', pointerEvents: 'none', zIndex: 0 },
   note: { position: 'absolute', inset: 0, zIndex: 1001 },
   scene: {
     position: 'relative',
@@ -93,17 +71,7 @@ const useStyles = makeStyles({
   },
 });
 
-function ToggleTheme() {
-  const theme = useThemeStore((state) => state.theme);
-  return (
-    <MainMenu.DefaultItems.ToggleTheme
-      allowSystemTheme
-      theme={theme}
-    />
-  );
-}
-
-export function BoardWorkspace({ activeLayer }: { activeLayer: Layers }) {
+export function BoardWorkspace() {
   const { socket, sceneId: joinedSceneId } = useRoomSocket();
   const roomId = useRoomId();
   const classes = useStyles();
@@ -146,60 +114,41 @@ export function BoardWorkspace({ activeLayer }: { activeLayer: Layers }) {
     );
   };
 
-  const [mountedSceneIds, setMountedSceneIds] = useState<string[]>([]);
-  const [editors, setEditors] = useState<Record<string, BoardEditor>>({});
-  if (sceneId && mountedSceneIds[0] !== sceneId) {
-    const mounted = [sceneId, ...mountedSceneIds.filter((id) => id !== sceneId)].slice(
-      0,
-      MAX_MOUNTED_SCENES,
-    );
-    setMountedSceneIds(mounted);
-    setEditors((prev) =>
-      Object.fromEntries(mounted.flatMap((id) => (prev[id] ? [[id, prev[id]]] : []))),
-    );
-  }
-  const editor = sceneId ? editors[sceneId] : undefined;
-  const api = editor?.api ?? null;
+  const [editors] = useState(() => new SceneEditors(roomId));
+  const editor = state ? editors.get(state.sceneId, state.document) : undefined;
+  const view = useRef<CanvasView | undefined>(undefined);
+  const { data: users } = useRoomUsers(roomId);
+  const userRgb = useUserRgb();
+  const ringRgb = useRingRgb();
+  const cssOf = ({ r, g, b }: { r: number; g: number; b: number }) => `rgb(${r}, ${g}, ${b})`;
+  const colorOfUser = (userId: string) => {
+    const other = users?.find((candidate) => candidate.id === userId);
+    return cssOf(userRgb(other ?? { name: userId }));
+  };
+  const ownColor = user ? cssOf(userRgb(user)) : 'rgb(0, 120, 212)';
 
-  // The board may have been resized while the editor was hidden.
   useEffect(() => {
-    api?.refresh();
-  }, [api]);
+    if (import.meta.env.DEV) Reflect.set(window, '__fumbleBoard', editor);
+  }, [editor]);
 
-  const { store: scene, tokenElements, tokensChanged } = useSceneStore(state);
-  const tokenFiles = useTokenFiles(tokenElements);
-  const boardSync = useBoardSync();
-  const viewer = useMemo<BoardViewer>(
-    () => ({
-      userId: user?.id,
-      canDraw,
-      canEditAll: isAdmin && canDraw,
-      canManageTokens: isAdmin,
-      canMoveOwnTokens: user?.permission === Permission.Player,
-    }),
-    [user?.id, user?.permission, canDraw, isAdmin],
-  );
+  const userId = user?.id;
+  const role = user?.permission ?? null;
+  useEffect(() => {
+    if (editor && userId) applyBoardActor(editor, { userId, role, canDraw });
+  }, [editor, userId, role, canDraw]);
 
-  const editRights = useEditRightsPlugin({ viewer, stored: scene.get, api });
-  const tokenImages = useTokensPlugin({ tokenFiles, stored: scene.get });
-  const layers = useLayersPlugin({ activeLayer, userId: user?.id });
-  const links = useLinksPlugin({ sceneId, api });
-  const roleUi = useRoleUiPlugin({ isAdmin, canDraw });
-  const settings = useSceneSettingsPlugin({ api, state, isAdmin });
-  const workspace = useWorkspacePlugin({ api, stored: scene.get, boardSync });
-  const plugins = useMemo(
-    () =>
-      composePlugins([editRights, tokenImages, layers, links, roleUi, settings.plugin, workspace]),
-    [editRights, tokenImages, layers, links, roleUi, settings.plugin, workspace],
-  );
+  const sync = useBoardSync({
+    editor,
+    presence: { name: user ? displayName(user) : '', color: ownColor },
+    pingColor: colorOfUser,
+  });
+  useBoardLinks(editor, sceneId);
 
-  const sync = useSceneSync({ api, state, plugins, scene, tokensChanged, boardSync, activeLayer });
   const tokenPlacement = useTokenPlacement({
-    api,
-    activeLayer,
+    editor,
+    view: () => view.current,
     userId: user?.id,
     enabled: isAdmin,
-    focus: editor?.focus,
   });
 
   const choosesScenes = isAdmin && canNavigate;
@@ -209,7 +158,6 @@ export function BoardWorkspace({ activeLayer }: { activeLayer: Layers }) {
   const saveScene = useEffectEvent(() => {
     // A shown note saves itself.
     if (getActiveTab(tabsStore.getState())?.kind === 'note') return;
-    boardSync.flush();
     socket
       .timeout(5000)
       .emit(WebsocketEvents.SCENE_SAVE, (error, saved) =>
@@ -221,7 +169,7 @@ export function BoardWorkspace({ activeLayer }: { activeLayer: Layers }) {
       );
   });
   const toggleZenMode = useEffectEvent(() => {
-    if (api) api.updateScene({ appState: { zenModeEnabled: !api.getAppState().zenModeEnabled } });
+    if (editor?.commands.has('core.zen.toggle')) editor.commands.execute('core.zen.toggle');
   });
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -313,69 +261,27 @@ export function BoardWorkspace({ activeLayer }: { activeLayer: Layers }) {
                   label={t('common.loading')}
                 />
               )}
-              {mountedSceneIds.map((id) => {
-                const isShown = id === sceneId;
-                return (
-                  <div
-                    key={id}
-                    className={mergeClasses(classes.sceneLayer, !isShown && classes.hiddenScene)}
-                    onDragOverCapture={
-                      isShown && isAdmin ? tokenPlacement.onTokenDragOver : undefined
-                    }
-                    onDropCapture={isShown && isAdmin ? tokenPlacement.onTokenDrop : undefined}
-                  >
-                    <ExcalidrawPlus
-                      plugins={plugins}
-                      onReady={(ready) => setEditors((prev) => ({ ...prev, [id]: ready }))}
-                      // Changes go to the scene the socket is in: the shown one.
-                      onElementsChange={isShown ? sync.onElementsChange : undefined}
-                      onElementsLive={isShown ? sync.onElementsLive : undefined}
-                      onFilesChange={isShown ? sync.onFilesChange : undefined}
-                      // Read once on mount, so built only then; the snapshot is applied again once the editor is ready.
-                      initialData={() => ({
-                        elements:
-                          isShown && state
-                            ? state.elements.map((element) =>
-                                plugins.toBoard(structuredClone(element)),
-                              )
-                            : [],
-                        files:
-                          isShown && state
-                            ? { ...state.files, ...indexTokenFiles(tokenFiles) }
-                            : undefined,
-                        appState: {
-                          name: t('board.sceneName', { roomId }),
-                          gridSize: 50,
-                          ...(isShown ? settings.sceneSettings : DEFAULT_SCENE_SETTINGS),
-                          ...(isAdmin && {
-                            stats: { open: true, panels: STATS_PANELS.generalStats },
-                          }),
-                        },
-                        scrollToContent: true,
-                      })}
-                    >
-                      <MainMenu>
-                        <MainMenu.DefaultItems.LoadScene />
-                        <MainMenu.DefaultItems.SaveAsImage />
-                        <MainMenu.DefaultItems.ClearCanvas />
-                        <MainMenu.DefaultItems.Export />
-                        <ToggleTheme />
-                      </MainMenu>
-                    </ExcalidrawPlus>
-                  </div>
-                );
-              })}
+              {editor && sceneId && (
+                <div className={classes.sceneLayer}>
+                  <Board
+                    key={sceneId}
+                    editor={editor}
+                    sceneId={sceneId}
+                    role={user.permission}
+                    ringRgb={ringRgb}
+                    ping={sync.ping}
+                    pingColor={ownColor}
+                    onMount={(mounted) => {
+                      view.current = mounted;
+                    }}
+                    onDragOver={isAdmin ? tokenPlacement.onTokenDragOver : undefined}
+                    onDrop={isAdmin ? tokenPlacement.onTokenDrop : undefined}
+                  />
+                </div>
+              )}
             </>
           )}
 
-          <UserPings
-            key={`pings:${sceneId}`}
-            api={api}
-          />
-          <UserPointers
-            key={`pointers:${sceneId}`}
-            api={api}
-          />
           <NoteTabs className={classes.note} />
           <CharacterTabs className={classes.note} />
           <ConnectionBanner />

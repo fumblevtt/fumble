@@ -15,7 +15,7 @@ export function RenderTopRightUI({ roomId }: { roomId: string }) {
 
   return (
     <ul
-      className="Avatar-Container m-0 box-border flex h-9 list-none flex-row-reverse items-center gap-1 px-1 py-0"
+      className="m-0 box-border flex h-9 list-none flex-row-reverse items-center gap-1 px-1 py-0"
       aria-label={t('board.onlinePlayers')}
     >
       {[...(me ? [me] : []), ...online].map((player) => {

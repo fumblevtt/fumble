@@ -6,7 +6,7 @@ import { canCopyInto, canMoveInto, getVisibleSceneItems, toSceneTreeItems } from
 const entries: TreeEntry[] = [
   {
     id: 'outside',
-    path: '/Outside.excalidraw',
+    path: '/Outside.board.json',
     parentPath: null,
     name: 'Outside',
     isFolder: false,
@@ -16,7 +16,7 @@ const entries: TreeEntry[] = [
   { id: null, path: '/A/B', parentPath: '/A', name: 'B', isFolder: true, updatedAt: 0 },
   {
     id: 'inside',
-    path: '/A/B/Inside.excalidraw',
+    path: '/A/B/Inside.board.json',
     parentPath: '/A/B',
     name: 'Inside',
     isFolder: false,
@@ -41,15 +41,15 @@ describe('scene trees', () => {
     expect(getVisibleSceneItems(scenes, expanded).map((entry) => entry.path)).toEqual([
       '/A',
       '/A/B',
-      '/A/B/Inside.excalidraw',
-      '/Outside.excalidraw',
+      '/A/B/Inside.board.json',
+      '/Outside.board.json',
     ]);
     expect(getVisibleTreeItems(entries, expanded).map((entry) => entry.path)).toEqual(
       getVisibleSceneItems(scenes, expanded).map((entry) => entry.path),
     );
     expect(getVisibleSceneItems(scenes, new Set(['/A/B'])).map((entry) => entry.path)).toEqual([
       '/A',
-      '/Outside.excalidraw',
+      '/Outside.board.json',
     ]);
   });
 });

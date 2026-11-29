@@ -14,6 +14,7 @@ import {
   type TestSocketServer,
   waitFor,
 } from '@server/test/helpers';
+import { SceneHosts } from '@server/board/scene-host';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { io as ioClient, type Socket } from 'socket.io-client';
 
@@ -71,6 +72,7 @@ afterEach(async () => {
   for (const client of clients.splice(0)) client.disconnect();
   await server.cleanup();
   _clearRoomStateForTesting();
+  SceneHosts._clearForTesting();
   SocketStore.sockets = {};
   PermissionService.clearCache();
   db.run('DELETE FROM room');

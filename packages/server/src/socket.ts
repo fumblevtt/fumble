@@ -1,43 +1,33 @@
 import {
   type AudioAction,
-  type ElementActions,
   type EmitEventMap,
   type ListenEventMap,
   isRoomAdmin,
-  RolePermission,
-  type SceneSettings,
   WebsocketEvents,
 } from '@fumblevtt/shared';
 import { Server as Engine } from '@socket.io/bun-engine';
 import { Server } from 'socket.io';
 import { accessCookieName, PlayerAuthentication } from '@server/auth/player';
 import { getCurrentRole } from '@server/auth/role';
-import { PermissionService } from './modules/permission/service';
 import { RoomService } from './modules/room/service';
 import { PlayerService } from './modules/player/service';
 import { SceneService } from './modules/scene/service';
 import { t } from 'elysia';
 import { TypeCompiler } from 'elysia/type-system';
-import { normalizeGridStep, RoomStore } from './store/rooms';
+import { RoomStore } from './store/rooms';
 import { SocketStore } from './store/socket';
 import { NoteStore } from './store/notes';
 import { CookieMap } from 'bun';
-import { authorizeElementAction, hideLink } from './socket-elements';
 import { TokenService } from './modules/token/service';
 import { AudioModel } from './modules/audio/model';
 import { AudioService } from './modules/audio/service';
-import {
-  type AppSocket,
-  elementViewer,
-  emitElementAction,
-  noteAudience,
-  type SocketServer,
-  socketServerRef,
-} from './socket-server';
+import { type AppSocket, noteAudience, type SocketServer, socketServerRef } from './socket-server';
 import { isSameOriginRequest } from './socket-origin';
-import { projectTokenAction } from './socket-tokens';
 import { registerCharacterHandlers } from './modules/character/socket';
 import { registerChatHandlers } from './modules/chat/socket';
+import { leaveBoard, registerBoardHandlers } from './board/socket';
+import { SceneHosts } from './board/scene-host';
+import { boardActorOf } from './board/actor';
 
 export { socketServerRef };
 
@@ -67,7 +57,7 @@ export async function leaveScene(server: SocketServer, socket: AppSocket): Promi
   await socket.leave(sceneId);
   RoomStore.leaveScene({ roomId, sceneId, socketId: socket.id });
   socket.data.sceneId = undefined;
-  socket.data.pointer = undefined;
+  leaveBoard(socket, sceneId);
 
   // The user may still show the scene in another tab.
   if (SocketStore.isInScene({ roomId, userId, sceneId })) return;
@@ -82,8 +72,7 @@ export async function joinScene(
 ): Promise<void> {
   const { roomId, userId } = socket.data.profile;
 
-  // Changes to a scene that is not loaded would overwrite its file.
-  await RoomStore.loadScene({ roomId, sceneId });
+  await SceneHosts.load(roomId, sceneId);
   await leaveScene(server, socket);
 
   await socket.join(sceneId);
@@ -114,6 +103,9 @@ export async function applyRoleChange({
   const role = getCurrentRole({ userId, roomId });
   for (const socket of SocketStore.getSockets({ roomId, userId })) {
     if (!isRoomAdmin(role)) await stopEditingNotes(socket);
+    const host = socket.data.sceneId && SceneHosts.loaded(roomId, socket.data.sceneId);
+    if (host)
+      socket.emit(WebsocketEvents.BOARD_RESET, host.snapshotFor(boardActorOf(socket.data.profile)));
   }
 }
 
@@ -182,6 +174,7 @@ export function registerSocketHandlers(server: SocketServer): void {
     SocketStore.addSocket(profile, socket);
     registerChatHandlers(server, socket);
     registerCharacterHandlers(socket);
+    registerBoardHandlers(server, socket);
 
     socket.on(
       'disconnecting',
@@ -240,88 +233,6 @@ export function registerSocketHandlers(server: SocketServer): void {
       }),
     );
 
-    socket.on(
-      WebsocketEvents.ELEMENTS,
-      guard(async (update: ElementActions) => {
-        const sceneId = socket.data.sceneId;
-        if (!sceneId) return;
-        await TokenService.settled(roomId);
-
-        // Updates replace the element in the store, so this keeps the element as it was.
-        const before = RoomStore.getScene({ roomId, sceneId }).elements[update[1]];
-        const role = getCurrentRole(profile);
-        const authorized = authorizeElementAction(update, before, {
-          userId,
-          role,
-          canDraw: PermissionService.can(profile, RolePermission.Draw),
-        });
-        // Corrections hold the whole element, link and all.
-        const { canSeeLink } = elementViewer(profile);
-        if (authorized.correction) {
-          socket.emit(WebsocketEvents.ELEMENTS, hideLink(authorized.correction, canSeeLink));
-        }
-        if (!authorized.action) return;
-        const { action, correction } = projectTokenAction(roomId, authorized.action, before, role);
-        if (correction) socket.emit(WebsocketEvents.ELEMENTS, hideLink(correction, canSeeLink));
-        if (!action) return;
-
-        const { scene, id } = RoomStore.processElementAction(roomId, sceneId, action);
-        RoomStore.schedulePersist({ roomId, sceneId });
-        emitElementAction({ roomId, sceneId }, action, before, scene.elements[id], socket.id);
-        const restacks =
-          action[0] === 'create' ||
-          (action[0] === 'update' && ('index' in action[2] || !!action[2].customData?.layerId));
-        if (!restacks) return;
-        for (const fix of RoomStore.fixLayerOrder({ roomId, sceneId }, id)) {
-          emitElementAction({ roomId, sceneId }, fix.action, fix.before, fix.after);
-        }
-      }),
-    );
-
-    socket.on(
-      WebsocketEvents.FILES,
-      guard((update) => {
-        const sceneId = socket.data.sceneId;
-        if (!sceneId || !isAdmin()) return;
-
-        RoomStore.processFileAction(roomId, sceneId, update);
-        RoomStore.schedulePersist({ roomId, sceneId });
-        server.to(sceneId).except(socket.id).emit(WebsocketEvents.FILES, update);
-      }),
-    );
-
-    // Kept even when not passed on, so it shows as soon as the role may show it.
-    socket.on(
-      WebsocketEvents.POINTER,
-      guard(([x, y, laser]) => {
-        const sceneId = socket.data.sceneId;
-        if (!sceneId) return;
-
-        socket.data.pointer = [x, y];
-        if (!PermissionService.can(profile, RolePermission.ShowPointer)) return;
-        // Not volatile: volatile messages are dropped while the client's socket is still writing a drag's changes.
-        server
-          .to(sceneId)
-          .except(socket.id)
-          .emit(WebsocketEvents.POINTER, laser === 1 ? [userId, x, y, 1] : [userId, x, y]);
-      }),
-    );
-
-    socket.on(
-      WebsocketEvents.POINTERS,
-      guard((callback) => {
-        const sceneId = socket.data.sceneId;
-        const pointers = sceneId ? SocketStore.getPointers({ roomId, sceneId }) : [];
-        callback(
-          pointers.filter(
-            ([id]) =>
-              id !== userId &&
-              PermissionService.can({ userId: id, roomId }, RolePermission.ShowPointer),
-          ),
-        );
-      }),
-    );
-
     // Changes arrive in order, so the ones sent before this are in the scene when it is written.
     socket.on(
       WebsocketEvents.SCENE_SAVE,
@@ -330,32 +241,11 @@ export function registerSocketHandlers(server: SocketServer): void {
         if (!sceneId) return callback?.(false);
         try {
           await TokenService.settled(roomId);
-          await RoomStore.persistScene({ roomId, sceneId });
+          SceneHosts.persist(roomId, sceneId);
           callback?.(true);
         } catch {
           callback?.(false);
         }
-      }),
-    );
-
-    socket.on(
-      WebsocketEvents.SCENE_SETTINGS,
-      guard((settings) => {
-        const sceneId = socket.data.sceneId;
-        if (!sceneId || !isAdmin()) return;
-
-        const change: Partial<SceneSettings> = {};
-        if (typeof settings?.gridModeEnabled === 'boolean') {
-          change.gridModeEnabled = settings.gridModeEnabled;
-        }
-        if (typeof settings?.gridStep === 'number' && Number.isFinite(settings.gridStep)) {
-          change.gridStep = normalizeGridStep(settings.gridStep);
-        }
-        if (Object.keys(change).length === 0) return;
-
-        const updated = RoomStore.updateSceneSettings(roomId, sceneId, change);
-        RoomStore.schedulePersist({ roomId, sceneId });
-        server.to(sceneId).except(socket.id).emit(WebsocketEvents.SCENE_SETTINGS, updated);
       }),
     );
 
@@ -429,16 +319,6 @@ export function registerSocketHandlers(server: SocketServer): void {
         if (typeof id !== 'string') return;
         await socket.leave(noteAudience(roomId, id));
         NoteStore.close({ roomId, noteId: id }, socket.id);
-      }),
-    );
-
-    socket.on(
-      WebsocketEvents.PING,
-      guard(([x, y]) => {
-        const sceneId = socket.data.sceneId;
-        if (!sceneId || !PermissionService.can(profile, RolePermission.Ping)) return;
-
-        server.to(sceneId).except(socket.id).emit(WebsocketEvents.PING, [userId, x, y]);
       }),
     );
   });

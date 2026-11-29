@@ -1,18 +1,31 @@
 import { decodeJwt } from 'jose';
 import { accessCookieName } from '@server/auth/player';
 import type { EmitEventMap, ListenEventMap } from '@fumblevtt/shared';
-import { Permission } from '@fumblevtt/shared';
+import {
+  BoardLayer,
+  boardElements,
+  createSceneDocument,
+  OWNER_KEY,
+  Permission,
+} from '@fumblevtt/shared';
+import {
+  asElementId,
+  asLayerId,
+  asOrderKey,
+  type ChangeOperation,
+  createChangeSet,
+  createEditor,
+  type DocumentRecord,
+  type ElementRecord,
+} from '@neo-excalidraw/core';
 import { STORAGE } from '@server/config/storage';
 import { db, initializeDatabase } from '@server/db/client';
 import { registerSocketHandlers, socketServerRef } from '@server/socket';
 import type { Database } from 'bun:sqlite';
-import { copyFileSync, mkdirSync, rmSync } from 'fs';
+import { mkdirSync, rmSync } from 'fs';
 import { createServer } from 'node:http';
-import { dirname, join } from 'path';
+import { join } from 'path';
 import { Server } from 'socket.io';
-import { fileURLToPath } from 'url';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
 
 export type RoomFixtureOptions = {
   name?: string;
@@ -55,7 +68,7 @@ export function createRoomFixture(
       sceneId,
       roomId,
       'Default Scene',
-      '/Default Scene.excalidraw',
+      '/Default Scene.board.json',
     );
     db.query(
       `INSERT INTO room (id, owner_id, active_scene_id, name, created_by, updated_by) VALUES (?, ?, ?, ?, ?, ?)`,
@@ -119,12 +132,11 @@ export function waitFor<T = unknown>(
   });
 }
 
-const TEST_SCENE_ASSET = join(__dirname, '../../assets/test-scene.excalidraw');
-
+/** Writes a fresh board file for the scene, with extra records (elements, assets) if given. */
 export async function copyTestSceneToStorage(
   roomId: string,
   sceneId: string,
-  contentOverride?: { elements?: unknown[]; files?: Record<string, unknown>; appState?: unknown },
+  records: readonly DocumentRecord[] = [],
 ): Promise<string> {
   const scene = db
     .query<{ name: string; filePath: string }, { $id: string; $roomId: string }>(
@@ -135,16 +147,50 @@ export async function copyTestSceneToStorage(
     ? STORAGE.getSceneFileByPath(roomId, scene.filePath)
     : STORAGE.getSceneFilePath(roomId, sceneId);
   mkdirSync(join(destPath, '..'), { recursive: true });
-  copyFileSync(TEST_SCENE_ASSET, destPath);
-  if (contentOverride !== undefined) {
-    const data = (await Bun.file(destPath).json()) as Record<string, unknown>;
-    if (contentOverride.elements !== undefined) data.elements = contentOverride.elements;
-    if (contentOverride.files !== undefined) data.files = contentOverride.files;
-    if (contentOverride.appState !== undefined) data.appState = contentOverride.appState;
-    await Bun.write(destPath, JSON.stringify(data, null, 2));
-  }
+  const document = createSceneDocument(sceneId);
+  const editor = createEditor({
+    elements: boardElements,
+    document: { ...document, records: [...document.records, ...records] },
+  });
+  await Bun.write(destPath, editor.io.stringify(editor.io.exportDocument(), { space: 2 }));
+  editor.dispose();
   return destPath;
 }
+
+/** A board element record, as a client creates it. */
+export function boardElement(
+  id: string,
+  overrides: Partial<Omit<ElementRecord, 'kind' | 'id'>> & {
+    layerId?: string;
+    owner?: string;
+  } = {},
+): ElementRecord {
+  const { owner, layerId, ...rest } = overrides;
+  return {
+    kind: 'element',
+    id: asElementId(id),
+    type: 'core.rectangle',
+    typeVersion: 1,
+    layerId: asLayerId(layerId ?? BoardLayer.Token),
+    order: asOrderKey('a0'),
+    x: 0,
+    y: 0,
+    w: 100,
+    h: 100,
+    rotation: 0,
+    flipX: false,
+    flipY: false,
+    hidden: false,
+    locked: false,
+    opacity: 1,
+    props: {},
+    ...(owner === undefined ? {} : { data: { [OWNER_KEY]: owner } }),
+    ...rest,
+  };
+}
+
+export const changeSet = (ops: readonly ChangeOperation[]) =>
+  createChangeSet(crypto.randomUUID(), { kind: 'local-user' }, ops);
 
 export function cleanupTestStorage(): void {
   try {

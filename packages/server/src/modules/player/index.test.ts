@@ -15,6 +15,7 @@ import {
 } from '@server/test/helpers';
 import type { TestSocketServer } from '@server/test/helpers';
 import type { Database } from 'bun:sqlite';
+import { SceneHosts } from '@server/board/scene-host';
 import { afterEach, beforeAll, afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
 import Elysia from 'elysia';
 import { io as ioClient } from 'socket.io-client';
@@ -297,6 +298,7 @@ describe('UserService', () => {
 
       const { _clearRoomStateForTesting } = await import('@server/store/rooms');
       _clearRoomStateForTesting();
+      SceneHosts._clearForTesting();
 
       const token = await PlayerAuthentication.signAccessToken({
         userId: testUserId,

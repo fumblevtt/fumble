@@ -1,11 +1,12 @@
 import type { EmitEventMap, ListenEventMap } from '@fumblevtt/shared';
 import { Permission, WebsocketEvents } from '@fumblevtt/shared';
-import type { LayeredBinaryFileData, LayeredElement } from '@fumblevtt/shared';
 import { PlayerAuthentication } from '@server/auth/player';
 import { STORAGE } from '@server/config/storage';
 import { registerSocketHandlers, socketServerRef } from '@server/socket';
 import { SocketStore } from '@server/store/socket';
 import {
+  boardElement,
+  changeSet,
   cleanupTestStorage,
   cookieAuth,
   copyTestSceneToStorage,
@@ -116,10 +117,12 @@ describe('Socket.IO server', () => {
     );
 
     const raw = clientSocket as unknown as { emit: (event: string, ...args: unknown[]) => void };
-    raw.emit(WebsocketEvents.ELEMENTS, null);
-    raw.emit(WebsocketEvents.ELEMENTS, ['update', 'e1']);
-    raw.emit(WebsocketEvents.POINTER, null);
-    raw.emit(WebsocketEvents.POINTERS, 'not a callback');
+    raw.emit(WebsocketEvents.BOARD_CHANGES, null);
+    raw.emit(WebsocketEvents.BOARD_CHANGES, { ops: [{ op: 'patch' }] }, 'not a callback');
+    raw.emit(WebsocketEvents.BOARD_PREVIEW, null);
+    raw.emit(WebsocketEvents.BOARD_PRESENCE, 'cursor');
+    raw.emit(WebsocketEvents.BOARD_PING, null);
+    raw.emit(WebsocketEvents.BOARD_RESYNC, 'not a callback');
 
     const saved = await new Promise<boolean>((resolve) =>
       clientSocket.emit(WebsocketEvents.SCENE_SAVE, resolve),
@@ -134,70 +137,21 @@ describe('Socket.IO server', () => {
       clientSocket.emit(WebsocketEvents.ROOM_JOIN, () => resolve()),
     );
 
-    const element = {
-      id: 'persisted-element',
-      index: 'a0',
-      type: 'rectangle',
-      isDeleted: false,
-      customData: { layerId: 'token' },
-    } as LayeredElement;
-    clientSocket.emit(WebsocketEvents.ELEMENTS, ['create', element.id, element]);
-
-    await Bun.sleep(100);
+    const element = boardElement('persisted-element', { owner: ownerId });
+    const ack = await new Promise((resolve) =>
+      clientSocket.emit(
+        WebsocketEvents.BOARD_CHANGES,
+        changeSet([{ op: 'put', record: element }]),
+        resolve,
+      ),
+    );
+    expect(ack).toEqual({ ok: true });
+    await new Promise((resolve) => clientSocket.emit(WebsocketEvents.SCENE_SAVE, resolve));
 
     const sceneFile = (await Bun.file(
       STORAGE.getSceneFilePath(roomId, 'Default Scene'),
-    ).json()) as { elements: LayeredElement[] };
-    expect(sceneFile.elements).toContainEqual(element);
-  });
-
-  test('relays file updates to other clients in the same scene', async () => {
-    await waitFor(clientSocket, 'connect');
-
-    const playerId = crypto.randomUUID();
-    db.query(
-      `INSERT INTO player (id, room_id, scene_id, active_scene_id, name, permission) VALUES (?, ?, ?, ?, ?, ?)`,
-    ).run(playerId, roomId, sceneId, sceneId, 'Player', Permission.Player);
-    const token2 = await PlayerAuthentication.signAccessToken({
-      userId: playerId,
-      roomId,
-      name: 'Player',
-      role: Permission.Player,
-    });
-
-    const port = (httpServer.address() as { port: number }).port;
-    const client2 = ioClient(`http://localhost:${port}`, {
-      ...cookieAuth(token2),
-      transports: ['websocket'],
-    });
-
-    try {
-      await waitFor(client2, 'connect');
-      await new Promise<void>((resolve) =>
-        clientSocket.emit(WebsocketEvents.ROOM_JOIN, () => resolve()),
-      );
-      await new Promise<void>((resolve) =>
-        client2.emit(WebsocketEvents.ROOM_JOIN, () => resolve()),
-      );
-
-      const file: LayeredBinaryFileData = {
-        id: 'file-1' as LayeredBinaryFileData['id'],
-        dataURL: 'data:image/png;base64,abc' as LayeredBinaryFileData['dataURL'],
-        mimeType: 'image/png',
-        created: Date.now(),
-        layerId: 'token',
-        ownerId,
-      };
-      const received = waitFor<[string, string, LayeredBinaryFileData]>(
-        client2,
-        WebsocketEvents.FILES,
-      );
-      clientSocket.emit(WebsocketEvents.FILES, ['create', file.id, file]);
-
-      expect(await received).toEqual(['create', file.id, file]);
-    } finally {
-      client2.disconnect();
-    }
+    ).json()) as { document: { records: { id: string }[] } };
+    expect(sceneFile.document.records.map((record) => record.id)).toContain(element.id);
   });
 
   test('second client receives ROOM_JOIN when first joins', async () => {
@@ -235,7 +189,7 @@ describe('Socket.IO server', () => {
     expect(userId).toBe(ownerId);
   });
 
-  describe('PING', () => {
+  describe('BOARD_PING', () => {
     test('relays [userId, x, y] to other clients in the same scene', async () => {
       await waitFor(clientSocket, 'connect');
 
@@ -263,8 +217,8 @@ describe('Socket.IO server', () => {
         client2.emit(WebsocketEvents.ROOM_JOIN, () => resolve()),
       );
 
-      const pingReceived = waitFor<[string, number, number]>(client2, WebsocketEvents.PING);
-      clientSocket.emit(WebsocketEvents.PING, [100, 200]);
+      const pingReceived = waitFor<[string, number, number]>(client2, WebsocketEvents.BOARD_PING);
+      clientSocket.emit(WebsocketEvents.BOARD_PING, [100, 200]);
       const [receivedUserId, x, y] = await pingReceived;
 
       expect(receivedUserId).toBe(ownerId);
@@ -272,23 +226,23 @@ describe('Socket.IO server', () => {
       expect(y).toBe(200);
     });
 
-    test('sender does not receive their own PING', async () => {
+    test('sender does not receive their own ping', async () => {
       await waitFor(clientSocket, 'connect');
       await new Promise<void>((resolve) =>
         clientSocket.emit(WebsocketEvents.ROOM_JOIN, () => resolve()),
       );
 
       let received = false;
-      clientSocket.once(WebsocketEvents.PING, () => {
+      clientSocket.once(WebsocketEvents.BOARD_PING, () => {
         received = true;
       });
-      clientSocket.emit(WebsocketEvents.PING, [50, 75]);
+      clientSocket.emit(WebsocketEvents.BOARD_PING, [50, 75]);
       await Bun.sleep(50);
 
       expect(received).toBe(false);
     });
 
-    test('does not relay PING if client has not joined a scene', async () => {
+    test('does not relay pings if client has not joined a scene', async () => {
       await waitFor(clientSocket, 'connect');
       // deliberately skip ROOM_JOIN so no sceneId is registered in SocketStore
 
@@ -313,17 +267,17 @@ describe('Socket.IO server', () => {
       );
 
       let received = false;
-      client2.once(WebsocketEvents.PING, () => {
+      client2.once(WebsocketEvents.BOARD_PING, () => {
         received = true;
       });
-      clientSocket.emit(WebsocketEvents.PING, [10, 20]);
+      clientSocket.emit(WebsocketEvents.BOARD_PING, [10, 20]);
       await Bun.sleep(50);
 
       expect(received).toBe(false);
     });
   });
 
-  describe('POINTER', () => {
+  describe('BOARD_PRESENCE', () => {
     test('relays [userId, x, y] to other clients in the same scene', async () => {
       await waitFor(clientSocket, 'connect');
 
@@ -351,32 +305,39 @@ describe('Socket.IO server', () => {
         client2.emit(WebsocketEvents.ROOM_JOIN, () => resolve()),
       );
 
-      const pointerReceived = waitFor<[string, number, number]>(client2, WebsocketEvents.POINTER);
-      clientSocket.emit(WebsocketEvents.POINTER, [300, 400]);
-      const [receivedUserId, x, y] = await pointerReceived;
+      const presence = waitFor<{ userId: string; state: unknown }>(
+        client2,
+        WebsocketEvents.BOARD_PRESENCE,
+      );
+      clientSocket.emit(WebsocketEvents.BOARD_PRESENCE, {
+        cursor: { x: 300, y: 400 },
+        selection: ['secret'],
+      });
 
-      expect(receivedUserId).toBe(ownerId);
-      expect(x).toBe(300);
-      expect(y).toBe(400);
+      expect(await presence).toMatchObject({
+        userId: ownerId,
+        state: { cursor: { x: 300, y: 400 } },
+      });
+      expect((await presence).state).not.toHaveProperty('selection');
     });
 
-    test('sender does not receive their own POINTER', async () => {
+    test('sender does not receive their own presence', async () => {
       await waitFor(clientSocket, 'connect');
       await new Promise<void>((resolve) =>
         clientSocket.emit(WebsocketEvents.ROOM_JOIN, () => resolve()),
       );
 
       let received = false;
-      clientSocket.once(WebsocketEvents.POINTER, () => {
+      clientSocket.once(WebsocketEvents.BOARD_PRESENCE, () => {
         received = true;
       });
-      clientSocket.emit(WebsocketEvents.POINTER, [50, 75]);
+      clientSocket.emit(WebsocketEvents.BOARD_PRESENCE, { cursor: { x: 50, y: 75 } });
       await Bun.sleep(50);
 
       expect(received).toBe(false);
     });
 
-    test('does not relay POINTER if client has not joined a scene', async () => {
+    test('does not relay presence if client has not joined a scene', async () => {
       await waitFor(clientSocket, 'connect');
       // deliberately skip ROOM_JOIN so no sceneId is registered in SocketStore
 
@@ -401,10 +362,10 @@ describe('Socket.IO server', () => {
       );
 
       let received = false;
-      client2.once(WebsocketEvents.POINTER, () => {
+      client2.once(WebsocketEvents.BOARD_PRESENCE, () => {
         received = true;
       });
-      clientSocket.emit(WebsocketEvents.POINTER, [10, 20]);
+      clientSocket.emit(WebsocketEvents.BOARD_PRESENCE, { cursor: { x: 10, y: 20 } });
       await Bun.sleep(50);
 
       expect(received).toBe(false);

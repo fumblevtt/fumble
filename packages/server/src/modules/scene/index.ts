@@ -73,12 +73,6 @@ export const ScenesController = new Elysia({ prefix: '/rooms/:id' })
       body: t.Object({ path }),
     },
   )
-  .get(
-    '/scenes/:sceneId',
-    ({ params, profile }) =>
-      SceneService.getContentById({ roomId: profile.roomId, sceneId: params.sceneId }),
-    { isPlayerAdmin: true },
-  )
   .post(
     '/scenes/:sceneId/navigate',
     async ({ params, status, profile }) => {

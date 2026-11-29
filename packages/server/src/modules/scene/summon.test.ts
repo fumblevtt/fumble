@@ -1,3 +1,4 @@
+import { SceneHosts } from '@server/board/scene-host';
 import { treaty } from '@elysiajs/eden';
 import { Permission, WebsocketEvents } from '@fumblevtt/shared';
 import { PlayerAuthentication } from '@server/auth/player';
@@ -79,6 +80,7 @@ describe('POST /rooms/:id/scenes/:sceneId/summon', () => {
     for (const client of clients.splice(0)) client.disconnect();
     SocketStore.sockets = {};
     _clearRoomStateForTesting();
+    SceneHosts._clearForTesting();
     db.run('DELETE FROM player WHERE room_id = ?', [roomId]);
     db.run('DELETE FROM room');
     cleanupTestStorage();

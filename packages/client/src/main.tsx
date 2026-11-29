@@ -13,9 +13,6 @@ globalThis.__fumblevtt = { React, JSXRuntime, JSXDevRuntime };
 syncThemeAttribute();
 registerBuiltInPanels();
 
-// The build ships Excalidraw's fonts, so it works without internet access.
-if (import.meta.env.PROD) window.EXCALIDRAW_ASSET_PATH = '/';
-
 const rootElement = document.getElementById('root')!;
 if (!rootElement.innerHTML) {
   const root = createRoot(rootElement);

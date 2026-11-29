@@ -1,4 +1,3 @@
-import type { BinaryFileData } from '@excalidraw/excalidraw/types';
 import { displayName, userColor } from './users';
 import type { TreeEntry } from './tree';
 
@@ -30,11 +29,6 @@ export type TokenPlayer = {
   avatarUrl?: string | null;
 };
 
-export type PlacedToken = {
-  templateId: string | null;
-  appearance: TokenAppearance;
-};
-
 export const DEFAULT_TOKEN: TokenTemplate = {
   name: '',
   image: null,
@@ -58,11 +52,6 @@ export function createPlayerTokenTemplate(
     playerId: player.id,
   };
 }
-
-export const tokenFileId = (elementId: string) => `vtt-token:${elementId}` as BinaryFileData['id'];
-
-export const isTokenFileId = (id: string | null | undefined): boolean =>
-  !!id && (id.startsWith('vtt-token:') || id.startsWith('token:'));
 
 export function tokenAppearance(template: TokenTemplate): TokenAppearance {
   const { width: _width, height: _height, playerId: _playerId, ...appearance } = template;

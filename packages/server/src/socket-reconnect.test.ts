@@ -1,10 +1,6 @@
 /** A client may reconnect before the server noticed the old connection closing. */
-import type {
-  ElementActions,
-  EmitEventMap,
-  LayeredElement,
-  ListenEventMap,
-} from '@fumblevtt/shared';
+import type { EmitEventMap, ListenEventMap } from '@fumblevtt/shared';
+import type { ChangeSet } from '@neo-excalidraw/core';
 import { Permission, WebsocketEvents } from '@fumblevtt/shared';
 import { PlayerAuthentication } from '@server/auth/player';
 import { PermissionService } from '@server/modules/permission/service';
@@ -12,6 +8,8 @@ import { registerSocketHandlers, socketServerRef } from '@server/socket';
 import { RoomStore, _clearRoomStateForTesting } from '@server/store/rooms';
 import { SocketStore } from '@server/store/socket';
 import {
+  boardElement,
+  changeSet,
   cleanupTestStorage,
   cookieAuth,
   copyTestSceneToStorage,
@@ -19,6 +17,7 @@ import {
   getTestDatabase,
   waitFor,
 } from '@server/test/helpers';
+import { SceneHosts } from '@server/board/scene-host';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
@@ -69,6 +68,7 @@ afterEach(async () => {
   await io.close();
   SocketStore.sockets = {};
   _clearRoomStateForTesting();
+  SceneHosts._clearForTesting();
   PermissionService.clearCache();
   db.run('DELETE FROM player WHERE room_id = ?', [roomId]);
   db.run('DELETE FROM room');
@@ -98,10 +98,14 @@ test('one of two open connections going does not take the user out', async () =>
   ]);
 
   // The new connection gets the scene's changes.
-  const received = waitFor<ElementActions>(newConnection, WebsocketEvents.ELEMENTS);
-  const element = { id: 'e1', index: 'b0', type: 'rectangle', customData: { layerId: 'token' } };
-  gm.emit(WebsocketEvents.ELEMENTS, ['create', 'e1', element as LayeredElement]);
-  expect((await received)[1]).toBe('e1');
+  const received = waitFor<ChangeSet>(newConnection, WebsocketEvents.BOARD_CHANGES);
+  gm.emit(
+    WebsocketEvents.BOARD_CHANGES,
+    changeSet([{ op: 'put', record: boardElement('e1') }]),
+    () => undefined,
+  );
+  const changes = await received;
+  expect(changes.ops.map((op) => (op.op === 'put' ? op.record.id : op.id))).toEqual(['e1']);
 });
 
 test('a connection that ends, with none after it, takes the user out', async () => {

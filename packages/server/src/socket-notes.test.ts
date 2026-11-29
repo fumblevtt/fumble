@@ -16,6 +16,7 @@ import {
   getTestDatabase,
   waitFor,
 } from '@server/test/helpers';
+import { SceneHosts } from '@server/board/scene-host';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -86,6 +87,7 @@ afterEach(async () => {
   NoteStore.clearForTesting();
   SocketStore.sockets = {};
   _clearRoomStateForTesting();
+  SceneHosts._clearForTesting();
   PermissionService.clearCache();
   db.run('DELETE FROM room');
   cleanupTestStorage();

@@ -13,7 +13,7 @@ import { SocketNotReadyError } from '@server/exceptions/SocketNotReadyError';
 import { joinScene, socketServerRef, applyRoleChange } from '@server/socket';
 import { Sessions } from '@server/auth/session';
 import { getCurrentRole } from '@server/auth/role';
-import { RoomStore } from '@server/store/rooms';
+import { SceneHosts } from '@server/board/scene-host';
 import { SocketStore } from '@server/store/socket';
 import { RoomService } from '../room/service';
 import type { PlayerAvatarModel, PlayerSettingsModel, PlayerUpdateModel } from './model';
@@ -115,7 +115,7 @@ export abstract class PlayerService {
     userId: string;
   }) {
     // Load first so a failure leaves the DB and the socket's scene in sync.
-    await RoomStore.loadScene({ roomId, sceneId });
+    await SceneHosts.load(roomId, sceneId);
     this.setSceneId({ roomId, userId, sceneId });
 
     const sockets = SocketStore.getSockets({ roomId, userId }).filter(

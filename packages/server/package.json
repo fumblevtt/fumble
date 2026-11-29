@@ -22,9 +22,9 @@
     "@codemirror/state": "^6.7.6",
     "@elysiajs/jwt": "^1.4.2",
     "@elysiajs/server-timing": "^1.4.1",
-    "@excalidraw/fractional-indexing": "workspace:*",
     "@fumblevtt/sdk": "workspace:^",
     "@fumblevtt/shared": "workspace:^",
+    "@neo-excalidraw/core": "link:@neo-excalidraw/core",
     "@socket.io/bun-engine": "^0.1.2",
     "elysia": "^1.4.32",
     "fflate": "^0.8.3",
@@ -33,7 +33,6 @@
   },
   "devDependencies": {
     "@elysiajs/eden": "^1.4.9",
-    "@excalidraw/excalidraw": "workspace:*",
     "@types/bun": "^1.4.4",
     "jose": "^6.2.17",
     "socket.io-client": "^4.8.4",

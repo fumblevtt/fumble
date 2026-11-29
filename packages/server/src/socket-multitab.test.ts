@@ -1,10 +1,7 @@
-import type {
-  ElementActions,
-  EmitEventMap,
-  LayeredElement,
-  ListenEventMap,
-} from '@fumblevtt/shared';
-import { Permission, WebsocketEvents } from '@fumblevtt/shared';
+import type { EmitEventMap, ListenEventMap } from '@fumblevtt/shared';
+import { BoardLayer, Permission, WebsocketEvents } from '@fumblevtt/shared';
+import { asElementId, type ChangeSet } from '@neo-excalidraw/core';
+import { SceneHosts } from '@server/board/scene-host';
 import { accessCookieName, PlayerAuthentication } from '@server/auth/player';
 import { PermissionService } from '@server/modules/permission/service';
 import { PlayerService } from '@server/modules/player/service';
@@ -13,6 +10,8 @@ import { joinScene, registerSocketHandlers, socketServerRef } from '@server/sock
 import { RoomStore, _clearRoomStateForTesting } from '@server/store/rooms';
 import { SocketStore } from '@server/store/socket';
 import {
+  boardElement,
+  changeSet,
   cleanupTestStorage,
   cookieAuth,
   copyTestSceneToStorage,
@@ -79,9 +78,17 @@ async function moveTab(userId: string, client: Socket, targetSceneId: string) {
   await joinScene(io, socket, targetSceneId);
 }
 
-function element(id: string) {
-  return { id, index: 'b0', type: 'rectangle', customData: { layerId: 'token' } } as LayeredElement;
-}
+const create = (client: Socket, id: string, overrides: Parameters<typeof boardElement>[1] = {}) =>
+  new Promise<unknown>((resolve) =>
+    client.emit(
+      WebsocketEvents.BOARD_CHANGES,
+      changeSet([{ op: 'put', record: boardElement(id, overrides) }]),
+      resolve,
+    ),
+  );
+
+const putIds = (changes: ChangeSet) =>
+  changes.ops.flatMap((op) => (op.op === 'put' ? [String(op.record.id)] : []));
 
 function collect<T>(client: Socket, event: string) {
   const received: T[] = [];
@@ -113,6 +120,7 @@ afterEach(async () => {
   await io.close();
   SocketStore.sockets = {};
   _clearRoomStateForTesting();
+  SceneHosts._clearForTesting();
   PermissionService.clearCache();
   db.run('DELETE FROM player WHERE room_id = ?', [roomId]);
   db.run('DELETE FROM room');
@@ -125,11 +133,13 @@ test('each tab gets the changes of the scene it shows', async () => {
   await moveTab(gmId, otherTab, otherSceneId);
   const player = await connect(addPlayer(), Permission.Player);
 
-  const leaked = collect<ElementActions>(otherTab, WebsocketEvents.ELEMENTS);
-  const received = waitFor<ElementActions>(sceneTab, WebsocketEvents.ELEMENTS);
-  player.emit(WebsocketEvents.ELEMENTS, ['create', 'p1', element('p1')]);
+  const playerId = SocketStore.getRoomSockets(roomId).find((socket) => socket.id === player.id)
+    ?.data.profile.userId;
+  const leaked = collect<ChangeSet>(otherTab, WebsocketEvents.BOARD_CHANGES);
+  const received = waitFor<ChangeSet>(sceneTab, WebsocketEvents.BOARD_CHANGES);
+  await create(player, 'p1', playerId ? { owner: playerId } : {});
 
-  expect((await received)[1]).toBe('p1');
+  expect(putIds(await received)).toEqual(['p1']);
   await Bun.sleep(50);
   expect(leaked).toEqual([]);
 });
@@ -139,15 +149,14 @@ test('a tab changes the scene it shows, not the last one the user moved to', asy
   const otherTab = await connect(gmId, Permission.Gamemaster);
   await moveTab(gmId, otherTab, otherSceneId);
 
-  const leaked = collect<ElementActions>(otherTab, WebsocketEvents.ELEMENTS);
-  const received = waitFor<ElementActions>(otherTab, WebsocketEvents.ELEMENTS);
-  sceneTab.emit(WebsocketEvents.ELEMENTS, ['create', 'g1', element('g1')]);
-  const echo = await Promise.race([received, Bun.sleep(100).then(() => null)]);
+  const leaked = collect<ChangeSet>(otherTab, WebsocketEvents.BOARD_CHANGES);
+  await create(sceneTab, 'g1');
+  await Bun.sleep(100);
 
-  expect(echo).toBeNull();
   expect(leaked).toEqual([]);
-  expect(RoomStore.getScene({ roomId, sceneId }).elements.g1).toBeDefined();
-  expect(RoomStore.getScene({ roomId, sceneId: otherSceneId }).elements.g1).toBeUndefined();
+  const g1 = asElementId('g1');
+  expect(SceneHosts.loaded(roomId, sceneId)?.editor.elements.get(g1)).toBeDefined();
+  expect(SceneHosts.loaded(roomId, otherSceneId)?.editor.elements.get(g1)).toBeUndefined();
 });
 
 test('closing one of two tabs keeps the user in the room and the scene', async () => {
@@ -203,10 +212,14 @@ test('navigating a player moves every tab of theirs', async () => {
 test('after a role change, every tab sees what the new role sees', async () => {
   const playerId = addPlayer();
   const gm = await connect(gmId, Permission.Gamemaster);
-  const tabs = [
-    collect<ElementActions>(await connect(playerId, Permission.Player), WebsocketEvents.ELEMENTS),
-    collect<ElementActions>(await connect(playerId, Permission.Player), WebsocketEvents.ELEMENTS),
+  const clientsOfPlayer = [
+    await connect(playerId, Permission.Player),
+    await connect(playerId, Permission.Player),
   ];
+  const tabs = clientsOfPlayer.map((client) =>
+    collect<ChangeSet>(client, WebsocketEvents.BOARD_CHANGES),
+  );
+  const resets = clientsOfPlayer.map((client) => waitFor(client, WebsocketEvents.BOARD_RESET));
 
   await PlayerService.updateUsers({
     roomId,
@@ -216,14 +229,10 @@ test('after a role change, every tab sees what the new role sees', async () => {
     ],
   });
 
-  const hidden = {
-    ...element('e1'),
-    index: 'a1V',
-    customData: { layerId: 'gm' },
-  } as LayeredElement;
-  gm.emit(WebsocketEvents.ELEMENTS, ['create', 'e1', hidden]);
+  await Promise.all(resets);
+  await create(gm, 'e1', { layerId: BoardLayer.GM });
   await Bun.sleep(100);
-  for (const received of tabs) expect(received).toEqual([['create', 'e1', hidden]]);
+  for (const received of tabs) expect(received.flatMap(putIds)).toEqual(['e1']);
 });
 
 test('a gamemaster tab joins the scene it asks for', async () => {

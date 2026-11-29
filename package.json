@@ -8,8 +8,7 @@
     "packages/sdk",
     "packages/shared",
     "packages/client",
-    "packages/server",
-    "vendor/excalidraw/packages/*"
+    "packages/server"
   ],
   "main": "index.js",
   "scripts": {
@@ -18,15 +17,15 @@
     "dev": "bun run --parallel --filter @fumblevtt/client --filter @fumblevtt/server dev",
     "dev:client": "bun --filter @fumblevtt/client dev",
     "dev:server": "bun --filter @fumblevtt/server dev",
-    "excalidraw:build": "bun vendor/excalidraw/build.ts",
     "format": "bun fmt",
     "format:check": "bun fmt --check",
     "lint": "bun lint --max-warnings 0",
-    "postinstall": "bun vendor/excalidraw/build.ts --if-needed",
     "start": "bun --filter @fumblevtt/server start",
+    "test:e2e": "playwright test -c e2e/playwright.config.ts",
     "typecheck": "bun --workspaces typecheck"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
     "@types/bun": "^1.4.4",
     "typescript": "^7.0.2"
   },

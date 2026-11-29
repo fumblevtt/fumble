@@ -167,18 +167,15 @@ describe('SocketStore', () => {
     });
   });
 
-  describe('isInScene / getPointers', () => {
-    test('reflect the scene and pointer of each connection', async () => {
+  describe('isInScene', () => {
+    test('reflects the scene of each connection', async () => {
       const client = await connectClient(token);
       const [socket] = SocketStore.getSockets({ roomId, userId: ownerId });
       if (!socket) throw new Error('socket missing');
       expect(SocketStore.isInScene({ roomId, userId: ownerId, sceneId })).toBe(false);
 
       socket.data.sceneId = sceneId;
-      socket.data.pointer = [1, 2];
       expect(SocketStore.isInScene({ roomId, userId: ownerId, sceneId })).toBe(true);
-      expect(SocketStore.getPointers({ roomId, sceneId })).toEqual([[ownerId, 1, 2]]);
-      expect(SocketStore.getPointers({ roomId, sceneId: crypto.randomUUID() })).toEqual([]);
       client.disconnect();
     });
   });

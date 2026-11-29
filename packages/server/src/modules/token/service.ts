@@ -8,9 +8,10 @@ import {
 } from '@fumblevtt/shared';
 import { db } from '@server/db/client';
 import { BadRequestError } from '@server/exceptions';
-import { emitElementAction, notifyRoomAdmins } from '@server/socket-server';
+import { notifyRoomAdmins } from '@server/socket-server';
 import { TokenLibrary } from '@server/storage/token-library';
-import { RoomStore } from '@server/store/rooms';
+import { type SceneHost, SceneHosts } from '@server/board/scene-host';
+import { reprojectTokens } from '@server/board/tokens';
 import { PlayerService } from '../player/service';
 import { tokenValidator } from './model';
 import { imageFormat } from '@server/utils/image-format';
@@ -37,7 +38,6 @@ export abstract class TokenService {
 
   static async list(roomId: string) {
     await this.settled(roomId);
-    await this.loadScenes(roomId);
     return TokenLibrary.list(roomId);
   }
 
@@ -100,10 +100,7 @@ export abstract class TokenService {
 
   static playerChanged(roomId: string) {
     return this.enqueue(roomId, async () => {
-      const loaded = Object.entries(RoomStore.getRoom(roomId).scenes)
-        .filter(([, scene]) => scene.loaded)
-        .map(([id, scene]) => ({ id, scene }));
-      await this.reproject(roomId, loaded);
+      this.reproject(SceneHosts.all(roomId));
       this.notify(roomId);
     });
   }
@@ -124,33 +121,17 @@ export abstract class TokenService {
     const rows = db
       .query<{ id: string }, [string]>('SELECT id FROM scene WHERE room_id = ?')
       .all(roomId);
-    return Promise.all(
-      rows.map(async ({ id }) => ({
-        id,
-        scene: await RoomStore.loadScene({ roomId, sceneId: id }),
-      })),
-    );
+    return Promise.all(rows.map(({ id }) => SceneHosts.load(roomId, id)));
   }
 
   private static async refreshInstances(roomId: string) {
-    await this.reproject(roomId, await this.loadScenes(roomId));
+    this.reproject(await this.loadScenes(roomId));
   }
 
-  private static async reproject(
-    roomId: string,
-    scenes: readonly { id: string; scene: Awaited<ReturnType<typeof RoomStore.loadScene>> }[],
-  ) {
-    for (const { id: sceneId, scene } of scenes) {
-      let changed = false;
-      for (const before of Object.values(scene.elements)) {
-        if (!before.customData?.token) continue;
-        const after = TokenLibrary.project(roomId, before);
-        if (JSON.stringify(before) === JSON.stringify(after)) continue;
-        changed = true;
-        scene.elements[after.id] = after;
-        emitElementAction({ roomId, sceneId }, ['create', after.id, after], before, after);
-      }
-      if (changed) await RoomStore.persistScene({ roomId, sceneId });
+  private static reproject(hosts: readonly SceneHost[]) {
+    for (const host of hosts) {
+      if (reprojectTokens(host)) host.persist();
+      SceneHosts.release(host.roomId, host.sceneId);
     }
   }
 }

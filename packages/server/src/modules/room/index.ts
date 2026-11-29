@@ -1,10 +1,10 @@
-import { isRoomAdmin, type LayeredElement } from '@fumblevtt/shared';
+import { isRoomAdmin } from '@fumblevtt/shared';
 import { InviteAuthentication, PlayerAuthentication } from '@server/auth';
 import { Sessions } from '@server/auth/session';
 import { ResourceNotFoundError, UnauthorizedError } from '@server/exceptions';
 import { AccountAuthMiddleware, InviteMiddleware, PlayerAuthMiddleware } from '@server/middleware';
-import { elementViewer } from '@server/socket-server';
-import { projectElementAction } from '@server/socket-elements';
+import { boardActorOf } from '@server/board/actor';
+import { SceneHosts } from '@server/board/scene-host';
 import { RoomStore } from '@server/store/rooms';
 import { SocketStore } from '@server/store/socket';
 import { signInLimiter } from '@server/utils/rateLimit';
@@ -71,18 +71,8 @@ export const RoomsController = new Elysia()
       const scene = SceneService.getEntityById({ sceneId, roomId: id });
       if (!scene) throw new ResourceNotFoundError('Scene not found');
 
-      // From memory: the file may lack unsaved changes.
-      const sceneData = await RoomStore.getSceneContent({ roomId: id, sceneId: scene.id });
-      const viewer = elementViewer(profile);
-      return {
-        files: sceneData.files,
-        elements: sceneData.elements.flatMap((el: LayeredElement) => {
-          const action = projectElementAction(['create', el.id, el], undefined, el, viewer);
-          return action?.[0] === 'create' ? [action[2]] : [];
-        }),
-        sceneId: scene.id,
-        settings: sceneData.appState,
-      };
+      const host = await SceneHosts.load(id, scene.id);
+      return { sceneId: scene.id, document: host.snapshotFor(boardActorOf(profile)) };
     },
     {
       isPlayerAuthenticated: true,

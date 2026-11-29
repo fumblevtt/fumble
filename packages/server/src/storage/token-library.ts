@@ -2,11 +2,8 @@ import {
   DEFAULT_CROP,
   DEFAULT_TOKEN,
   displayName,
-  type LayeredElement,
   type TokenLibraryEntry,
   type TokenTemplate,
-  tokenAppearance,
-  tokenFileId,
   userColor,
 } from '@fumblevtt/shared';
 import { STORAGE } from '@server/config/storage';
@@ -130,21 +127,6 @@ export abstract class TokenLibrary {
       image: player.avatar ? avatarImage(roomId, player.avatar) : null,
       crop: DEFAULT_CROP,
       ringColor: userColor(player),
-    };
-  }
-
-  static project(roomId: string, element: LayeredElement): LayeredElement {
-    const placed = element.customData?.token;
-    if (!placed) return element;
-    const template = placed.templateId ? this.find(roomId, placed.templateId) : null;
-    const token = {
-      templateId: template ? placed.templateId : null,
-      appearance: template ? tokenAppearance(template) : placed.appearance,
-    };
-    return {
-      ...element,
-      ...(element.type === 'image' && { fileId: tokenFileId(element.id) }),
-      customData: { ...element.customData, token },
     };
   }
 

@@ -1,11 +1,14 @@
+import { SceneHosts } from '@server/board/scene-host';
 import { treaty } from '@elysiajs/eden';
-import { Permission, WebsocketEvents } from '@fumblevtt/shared';
+import { BoardLayer, Permission, WebsocketEvents } from '@fumblevtt/shared';
+import { asElementId, type DocumentRecord, type DocumentSnapshot } from '@neo-excalidraw/core';
 import { PlayerAuthentication } from '@server/auth/player';
 import { STORAGE } from '@server/config/storage';
 import { BadRequestError } from '@server/exceptions';
-import { RoomStore, _clearRoomStateForTesting } from '@server/store/rooms';
+import { _clearRoomStateForTesting } from '@server/store/rooms';
 import { SocketStore } from '@server/store/socket';
 import {
+  boardElement,
   cleanupTestStorage,
   copyTestSceneToStorage,
   createRoomFixture,
@@ -37,6 +40,7 @@ afterAll(() => socketServer.cleanup());
 afterEach(() => {
   cleanupTestStorage();
   _clearRoomStateForTesting();
+  SceneHosts._clearForTesting();
 });
 
 const app = new Elysia().use(ScenesController).use(RoomsController);
@@ -52,6 +56,18 @@ const rowOf = (sceneId: string) =>
 const sceneFile = (roomId: string, ...segments: string[]) =>
   STORAGE.resolve(roomId, 'scenes', ...segments);
 
+const elementIdsOf = async (sceneId: string) => {
+  const roomId =
+    db.query<{ room_id: string }, [string]>('SELECT room_id FROM scene WHERE id = ?').get(sceneId)
+      ?.room_id ?? '';
+  const file: unknown = await Bun.file(SceneService.getFilePathById({ roomId, sceneId })).json();
+  const records = (file as { document?: { records: DocumentRecord[] } }).document?.records ?? [];
+  return records
+    .filter((record) => record.kind === 'element')
+    .map((record) => String(record.id))
+    .toSorted();
+};
+
 describe('SceneService', () => {
   let roomId: string;
   /** The room's active scene, 'Default Scene' in the root. */
@@ -62,7 +78,11 @@ describe('SceneService', () => {
     const fixture = createRoomFixture(db);
     roomId = fixture.roomId;
     defaultSceneId = fixture.sceneId;
-    await copyTestSceneToStorage(roomId, defaultSceneId);
+    await copyTestSceneToStorage(roomId, defaultSceneId, [
+      boardElement('open', { layerId: BoardLayer.Token }),
+      boardElement('map', { layerId: BoardLayer.Background }),
+      boardElement('secret', { layerId: BoardLayer.GM }),
+    ]);
   });
 
   afterEach(() => {
@@ -75,7 +95,7 @@ describe('SceneService', () => {
       const scene = tree.create(roomId, { name: 'Level 1', parentPath: '/Dungeon' });
 
       const entries = await tree.list(roomId);
-      expect(entries.find((entry) => entry.path === '/Default Scene.excalidraw')).toMatchObject({
+      expect(entries.find((entry) => entry.path === '/Default Scene.board.json')).toMatchObject({
         id: defaultSceneId,
         name: 'Default Scene',
         isFolder: false,
@@ -85,21 +105,21 @@ describe('SceneService', () => {
         isFolder: true,
       });
       expect(scene).toMatchObject({
-        path: '/Dungeon/Level 1.excalidraw',
+        path: '/Dungeon/Level 1.board.json',
         parentPath: '/Dungeon',
         name: 'Level 1',
       });
       expect(rowOf(scene.id!)).toEqual({
         name: 'Level 1',
-        filePath: '/Dungeon/Level 1.excalidraw',
+        filePath: '/Dungeon/Level 1.board.json',
       });
     });
 
-    test('creates scenes as empty Excalidraw files, under a given id', async () => {
+    test('creates scenes as empty files, under a given id', async () => {
       const sceneId = crypto.randomUUID();
       SceneService.create({ roomId, sceneId, name: 'First' });
 
-      expect(await Bun.file(sceneFile(roomId, 'First.excalidraw')).text()).toBe('{}');
+      expect(await Bun.file(sceneFile(roomId, 'First.board.json')).text()).toBe('{}');
       expect(SceneService.getById({ roomId, sceneId }).name).toBe('First');
       expect(() => tree.create(roomId, { name: 'first' })).toThrow(BadRequestError);
     });
@@ -109,38 +129,43 @@ describe('SceneService', () => {
       const inner = tree.create(roomId, { name: 'Inner', parentPath: '/Old Folder' });
 
       tree.rename(roomId, { path: '/Old Folder', name: 'New Folder' });
-      expect(rowOf(inner.id!)?.filePath).toBe('/New Folder/Inner.excalidraw');
+      expect(rowOf(inner.id!)?.filePath).toBe('/New Folder/Inner.board.json');
 
-      const renamed = tree.rename(roomId, { path: '/New Folder/Inner.excalidraw', name: 'Outer' });
-      expect(renamed).toMatchObject({ id: inner.id, path: '/New Folder/Outer.excalidraw' });
-      expect(rowOf(inner.id!)).toEqual({ name: 'Outer', filePath: '/New Folder/Outer.excalidraw' });
+      const renamed = tree.rename(roomId, { path: '/New Folder/Inner.board.json', name: 'Outer' });
+      expect(renamed).toMatchObject({ id: inner.id, path: '/New Folder/Outer.board.json' });
+      expect(rowOf(inner.id!)).toEqual({ name: 'Outer', filePath: '/New Folder/Outer.board.json' });
 
-      const moved = tree.move(roomId, { path: '/New Folder/Outer.excalidraw', parentPath: '/' });
-      expect(moved).toMatchObject({ id: inner.id, path: '/Outer.excalidraw' });
+      const moved = tree.move(roomId, { path: '/New Folder/Outer.board.json', parentPath: '/' });
+      expect(moved).toMatchObject({ id: inner.id, path: '/Outer.board.json' });
       expect(await paths()).toEqual([
-        '/Default Scene.excalidraw',
+        '/Default Scene.board.json',
         '/New Folder',
-        '/Outer.excalidraw',
+        '/Outer.board.json',
       ]);
     });
 
     test('copies scenes as "copy" when the name is taken, with the changes not saved yet', async () => {
-      const scene = await RoomStore.loadScene({ roomId, sceneId: defaultSceneId });
-      const unsaved = { ...Object.values(scene.elements)[0]!, id: 'unsaved' };
-      RoomStore.processElementAction(roomId, defaultSceneId, ['create', 'unsaved', unsaved]);
+      const host = await SceneHosts.load(roomId, defaultSceneId);
+      host.editor.elements.create({
+        type: 'core.rectangle',
+        id: asElementId('unsaved'),
+        x: 0,
+        y: 0,
+        w: 1,
+        h: 1,
+      });
 
-      const copy = await tree.copy(roomId, { path: '/Default Scene.excalidraw', parentPath: '/' });
-      await tree.copy(roomId, { path: '/Default Scene.excalidraw', parentPath: '/' });
+      const copy = await tree.copy(roomId, { path: '/Default Scene.board.json', parentPath: '/' });
+      await tree.copy(roomId, { path: '/Default Scene.board.json', parentPath: '/' });
 
       expect(copy).toMatchObject({ name: 'Default Scene copy' });
       expect(copy.id).not.toBe(defaultSceneId);
       expect(await paths()).toEqual([
-        '/Default Scene copy 2.excalidraw',
-        '/Default Scene copy.excalidraw',
-        '/Default Scene.excalidraw',
+        '/Default Scene copy 2.board.json',
+        '/Default Scene copy.board.json',
+        '/Default Scene.board.json',
       ]);
-      const content = await SceneService.getContentById({ roomId, sceneId: copy.id! });
-      expect(content.elements.map((element) => element.id)).toContain('unsaved');
+      expect(await elementIdsOf(copy.id!)).toContain('unsaved');
     });
 
     test('copies a folder with new rows for its scenes, but not into itself', async () => {
@@ -156,11 +181,11 @@ describe('SceneService', () => {
         )
         .all(roomId, 'Child');
       expect(copies.map((copy) => copy.filePath).toSorted()).toEqual([
-        '/Source copy/Nested/Child.excalidraw',
-        '/Source/Nested/Child.excalidraw',
+        '/Source copy/Nested/Child.board.json',
+        '/Source/Nested/Child.board.json',
       ]);
       expect(copies.find((copy) => copy.id !== child.id)).toBeDefined();
-      expect(existsSync(sceneFile(roomId, 'Source copy', 'Nested', 'Child.excalidraw'))).toBe(true);
+      expect(existsSync(sceneFile(roomId, 'Source copy', 'Nested', 'Child.board.json'))).toBe(true);
 
       for (const parentPath of ['/Source', '/Source/Nested']) {
         const error = await tree.copy(roomId, { path: '/Source', parentPath }).catch((e) => e);
@@ -189,28 +214,24 @@ describe('SceneService', () => {
 
     test('refuses to delete the active scene, or a folder with it', async () => {
       tree.create(roomId, { name: 'Active Folder', isFolder: true });
-      tree.move(roomId, { path: '/Default Scene.excalidraw', parentPath: '/Active Folder' });
+      tree.move(roomId, { path: '/Default Scene.board.json', parentPath: '/Active Folder' });
 
-      for (const path of ['/Active Folder/Default Scene.excalidraw', '/Active Folder']) {
+      for (const path of ['/Active Folder/Default Scene.board.json', '/Active Folder']) {
         const error = await tree.delete(roomId, { path }).catch((e) => e);
         expect(error).toBeInstanceOf(BadRequestError);
       }
-      expect(existsSync(sceneFile(roomId, 'Active Folder', 'Default Scene.excalidraw'))).toBe(true);
+      expect(existsSync(sceneFile(roomId, 'Active Folder', 'Default Scene.board.json'))).toBe(true);
     });
   });
 
-  describe('getById / getContentById', () => {
-    test('return the scene and its content', async () => {
+  describe('getById', () => {
+    test('returns the scene; its file holds the board', async () => {
       expect(SceneService.getById({ roomId, sceneId: defaultSceneId })).toMatchObject({
         id: defaultSceneId,
         name: 'Default Scene',
         roomId,
       });
-      const content = await SceneService.getContentById({ roomId, sceneId: defaultSceneId });
-      expect(content.elements).toHaveLength(3);
-      expect(
-        content.elements.filter((element) => element.customData?.layerId === 'gm'),
-      ).toHaveLength(1);
+      expect(await elementIdsOf(defaultSceneId)).toEqual(['map', 'open', 'secret']);
     });
 
     test('throw for an unknown scene', () => {
@@ -234,9 +255,10 @@ describe('SceneService', () => {
       });
 
       expect(status).toBe(200);
-      const elements = (data as { elements: { customData?: { layerId?: string } }[] }).elements;
-      expect(elements).toHaveLength(2);
-      expect(elements.every((element) => element.customData?.layerId !== 'gm')).toBe(true);
+      const records = (data as { document: DocumentSnapshot }).document.records;
+      expect(records.map((record) => String(record.id))).not.toContain('secret');
+      expect(records.map((record) => String(record.id))).not.toContain(BoardLayer.GM);
+      expect(records.map((record) => String(record.id))).toContain('open');
     });
   });
 
@@ -324,7 +346,7 @@ describe('ScenesController', () => {
       (await scenes.post({ name: 'Dungeon', isFolder: true }, { headers })).data,
     ).toMatchObject({ path: '/Dungeon', isFolder: true, id: null });
     const created = await scenes.post({ name: 'Level 1', parentPath: '/Dungeon' }, { headers });
-    expect(created.data).toMatchObject({ path: '/Dungeon/Level 1.excalidraw', isFolder: false });
+    expect(created.data).toMatchObject({ path: '/Dungeon/Level 1.board.json', isFolder: false });
     const sceneId = created.data!.id!;
 
     const renamedFolder = await scenes.rename.post(
@@ -334,16 +356,16 @@ describe('ScenesController', () => {
     expect(renamedFolder.data).toMatchObject({ path: '/Crypt' });
 
     const renamedScene = await scenes.rename.post(
-      { path: '/Crypt/Level 1.excalidraw', name: 'Entrance' },
+      { path: '/Crypt/Level 1.board.json', name: 'Entrance' },
       { headers },
     );
-    expect(renamedScene.data).toMatchObject({ id: sceneId, path: '/Crypt/Entrance.excalidraw' });
+    expect(renamedScene.data).toMatchObject({ id: sceneId, path: '/Crypt/Entrance.board.json' });
 
     const moved = await scenes.move.post(
-      { path: '/Crypt/Entrance.excalidraw', parentPath: '/' },
+      { path: '/Crypt/Entrance.board.json', parentPath: '/' },
       { headers },
     );
-    expect(moved.data).toMatchObject({ id: sceneId, path: '/Entrance.excalidraw' });
+    expect(moved.data).toMatchObject({ id: sceneId, path: '/Entrance.board.json' });
 
     const copied = await scenes.copy.post({ path: '/Crypt', parentPath: '/' }, { headers });
     expect(copied.data).toMatchObject({ path: '/Crypt copy', isFolder: true });
@@ -352,15 +374,15 @@ describe('ScenesController', () => {
     expect(listed.data?.map((entry) => entry.path).toSorted()).toEqual([
       '/Crypt',
       '/Crypt copy',
-      '/Default Scene.excalidraw',
-      '/Entrance.excalidraw',
+      '/Default Scene.board.json',
+      '/Entrance.board.json',
     ]);
 
-    expect((await scenes.delete({ path: '/Entrance.excalidraw' }, { headers })).status).toBe(204);
+    expect((await scenes.delete({ path: '/Entrance.board.json' }, { headers })).status).toBe(204);
     expect((await scenes.delete({ path: '/Crypt' }, { headers })).status).toBe(204);
     expect((await scenes.get({ headers })).data?.map((entry) => entry.path).toSorted()).toEqual([
       '/Crypt copy',
-      '/Default Scene.excalidraw',
+      '/Default Scene.board.json',
     ]);
   });
 
@@ -399,12 +421,12 @@ describe('ScenesController', () => {
       );
       await updateTree(() =>
         scenes.move.post(
-          { path: '/Archive/Level.excalidraw', parentPath: '/' },
+          { path: '/Archive/Level.board.json', parentPath: '/' },
           { headers: gmHeaders },
         ),
       );
       await updateTree(
-        () => scenes.delete({ path: '/Level.excalidraw' }, { headers: gmHeaders }),
+        () => scenes.delete({ path: '/Level.board.json' }, { headers: gmHeaders }),
         204,
       );
       await updateTree(() => scenes.delete({ path: '/Archive' }, { headers: gmHeaders }), 204);
@@ -412,15 +434,6 @@ describe('ScenesController', () => {
     } finally {
       client.disconnect();
     }
-  });
-
-  test('returns the content of a scene by its id', async () => {
-    const { status, data } = await api
-      .rooms({ id: roomId })
-      .scenes({ sceneId: defaultSceneId })
-      .get({ headers: gmHeaders });
-    expect(status).toBe(200);
-    expect(data).toHaveProperty('elements');
   });
 
   test('activates a scene', async () => {
@@ -437,7 +450,7 @@ describe('ScenesController', () => {
   test('answers 400 when deleting the active scene', async () => {
     const { status } = await api
       .rooms({ id: roomId })
-      .scenes.delete({ path: '/Default Scene.excalidraw' }, { headers: gmHeaders });
+      .scenes.delete({ path: '/Default Scene.board.json' }, { headers: gmHeaders });
     expect(status).toBe(400);
   });
 
@@ -449,10 +462,9 @@ describe('ScenesController', () => {
     expect((await scenes.get({ headers })).status).toBe(403);
     expect((await scenes.post({ name: 'X' }, { headers })).status).toBe(403);
     expect(
-      (await scenes.move.post({ path: '/Default Scene.excalidraw', parentPath: '/' }, { headers }))
+      (await scenes.move.post({ path: '/Default Scene.board.json', parentPath: '/' }, { headers }))
         .status,
     ).toBe(403);
-    expect((await scenes({ sceneId: defaultSceneId }).get({ headers })).status).toBe(403);
     expect(
       (await scenes({ sceneId: defaultSceneId }).activate.post(undefined, { headers })).status,
     ).toBe(403);

@@ -9,11 +9,12 @@
   only import the features they declare in [.oxlintrc.json](.oxlintrc.json), and files are imported
   directly rather than through barrel files.
 - The room workspace is composed in [App](packages/client/src/features/board/components/App.tsx).
-  [BoardWorkspace](packages/client/src/features/board/components/BoardWorkspace.tsx) owns the active
-  board's snapshot and socket lifecycle; [boardSync](packages/client/src/features/board/utils/boardSync.ts)
-  batches outgoing changes, and [tokens](packages/client/src/features/board/utils/tokens.ts) handles
-  token appearance and board projection. The room-wide [Tokens library](packages/client/src/features/tokens/)
-  is separate from participant avatars.
+  The board runs on [neo-excalidraw](../neo-excalidraw), linked with `bun link` (build it with
+  `bun run build` there first). [BoardWorkspace](packages/client/src/features/board/components/BoardWorkspace.tsx)
+  keeps one editor per recently shown scene ([sceneEditors](packages/client/src/features/board/neo/sceneEditors.ts));
+  [useBoardSync](packages/client/src/features/board/neo/useBoardSync.ts) connects the shown one to the
+  socket, and [Board](packages/client/src/features/board/components/Board.tsx) mounts the themed default UI.
+  The room-wide [Tokens library](packages/client/src/features/tokens/) is separate from participant avatars.
 - Scenes, notes and tokens share [explorer UI, search and drag behavior](packages/client/src/components/Explorer/),
   while their domain operations and stores stay separate.
 - [NoteTabs](packages/client/src/features/notes/components/NoteTabs.tsx) retains note instances;
@@ -21,7 +22,10 @@
   with serialized saves in [useAutosave](packages/client/src/features/notes/hooks/useAutosave.ts).
 - [API response handling](packages/client/src/api/response.ts) preserves inferred Eden data types
   and surfaces request failures rather than treating them as empty results.
-- [Socket element policy](packages/server/src/socket-elements.ts) is independent of Socket.IO wiring.
+- Board rules live in [@fumblevtt/shared/board](packages/shared/src/board/): the `fumble.token`
+  element, the three fixed layers and one permission resolver that client and server both run. The
+  server keeps a headless editor per loaded scene ([scene-host](packages/server/src/board/scene-host.ts)),
+  applies each client's changes as that client and sends every viewer only what they may see.
   Scene and note persistence continue to use the shared [file tree](packages/server/src/storage/file-tree.ts).
 - Packages: `@fumblevtt/sdk` ([packages/sdk](packages/sdk/)) is the public API for module authors and is
   published to npm; `@fumblevtt/shared` holds the internal types and utilities of client and server.
@@ -44,11 +48,15 @@
 
 ## Board behavior
 
-- element z-index is determined by array order
-- check which layer the elements are in
-  - check permission if editing is allowed
-    - if not return server state to override client state
-- only return elements in layers visible to client
+- Every scene has the layers Background, GM and Token (Ctrl+3/2/1 switch the layer for new
+  elements). Nobody adds, removes or reorders layers.
+- Gamemasters and Assistants edit everything. Players draw and edit their own elements (with the
+  _Draw_ permission; without it they only move them) and only move their own tokens. Viewers only view.
+- The GM layer, its images and links players may not open never reach players: the server projects
+  every change, preview and snapshot per viewer.
+- Images are uploaded to `<room>/board-assets` and served only to users who can see an element
+  using them. Scenes are stored as `.board.json` files.
+- Long press pings; cursors and lasers follow _Show pointer_.
 
 ## Rooms
 
@@ -94,18 +102,6 @@
 - Move players to Scene (Context Menu)
 - Set Scene as landing page (Context Menu)
 
-### Layers
-
-- Layers are client side state until `scene:update` is called with the layer id.
-- Layers can have permissions.
-- Layer visibility can be toggled by GM.
-
-## Excalidraw Additions
-
-- Layers
-- Permissions
-- User Pings (long press)
-
 ### Tokens
 
 - Gamemasters and Assistants manage a private, room-wide token library from the Tokens sidebar.
@@ -124,10 +120,8 @@
 - Deleting an entry or folder detaches placed tokens at their latest appearance, including tokens
   in unopened scenes. These independent copies retain their control restrictions and survive reloads.
 - Templates are JSON files in each room's `tokens` folder, with database IDs that survive folder
-  moves and renames. Placed tokens embed their appearance, so players receive only visible scene
-  tokens and never need access to the private library.
-- Existing avatar-linked tokens are imported into the library when scenes or the library load, and
-  stay linked to their player. Subsequent participant-avatar changes do not change them.
+  moves and renames. Placed tokens embed their appearance and reference their portrait as a board
+  asset, so players receive only visible scene tokens and never need access to the private library.
 
 ## Characters, chat and dice
 

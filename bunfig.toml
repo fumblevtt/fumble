@@ -5,8 +5,8 @@ singleQuote = true
 singleAttributePerLine = true
 sortPackageJson = true
 sortTailwindcss = true
-ignorePatterns = ["dist/", "vendor/excalidraw/packages/"]
+ignorePatterns = ["dist/"]
 
 [lint]
 typeAware = true
-ignorePatterns = ["dist/", "vendor/excalidraw/packages/"]
+ignorePatterns = ["dist/"]

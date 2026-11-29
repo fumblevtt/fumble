@@ -1,23 +1,19 @@
 import { treaty } from '@elysiajs/eden';
-import {
-  DEFAULT_TOKEN,
-  Permission,
-  tokenAppearance,
-  tokenFileId,
-  type LayeredElement,
-  type TokenLibraryEntry,
-} from '@fumblevtt/shared';
+import { DEFAULT_TOKEN, Permission, TOKEN_TYPE, type TokenLibraryEntry } from '@fumblevtt/shared';
+import { asElementId, type ElementRecord } from '@neo-excalidraw/core';
 import { PlayerAuthentication } from '@server/auth/player';
 import { SceneService } from '@server/modules/scene/service';
 import { TokenLibrary } from '@server/storage/token-library';
-import { _clearRoomStateForTesting, RoomStore } from '@server/store/rooms';
+import { _clearRoomStateForTesting } from '@server/store/rooms';
 import {
+  boardElement,
   cleanupTestStorage,
   copyTestSceneToStorage,
   createRoomFixture,
   getTestDatabase,
   playerCookie,
 } from '@server/test/helpers';
+import { SceneHosts } from '@server/board/scene-host';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import Elysia from 'elysia';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -32,36 +28,42 @@ let ownerId: string;
 
 const goblin = { ...DEFAULT_TOKEN, name: 'Goblin' };
 
-function placed(entry: TokenLibraryEntry, id = 'goblin'): LayeredElement {
+function placed(entry: TokenLibraryEntry, id = 'goblin'): ElementRecord {
   if (!entry.id || !entry.token) throw new Error('Expected a library token');
-  return {
-    id,
-    index: 'a0',
-    type: 'image',
-    fileId: tokenFileId(id),
+  const { name, crop, ringColor, ringWidth } = entry.token;
+  return boardElement(id, {
+    type: TOKEN_TYPE,
     x: 10,
     y: 20,
-    width: 100,
-    height: 150,
-    angle: 0.5,
-    customData: {
-      layerId: 'token',
-      ownerId,
-      token: {
-        templateId: entry.id,
-        appearance: tokenAppearance(entry.token),
-      },
-    },
-  } as LayeredElement;
+    w: 100,
+    h: 150,
+    owner: ownerId,
+    props: { templateId: entry.id, appearance: { name, crop, ringColor, ringWidth } },
+  });
+}
+
+const tokenIn = async (scene: string, id = 'goblin') =>
+  (await SceneHosts.load(roomId, scene)).editor.elements.get(asElementId(id));
+
+async function place(token: ElementRecord) {
+  const host = await SceneHosts.load(roomId, sceneId);
+  host.editor.sync.applyChanges({
+    format: 'interactive-canvas-changes',
+    formatVersion: 1,
+    id: crypto.randomUUID(),
+    origin: { kind: 'remote' },
+    ops: [{ op: 'put', record: token }],
+  });
 }
 
 beforeEach(async () => {
   ({ roomId, sceneId, ownerId } = createRoomFixture(db));
-  await copyTestSceneToStorage(roomId, sceneId, { elements: [], files: {} });
+  await copyTestSceneToStorage(roomId, sceneId);
 });
 
 afterEach(() => {
   _clearRoomStateForTesting();
+  SceneHosts._clearForTesting();
   db.run('DELETE FROM token');
   db.run('DELETE FROM room');
   cleanupTestStorage();
@@ -76,8 +78,7 @@ describe('room token library', () => {
       parentPath: '/Creatures',
     });
     const original = placed(entry);
-    await RoomStore.loadScene({ roomId, sceneId });
-    RoomStore.processElementAction(roomId, sceneId, ['create', original.id, original]);
+    await place(original);
 
     TokenService.move(roomId, { path: entry.path, parentPath: '/' });
     await TokenService.rename(roomId, { path: '/Goblin.token.json', name: 'Goblin scout' });
@@ -91,28 +92,25 @@ describe('room token library', () => {
       crop: { x: 0.2, y: 0.7, zoom: 2 },
     });
 
-    const updated = RoomStore.getScene({ roomId, sceneId }).elements[original.id];
+    const updated = await tokenIn(sceneId);
     expect(updated).toMatchObject({
       x: 10,
       y: 20,
-      width: 100,
-      height: 150,
-      angle: 0.5,
-      customData: {
-        ownerId,
-        layerId: 'token',
-        token: {
-          templateId: entry.id,
-          appearance: {
-            name: 'Goblin scout',
-            ringColor: '#112233',
-            ringWidth: 20,
-            crop: { x: 0.2, y: 0.7, zoom: 2 },
-          },
+      w: 100,
+      h: 150,
+      layerId: 'token',
+      data: { 'fumble.owner': ownerId },
+      props: {
+        templateId: entry.id,
+        appearance: {
+          name: 'Goblin scout',
+          ringColor: '#112233',
+          ringWidth: 20,
+          crop: { x: 0.2, y: 0.7, zoom: 2 },
         },
       },
     });
-    expect(updated?.customData.token?.appearance).not.toHaveProperty('width');
+    expect(updated?.props).not.toHaveProperty('appearance.width');
     expect((await TokenLibrary.list(roomId)).find((item) => item.id === entry.id)?.path).toBe(
       '/Goblin scout.token.json',
     );
@@ -128,28 +126,31 @@ describe('room token library', () => {
     const second = SceneService.create({ roomId, name: 'Cave' });
     if (!second.id) throw new Error('Missing scene id');
     const original = placed(entry);
-    await copyTestSceneToStorage(roomId, sceneId, { elements: [original], files: {} });
-    await copyTestSceneToStorage(roomId, second.id, {
-      elements: [{ ...original, id: 'second' }],
-      files: {},
-    });
+    await copyTestSceneToStorage(roomId, sceneId, [original]);
+    await copyTestSceneToStorage(roomId, second.id, [{ ...original, id: asElementId('second') }]);
     await TokenService.update(roomId, entry.id ?? '', {
       ...goblin,
       name: 'Hobgoblin',
       ringColor: '#abcdef',
     });
     _clearRoomStateForTesting();
+    SceneHosts._clearForTesting();
 
     await TokenService.remove(roomId, '/Creatures');
     expect(await TokenLibrary.list(roomId)).toEqual([]);
     _clearRoomStateForTesting();
-    for (const id of [sceneId, second.id]) {
-      const content = await RoomStore.getSceneContent({ roomId, sceneId: id });
-      expect(content.elements[0]?.customData.token).toMatchObject({
-        templateId: null,
-        appearance: { name: 'Hobgoblin', ringColor: '#abcdef' },
+    SceneHosts._clearForTesting();
+    for (const [id, elementId] of [
+      [sceneId, 'goblin'],
+      [second.id, 'second'],
+    ] as const) {
+      expect(await tokenIn(id, elementId)).toMatchObject({
+        x: 10,
+        y: 20,
+        w: 100,
+        h: 150,
+        props: { templateId: null, appearance: { name: 'Hobgoblin', ringColor: '#abcdef' } },
       });
-      expect(content.elements[0]).toMatchObject({ x: 10, y: 20, width: 100, height: 150 });
       const saved = readFileSync(SceneService.getFilePathById({ roomId, sceneId: id }), 'utf8');
       expect(saved).toContain('"templateId": null');
     }
@@ -158,13 +159,13 @@ describe('room token library', () => {
   test('detaches tokens whose template file was deleted outside the app', async () => {
     const entry = TokenService.create(roomId, { name: goblin.name, token: goblin });
     const original = placed(entry);
-    await copyTestSceneToStorage(roomId, sceneId, { elements: [original], files: {} });
+    await copyTestSceneToStorage(roomId, sceneId, [original]);
     rmSync(TokenLibrary.tree.getFileById(roomId, entry.id ?? ''));
 
-    const content = await RoomStore.getSceneContent({ roomId, sceneId });
-    expect(content.elements[0]?.customData.token).toEqual({
+    const { name, crop, ringColor, ringWidth } = goblin;
+    expect((await tokenIn(sceneId))?.props).toEqual({
       templateId: null,
-      appearance: tokenAppearance(goblin),
+      appearance: { name, crop, ringColor, ringWidth },
     });
     expect(TokenLibrary.find(roomId, entry.id ?? '')).toBeNull();
     expect(await TokenService.list(roomId)).toEqual([]);
@@ -188,9 +189,7 @@ describe('room token library', () => {
       token: { ...DEFAULT_TOKEN, name: 'Old name', ringWidth: 16, playerId },
     });
     expect(entry.token).toMatchObject({ name: 'Ranger', ringWidth: 16, playerId });
-    await RoomStore.loadScene({ roomId, sceneId });
-    const token = placed(entry);
-    RoomStore.processElementAction(roomId, sceneId, ['create', token.id, token]);
+    await place(placed(entry));
 
     db.query(`UPDATE player SET alias = 'Ari', color = '#112233' WHERE id = ?`).run(playerId);
     await TokenService.playerChanged(roomId);
@@ -200,8 +199,8 @@ describe('room token library', () => {
       ringColor: '#112233',
       ringWidth: 16,
     });
-    expect(RoomStore.getScene({ roomId, sceneId }).elements[token.id]).toMatchObject({
-      customData: { token: { appearance: { name: 'Ari', ringColor: '#112233' } } },
+    expect(await tokenIn(sceneId)).toMatchObject({
+      props: { appearance: { name: 'Ari', ringColor: '#112233' } },
     });
   });
 
