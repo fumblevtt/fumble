@@ -10,3 +10,16 @@ export function folderAncestry(folder: string): string[] {
   const segments = folder.split('/').slice(1);
   return segments.map((_, index) => `/${segments.slice(0, index + 1).join('/')}`);
 }
+
+export function activeGuideLevel(
+  path: string,
+  selectedPath: string | null,
+  openFolders: readonly string[],
+): number | undefined {
+  if (!selectedPath) return undefined;
+  const folder = openFolders.includes(selectedPath)
+    ? selectedPath
+    : selectedPath.slice(0, selectedPath.lastIndexOf('/'));
+  if (!folder || path === folder || !isInFolder(path, folder)) return undefined;
+  return folderAncestry(folder).length;
+}

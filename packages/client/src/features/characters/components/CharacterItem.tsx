@@ -1,5 +1,5 @@
 import { type ContextMenuPosition } from '@client/components/Explorer/ContextMenu';
-import { isInFolder } from '@client/components/Explorer/paths';
+import { activeGuideLevel, isInFolder } from '@client/components/Explorer/paths';
 import {
   folderLabel,
   getTargetFolder,
@@ -10,13 +10,17 @@ import {
   TreeRow,
   useRenameInputStyles,
 } from '@client/components/Explorer/TreeRow';
-import { usePlayerProfile } from '@client/api/player/useProfile';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { type KeyboardEvent, type MouseEvent, useRef, useState } from 'react';
 import { type CharacterEntry, useCharacterMutations } from '../api/characters';
 import { useIsShownCharacter, useOpenCharacter } from '../hooks/useOpenCharacter';
 import { usePaste } from '../hooks/usePaste';
-import { useCharacterTree, useCharacterTreeStore } from '../stores/characterTree';
+import {
+  folderKey,
+  openFoldersOf,
+  useCharacterTree,
+  useCharacterTreeStore,
+} from '../stores/characterTree';
 import { CharacterIcon } from './CharacterIcon';
 import { DeleteEntryDialog } from './DeleteEntryDialog';
 import { CharacterContextMenu, type ClipboardAction } from './CharacterContextMenu';
@@ -32,10 +36,14 @@ const CLIPBOARD_KEYS: Partial<Record<string, ClipboardAction>> = {
 export function CharacterItem({
   item,
   entries,
+  playerId,
+  ownerName,
   onReveal,
 }: {
   item: CharacterEntry & TreeItemPosition;
   entries: ReadonlyMap<string, CharacterEntry>;
+  playerId: string;
+  ownerName?: string;
   onReveal?: () => void;
 }) {
   const { t } = useTranslation();
@@ -44,18 +52,31 @@ export function CharacterItem({
   const store = useCharacterTreeStore();
   const { rename } = useCharacterMutations(roomId);
   const { canPaste, paste } = usePaste(roomId);
-  const { data: me } = usePlayerProfile(roomId);
   const canManage = useCanManageCharacters();
-  const open = useCharacterTree((state) => state.openFolders.includes(item.path));
-  const selected = useCharacterTree((state) => state.selectedPath === item.path);
+  const open = useCharacterTree((state) =>
+    state.openFolders.includes(folderKey(playerId, item.path)),
+  );
+  const selected = useCharacterTree(
+    (state) => state.selected?.playerId === playerId && state.selected.path === item.path,
+  );
+  const guideLevel = useCharacterTree((state) =>
+    activeGuideLevel(
+      item.path,
+      state.selected?.playerId === playerId ? state.selected.path : null,
+      openFoldersOf(state.openFolders, playerId),
+    ),
+  );
   const current = useIsShownCharacter(item.id);
   const openCharacter = useOpenCharacter();
   const cut = useCharacterTree(
-    (state) => state.clipboard?.action === 'cut' && isInFolder(item.path, state.clipboard.path),
+    (state) =>
+      state.clipboard?.action === 'cut' &&
+      state.clipboard.playerId === playerId &&
+      isInFolder(item.path, state.clipboard.path),
   );
   const dropTarget = useCharacterTree(
     (state) =>
-      state.dropTarget?.playerId === me?.id &&
+      state.dropTarget?.playerId === playerId &&
       !!state.dropTarget?.folder &&
       isInFolder(item.path, state.dropTarget.folder),
   );
@@ -63,35 +84,34 @@ export function CharacterItem({
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuPosition | null>(null);
   const treeItemRef = useRef<HTMLDivElement>(null);
-  const pasteTarget = me && { playerId: me.id, folder: getTargetFolder(item) };
-  const canPasteHere = canManage && !!pasteTarget && canPaste(pasteTarget);
+  const pasteTarget = { playerId, folder: getTargetFolder(item) };
+  const canPasteHere = canManage && canPaste(pasteTarget);
   const hasMenu = canManage || !item.isFolder || !!onReveal;
 
   const openSheet = (preview = true) => openCharacter(item, { preview });
 
   const clipboard = (action: ClipboardAction) => {
-    if (!pasteTarget) return;
     if (action === 'paste') paste(pasteTarget);
-    else store.getState().setClipboard({ action, playerId: pasteTarget.playerId, path: item.path });
+    else store.getState().setClipboard({ action, playerId, path: item.path });
   };
 
   // Enter and Escape both end up here via blur.
   const commitRename = (value: string) => {
     setIsRenaming(false);
     const name = value.trim();
-    if (name && name !== item.name) rename.mutate({ path: item.path, name });
+    if (name && name !== item.name) rename.mutate({ path: item.path, name, playerId });
   };
 
   const handleClick = () => {
     if (onReveal && item.isFolder) return onReveal();
-    store.getState().select(item.path);
+    store.getState().select({ playerId, path: item.path });
     openSheet();
   };
 
   const handleContextMenu = (event: MouseEvent) => {
     event.preventDefault();
     if (!hasMenu) return;
-    store.getState().select(item.path);
+    store.getState().select({ playerId, path: item.path });
     setContextMenu({ x: event.clientX, y: event.clientY });
   };
 
@@ -120,6 +140,7 @@ export function CharacterItem({
   return (
     <>
       <TreeRow
+        activeGuideLevel={guideLevel}
         ref={treeItemRef}
         value={item.path}
         stickyLabel={item.name}
@@ -181,7 +202,7 @@ export function CharacterItem({
         canPaste={canPasteHere}
         onOpen={() => openSheet(false)}
         onCreate={(itemType, moduleId) =>
-          store.getState().beginCreate({ itemType, parentPath: item.path, moduleId })
+          store.getState().beginCreate({ itemType, parentPath: item.path, playerId, moduleId })
         }
         onClipboard={clipboard}
         onDelete={() => setDeleteDialogOpen(true)}
@@ -192,6 +213,7 @@ export function CharacterItem({
       <DeleteEntryDialog
         item={item}
         entries={entries.values()}
+        owner={ownerName === undefined ? undefined : { playerId, name: ownerName }}
         open={deleteDialogOpen}
         onOpenChange={setDeleteDialogOpen}
       />

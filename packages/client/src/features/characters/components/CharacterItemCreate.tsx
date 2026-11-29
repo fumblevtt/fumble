@@ -73,7 +73,7 @@ export function CharacterItemCreate({
       },
       {
         onSuccess: (entry) => {
-          if (!pending.playerId) store.getState().select(entry.path);
+          store.getState().select({ playerId: pending.playerId, path: entry.path });
           if (entry.id) tabs.getState().open('character', entry.id, { preview: false });
         },
         onSettled: () => store.getState().endCreate(),

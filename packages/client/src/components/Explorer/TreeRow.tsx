@@ -77,6 +77,7 @@ const useStyles = makeStyles({
   },
   activeGuide: {
     backgroundColor: tokens.colorNeutralForeground3,
+    opacity: 1,
   },
   twistie: {
     display: 'flex',

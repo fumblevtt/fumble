@@ -16,7 +16,7 @@ import {
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ContextMenu, type ContextMenuPosition } from '@client/components/Explorer/ContextMenu';
-import { isInFolder } from '@client/components/Explorer/paths';
+import { activeGuideLevel, isInFolder } from '@client/components/Explorer/paths';
 import { folderLabel, type TreeItemPosition } from '@client/components/Explorer/tree';
 import {
   focusAndSelectNameInput,
@@ -60,6 +60,9 @@ export function TokenItem({
   const tokensStore = useTokensStore();
   const open = useTokensState((state) => state.openFolders.includes(item.path));
   const selected = useTokensState((state) => state.selectedPath === item.path);
+  const guideLevel = useTokensState((state) =>
+    activeGuideLevel(item.path, state.selectedPath, state.openFolders),
+  );
   const dropTarget = useTokensState((state) =>
     state.dropFolder ? isInFolder(item.path, state.dropFolder) : false,
   );
@@ -103,6 +106,7 @@ export function TokenItem({
   return (
     <>
       <TreeRow
+        activeGuideLevel={guideLevel}
         ref={treeItemRef}
         value={item.path}
         stickyLabel={item.name}

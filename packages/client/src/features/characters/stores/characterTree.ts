@@ -7,17 +7,25 @@ import type { Clipboard } from '../utils/clipboard';
 
 export type DraggedEntry = TreeEntry & { playerId: string };
 export type DropTarget = { playerId: string; folder: string | null };
+export type TreeLocation = { playerId: string; path: string };
 
 export type PendingCreate = {
   itemType: 'character' | 'folder';
   parentPath: string | null;
-  playerId?: string;
+  playerId: string;
   moduleId?: string;
 };
 
+export const folderKey = (playerId: string, path: string) => `${playerId}${path}`;
+
+export const openFoldersOf = (openFolders: readonly string[], playerId: string) =>
+  openFolders.flatMap((key) =>
+    key.startsWith(`${playerId}/`) ? [key.slice(playerId.length)] : [],
+  );
+
 export type CharacterTreeState = {
   openFolders: string[];
-  selectedPath: string | null;
+  selected: TreeLocation | null;
   clipboard: Clipboard | null;
   pendingCreate: PendingCreate | null;
   dragged: DraggedEntry | null;
@@ -25,10 +33,9 @@ export type CharacterTreeState = {
   search: string;
 
   setOpenFolders: (update: (openFolders: ReadonlySet<string>) => Iterable<string>) => void;
-  openFolder: (folder: string) => void;
-  // Old paths stay open, so nothing collapses before the refetched tree has the new ones.
+  openFolder: (playerId: string, folder: string) => void;
   followPath: (playerId: string, from: string, to: string) => void;
-  select: (path: string | null) => void;
+  select: (selected: TreeLocation | null) => void;
   setClipboard: (clipboard: Clipboard | null) => void;
   beginCreate: (pending: PendingCreate) => void;
   endCreate: () => void;
@@ -42,7 +49,7 @@ function createCharacterTreeStore(roomId: string): StoreApi<CharacterTreeState> 
     persist(
       (set, get) => ({
         openFolders: [],
-        selectedPath: null,
+        selected: null,
         clipboard: null,
         pendingCreate: null,
         dragged: null,
@@ -51,24 +58,33 @@ function createCharacterTreeStore(roomId: string): StoreApi<CharacterTreeState> 
 
         setOpenFolders: (update) =>
           set((state) => ({ openFolders: [...new Set(update(new Set(state.openFolders)))] })),
-        openFolder: (folder) =>
-          get().setOpenFolders((open) => [...open, ...folderAncestry(folder)]),
+        openFolder: (playerId, folder) =>
+          get().setOpenFolders((open) => [
+            ...open,
+            ...folderAncestry(folder).map((path) => folderKey(playerId, path)),
+          ]),
         followPath: (playerId, from, to) => {
           const follow = (path: string) => followPath(path, from, to);
-          get().setOpenFolders((open) => [...open, ...[...open].map(follow)]);
+          get().setOpenFolders((open) => [
+            ...open,
+            ...openFoldersOf([...open], playerId).map((path) => folderKey(playerId, follow(path))),
+          ]);
           set((state) => ({
-            selectedPath: state.selectedPath && follow(state.selectedPath),
+            selected:
+              state.selected?.playerId === playerId
+                ? { playerId, path: follow(state.selected.path) }
+                : state.selected,
             clipboard:
               state.clipboard?.playerId === playerId
                 ? { ...state.clipboard, path: follow(state.clipboard.path) }
                 : state.clipboard,
           }));
         },
-        select: (selectedPath) => set({ selectedPath }),
+        select: (selected) => set({ selected }),
         setClipboard: (clipboard) => set({ clipboard }),
         beginCreate: (pendingCreate) => {
-          if (pendingCreate.parentPath && !pendingCreate.playerId) {
-            get().openFolder(pendingCreate.parentPath);
+          if (pendingCreate.parentPath) {
+            get().openFolder(pendingCreate.playerId, pendingCreate.parentPath);
           }
           set({ pendingCreate, search: '' });
         },
@@ -79,6 +95,8 @@ function createCharacterTreeStore(roomId: string): StoreApi<CharacterTreeState> 
       }),
       {
         name: `CHARACTER_TREE:${roomId}`,
+        version: 1,
+        migrate: () => ({ openFolders: [] }),
         partialize: (state) => ({ openFolders: state.openFolders }),
       },
     ),

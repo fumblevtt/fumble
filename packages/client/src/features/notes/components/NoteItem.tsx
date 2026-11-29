@@ -36,7 +36,7 @@ import {
   useRenameInputStyles,
 } from '@client/components/Explorer/TreeRow';
 import { folderLabel, type TreeItemPosition } from '@client/components/Explorer/tree';
-import { isInFolder } from '@client/components/Explorer/paths';
+import { activeGuideLevel, isInFolder } from '@client/components/Explorer/paths';
 
 const useStyles = makeStyles({
   name: {
@@ -70,6 +70,9 @@ export function NoteItem({ item, onReveal }: NoteItemProps) {
     return active?.kind === 'note' && active.id === item.id;
   });
   const selected = useNotesState((state) => state.selectedPath === item.path);
+  const guideLevel = useNotesState((state) =>
+    activeGuideLevel(item.path, state.selectedPath, state.openFolders),
+  );
   const dropTarget = useNotesState((state) =>
     state.dropFolder ? isInFolder(item.path, state.dropFolder) : false,
   );
@@ -151,6 +154,7 @@ export function NoteItem({ item, onReveal }: NoteItemProps) {
   return (
     <>
       <TreeRow
+        activeGuideLevel={guideLevel}
         ref={treeItemRef}
         value={item.path}
         stickyLabel={item.name}

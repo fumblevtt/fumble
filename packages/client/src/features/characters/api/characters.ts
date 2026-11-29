@@ -57,9 +57,9 @@ export function useCharacterMutations(roomId: string) {
   const { data: me } = usePlayerProfile(roomId);
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: queryKeys.room(roomId).characters });
-  const relocated = (from: string, to: string) => {
-    if (me) store.getState().followPath(me.id, from, to);
-    store.getState().select(to);
+  const relocated = (playerId: string, from: string, to: string) => {
+    store.getState().followPath(playerId, from, to);
+    store.getState().select({ playerId, path: to });
   };
 
   const create = useMutation({
@@ -86,8 +86,8 @@ export function useCharacterMutations(roomId: string) {
     mutationKey: keys.rename,
     mutationFn: async (body: { path: string; name: string; playerId?: string }) =>
       responseData(await charactersApi(roomId).rename.post(body)),
-    onSuccess: (entry, { path, playerId }) => {
-      if (!playerId || playerId === me?.id) relocated(path, entry.path);
+    onSuccess: (entry, { path, playerId = me?.id }) => {
+      if (playerId) relocated(playerId, path, entry.path);
     },
     onError: (error) => showError(i18n.t('characters.error.rename'), error),
     onSettled: refresh,
@@ -107,12 +107,11 @@ export function useCharacterMutations(roomId: string) {
       responseData(
         await charactersApi(roomId).move.post({ ...body, parentPath: parentPath ?? '/' }),
       ),
-    onSuccess: (entry, { path, parentPath, fromPlayerId, toPlayerId }) => {
-      const isMine = (playerId?: string) => !playerId || playerId === me?.id;
-      if (!isMine(toPlayerId)) return;
-      if (parentPath) store.getState().openFolder(parentPath);
-      if (isMine(fromPlayerId)) relocated(path, entry.path);
-      else store.getState().select(entry.path);
+    onSuccess: (entry, { path, parentPath, fromPlayerId = me?.id, toPlayerId = me?.id }) => {
+      if (!toPlayerId) return;
+      if (parentPath) store.getState().openFolder(toPlayerId, parentPath);
+      if (fromPlayerId === toPlayerId) relocated(toPlayerId, path, entry.path);
+      else store.getState().select({ playerId: toPlayerId, path: entry.path });
     },
     onError: (error) => showError(i18n.t('characters.error.move'), error),
     onSettled: refresh,
@@ -132,10 +131,10 @@ export function useCharacterMutations(roomId: string) {
       responseData(
         await charactersApi(roomId).copy.post({ ...body, parentPath: parentPath ?? '/' }),
       ),
-    onSuccess: (entry, { parentPath, toPlayerId }) => {
-      if (toPlayerId && toPlayerId !== me?.id) return;
-      if (parentPath) store.getState().openFolder(parentPath);
-      store.getState().select(entry.path);
+    onSuccess: (entry, { parentPath, toPlayerId = me?.id }) => {
+      if (!toPlayerId) return;
+      if (parentPath) store.getState().openFolder(toPlayerId, parentPath);
+      store.getState().select({ playerId: toPlayerId, path: entry.path });
     },
     onError: (error) => showError(i18n.t('characters.error.paste'), error),
     onSettled: refresh,
@@ -200,7 +199,7 @@ export function useImportCharacter(
     }: {
       file: File;
       parentPath: string | null;
-      playerId?: string;
+      playerId: string;
     }) => {
       const content = await readJsonFile(file);
       if (!isCharacterFile(content)) throw new Error(i18n.t('characters.error.unreadableFile'));
@@ -214,7 +213,7 @@ export function useImportCharacter(
       return create.mutateAsync({ name, parentPath, moduleId: content.module, data, playerId });
     },
     onSuccess: (entry, { playerId }) => {
-      if (!playerId) getCharacterTreeStore(roomId).getState().select(entry.path);
+      getCharacterTreeStore(roomId).getState().select({ playerId, path: entry.path });
       if (entry.id) tabs.getState().open('character', entry.id, { preview: false });
     },
     onError: (error) => showError(i18n.t('characters.error.import'), error),

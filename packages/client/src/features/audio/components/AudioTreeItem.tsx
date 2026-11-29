@@ -1,6 +1,6 @@
 import { ContextMenu, type ContextMenuPosition } from '@client/components/Explorer/ContextMenu';
 import { CopyLinkMenuItem } from '@client/components/Explorer/CopyLinkMenuItem';
-import { isInFolder } from '@client/components/Explorer/paths';
+import { activeGuideLevel, isInFolder } from '@client/components/Explorer/paths';
 import { folderLabel, type TreeItemPosition } from '@client/components/Explorer/tree';
 import {
   focusAndSelectNameInput,
@@ -90,6 +90,9 @@ export function AudioTreeItem({
   const audioTree = useAudioTreeStore();
   const open = useAudioTreeState((state) => state.openFolders.includes(item.path));
   const selected = useAudioTreeState((state) => state.selectedPath === item.path);
+  const guideLevel = useAudioTreeState((state) =>
+    activeGuideLevel(item.path, state.selectedPath, state.openFolders),
+  );
   const dropTarget = useAudioTreeState((state) =>
     state.dropFolder ? isInFolder(item.path, state.dropFolder) : false,
   );
@@ -134,6 +137,7 @@ export function AudioTreeItem({
   return (
     <>
       <TreeRow
+        activeGuideLevel={guideLevel}
         ref={treeItemRef}
         value={item.path}
         stickyLabel={item.name}
