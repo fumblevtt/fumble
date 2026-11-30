@@ -23,7 +23,7 @@ import { DRAWER_PANEL_DRAG_TYPE, DrawerPanelSidebar, SideDrawer } from './SideDr
 import { TabBar } from './TabBar';
 import { useSceneTabSync } from '@client/hooks/useSceneTabs';
 import { ConnectionBanner } from './ConnectionBanner';
-import type { CanvasView } from '@neo-excalidraw/canvas';
+import type { CanvasView } from '@drawback/canvas';
 import { useRingRgb, useUserRgb } from '@client/utils/userAppearance';
 import { useSearch } from '@tanstack/react-router';
 import { useRoomUsers } from '@client/api/room/useRoomUsers';

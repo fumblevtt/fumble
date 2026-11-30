@@ -1,5 +1,5 @@
 import { isToken, type TokenProps, type TokenRecord } from '@fumblevtt/shared';
-import { asAssetId, type ChangeSet } from '@neo-excalidraw/core';
+import { asAssetId, type ChangeSet } from '@drawback/core';
 import { TokenLibrary } from '@server/storage/token-library';
 import { BoardAssets } from './assets';
 import type { SceneHost } from './scene-host';

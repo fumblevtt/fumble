@@ -5,7 +5,7 @@ import {
   Permission,
   RolePermission,
 } from '@fumblevtt/shared';
-import type { JsonValue } from '@neo-excalidraw/core';
+import type { JsonValue } from '@drawback/core';
 import { getCurrentRole } from '@server/auth/role';
 import { PermissionService } from '@server/modules/permission/service';
 

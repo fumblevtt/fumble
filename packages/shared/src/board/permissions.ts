@@ -7,7 +7,7 @@ import type {
   JsonObject,
   JsonValue,
   PermissionResolver,
-} from '@neo-excalidraw/core';
+} from '@drawback/core';
 import { isRoomAdmin, Permission } from '../types/roles';
 import { IMAGE_TYPE_ID, isToken, ownerOf } from './elements';
 import { BOARD_LAYERS, BoardLayer } from './layers';

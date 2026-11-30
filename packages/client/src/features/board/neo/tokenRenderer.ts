@@ -1,7 +1,7 @@
 import { cropRegion } from '@client/utils/crop';
 import { initialsOf, readableTextColor } from '@client/utils/userAppearance';
 import { TOKEN_TYPE, type Rgb, type TokenRecord } from '@fumblevtt/shared';
-import { defineRenderer } from '@neo-excalidraw/canvas';
+import { defineRenderer } from '@drawback/canvas';
 
 const TOKEN_PIXELS = 256;
 

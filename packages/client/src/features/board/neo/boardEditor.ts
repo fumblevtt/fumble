@@ -12,14 +12,14 @@ import {
   Permission,
   readBoardActor,
 } from '@fumblevtt/shared';
-import { createEditor, type DocumentSnapshot, type Editor } from '@neo-excalidraw/core';
-import { registerDefaultFonts } from '@neo-excalidraw/fonts';
-import caveatLatin from '@neo-excalidraw/fonts/files/caveat-latin-wght-normal.woff2?url';
-import caveatLatinExt from '@neo-excalidraw/fonts/files/caveat-latin-ext-wght-normal.woff2?url';
-import interItalic from '@neo-excalidraw/fonts/files/inter-latin-wght-italic.woff2?url';
-import interExtItalic from '@neo-excalidraw/fonts/files/inter-latin-ext-wght-italic.woff2?url';
-import interLatin from '@neo-excalidraw/fonts/files/inter-latin-wght-normal.woff2?url';
-import interLatinExt from '@neo-excalidraw/fonts/files/inter-latin-ext-wght-normal.woff2?url';
+import { createEditor, type DocumentSnapshot, type Editor } from '@drawback/core';
+import { registerDefaultFonts } from '@drawback/fonts';
+import caveatLatin from '@drawback/fonts/files/caveat-latin-wght-normal.woff2?url';
+import caveatLatinExt from '@drawback/fonts/files/caveat-latin-ext-wght-normal.woff2?url';
+import interItalic from '@drawback/fonts/files/inter-latin-wght-italic.woff2?url';
+import interExtItalic from '@drawback/fonts/files/inter-latin-ext-wght-italic.woff2?url';
+import interLatin from '@drawback/fonts/files/inter-latin-wght-normal.woff2?url';
+import interLatinExt from '@drawback/fonts/files/inter-latin-ext-wght-normal.woff2?url';
 
 export type BoardEditor = Editor<typeof boardElements>;
 

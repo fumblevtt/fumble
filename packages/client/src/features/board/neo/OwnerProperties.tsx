@@ -2,7 +2,7 @@ import { useRoomUsers } from '@client/api/room/useRoomUsers';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { fullName, OWNER_KEY, ownerOf } from '@fumblevtt/shared';
 import { Field, Select } from '@fluentui/react-components';
-import type { PropertyEditorProps } from '@neo-excalidraw/ui';
+import type { PropertyEditorProps } from '@drawback/ui';
 import { useTranslation } from 'react-i18next';
 
 const NOBODY = '';

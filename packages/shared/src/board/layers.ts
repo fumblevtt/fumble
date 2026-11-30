@@ -4,7 +4,7 @@ import {
   createEditor,
   type DocumentSnapshot,
   type LayerId,
-} from '@neo-excalidraw/core';
+} from '@drawback/core';
 import { boardElements } from './elements';
 
 export const BoardLayer = {

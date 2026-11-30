@@ -1,7 +1,7 @@
 import { SceneHosts } from '@server/board/scene-host';
 import { treaty } from '@elysiajs/eden';
 import { BoardLayer, Permission, WebsocketEvents } from '@fumblevtt/shared';
-import { asElementId, type DocumentRecord, type DocumentSnapshot } from '@neo-excalidraw/core';
+import { asElementId, type DocumentRecord, type DocumentSnapshot } from '@drawback/core';
 import { PlayerAuthentication } from '@server/auth/player';
 import { STORAGE } from '@server/config/storage';
 import { BadRequestError } from '@server/exceptions';

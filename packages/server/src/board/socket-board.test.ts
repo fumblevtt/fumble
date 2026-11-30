@@ -16,7 +16,7 @@ import {
   type ChangeSet,
   type DocumentSnapshot,
   SETTINGS_ID,
-} from '@neo-excalidraw/core';
+} from '@drawback/core';
 import { PlayerAuthentication } from '@server/auth/player';
 import { PermissionService } from '@server/modules/permission/service';
 import { _clearRoomStateForTesting } from '@server/store/rooms';

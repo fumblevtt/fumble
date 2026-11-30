@@ -4,7 +4,7 @@ import type {
   DocumentSnapshot,
   InteractionPreviewEvent,
   PresenceState,
-} from '@neo-excalidraw/core';
+} from '@drawback/core';
 import type { AudioAction, AudioPlayback, UserActions } from '.';
 
 export type SocketError = { error: string };

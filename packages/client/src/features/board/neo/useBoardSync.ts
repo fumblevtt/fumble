@@ -1,7 +1,7 @@
 import { useRoomSocket } from '@client/api/socket/RoomSocketProvider';
 import { showToast } from '@client/components/Toast/toast.service';
 import { type BoardPresence, type BoardRejection, WebsocketEvents } from '@fumblevtt/shared';
-import type { ChangeSet, DocumentSnapshot } from '@neo-excalidraw/core';
+import type { ChangeSet, DocumentSnapshot } from '@drawback/core';
 import { useEffect, useEffectEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BoardEditor } from './boardEditor';

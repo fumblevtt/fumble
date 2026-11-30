@@ -1,6 +1,6 @@
 import { treaty } from '@elysiajs/eden';
 import { AccountPermission, BoardLayer, Permission } from '@fumblevtt/shared';
-import type { DocumentSnapshot } from '@neo-excalidraw/core';
+import type { DocumentSnapshot } from '@drawback/core';
 import { AccountAuthentication } from '@server/auth/account';
 import { InviteAuthentication } from '@server/auth/invite';
 import { PlayerAuthentication } from '@server/auth/player';

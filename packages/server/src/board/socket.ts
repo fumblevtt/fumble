@@ -1,5 +1,5 @@
 import { boardActorJson, RolePermission, WebsocketEvents } from '@fumblevtt/shared';
-import type { InteractionPreviewEvent, PresenceState } from '@neo-excalidraw/core';
+import type { InteractionPreviewEvent, PresenceState } from '@drawback/core';
 import { PermissionService } from '@server/modules/permission/service';
 import { TokenService } from '@server/modules/token/service';
 import type { AppSocket, SocketServer } from '@server/socket-server';

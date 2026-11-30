@@ -1,5 +1,5 @@
-import type { AnyEditor } from '@neo-excalidraw/core';
-import { defineOverlayRenderer } from '@neo-excalidraw/canvas';
+import type { AnyEditor } from '@drawback/core';
+import { defineOverlayRenderer } from '@drawback/canvas';
 
 export const PING_KIND = 'fumble.ping';
 const PING_DURATION = 1000;

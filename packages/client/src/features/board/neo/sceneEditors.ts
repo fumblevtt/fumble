@@ -1,4 +1,4 @@
-import type { DocumentSnapshot } from '@neo-excalidraw/core';
+import type { DocumentSnapshot } from '@drawback/core';
 import { type BoardEditor, createBoardEditor } from './boardEditor';
 
 const MAX_EDITORS = 5;

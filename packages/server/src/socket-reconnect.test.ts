@@ -1,6 +1,6 @@
 /** A client may reconnect before the server noticed the old connection closing. */
 import type { EmitEventMap, ListenEventMap } from '@fumblevtt/shared';
-import type { ChangeSet } from '@neo-excalidraw/core';
+import type { ChangeSet } from '@drawback/core';
 import { Permission, WebsocketEvents } from '@fumblevtt/shared';
 import { PlayerAuthentication } from '@server/auth/player';
 import { PermissionService } from '@server/modules/permission/service';

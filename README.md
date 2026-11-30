@@ -9,7 +9,7 @@
   only import the features they declare in [.oxlintrc.json](.oxlintrc.json), and files are imported
   directly rather than through barrel files.
 - The room workspace is composed in [App](packages/client/src/features/board/components/App.tsx).
-  The board runs on [neo-excalidraw](../neo-excalidraw), linked with `bun link` (build it with
+  The board runs on [drawback](../neo-excalidraw), linked with `bun link` (build it with
   `bun run build` there first). [BoardWorkspace](packages/client/src/features/board/components/BoardWorkspace.tsx)
   keeps one editor per recently shown scene ([sceneEditors](packages/client/src/features/board/neo/sceneEditors.ts));
   [useBoardSync](packages/client/src/features/board/neo/useBoardSync.ts) connects the shown one to the

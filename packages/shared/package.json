@@ -16,8 +16,8 @@
     "typecheck": "tsc -b tsconfig.json --checkers 4"
   },
   "dependencies": {
+    "@drawback/core": "link:@drawback/core",
     "@fumblevtt/sdk": "workspace:^",
-    "@neo-excalidraw/core": "link:@neo-excalidraw/core",
     "valibot": "^1.0.0"
   },
   "devDependencies": {

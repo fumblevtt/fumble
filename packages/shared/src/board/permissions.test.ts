@@ -5,7 +5,7 @@ import {
   createEditor,
   type ChangeOperation,
   type ElementId,
-} from '@neo-excalidraw/core';
+} from '@drawback/core';
 import { Permission } from '../types/roles';
 import { boardElements, OWNER_KEY, TOKEN_TYPE, tokenElement } from './elements';
 import { BOARD_LAYERS, BoardLayer, createSceneDocument } from './layers';

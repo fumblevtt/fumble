@@ -20,11 +20,11 @@
   },
   "dependencies": {
     "@codemirror/state": "^6.7.6",
+    "@drawback/core": "link:@drawback/core",
     "@elysiajs/jwt": "^1.4.2",
     "@elysiajs/server-timing": "^1.4.1",
     "@fumblevtt/sdk": "workspace:^",
     "@fumblevtt/shared": "workspace:^",
-    "@neo-excalidraw/core": "link:@neo-excalidraw/core",
     "@socket.io/bun-engine": "^0.1.2",
     "elysia": "^1.4.32",
     "fflate": "^0.8.3",

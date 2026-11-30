@@ -33,11 +33,11 @@
         "@fumblevtt/server": "workspace:^",
         "@fumblevtt/shared": "workspace:^",
         "@lezer/highlight": "^1.2.5",
-        "@neo-excalidraw/canvas": "link:@neo-excalidraw/canvas",
-        "@neo-excalidraw/core": "link:@neo-excalidraw/core",
-        "@neo-excalidraw/fonts": "link:@neo-excalidraw/fonts",
-        "@neo-excalidraw/react": "link:@neo-excalidraw/react",
-        "@neo-excalidraw/ui": "link:@neo-excalidraw/ui",
+        "@drawback/canvas": "link:@drawback/canvas",
+        "@drawback/core": "link:@drawback/core",
+        "@drawback/fonts": "link:@drawback/fonts",
+        "@drawback/react": "link:@drawback/react",
+        "@drawback/ui": "link:@drawback/ui",
         "@tailwindcss/vite": "^4.3.5",
         "@tanstack/db": "^1.0.0-rc.1.5",
         "@tanstack/query-core": "^5.107.1",
@@ -93,7 +93,7 @@
         "@elysiajs/server-timing": "^1.4.1",
         "@fumblevtt/sdk": "workspace:^",
         "@fumblevtt/shared": "workspace:^",
-        "@neo-excalidraw/core": "link:@neo-excalidraw/core",
+        "@drawback/core": "link:@drawback/core",
         "@socket.io/bun-engine": "^0.1.2",
         "elysia": "^1.4.32",
         "fflate": "^0.8.3",
@@ -113,7 +113,7 @@
       "version": "1.0.0",
       "dependencies": {
         "@fumblevtt/sdk": "workspace:^",
-        "@neo-excalidraw/core": "link:@neo-excalidraw/core",
+        "@drawback/core": "link:@drawback/core",
         "valibot": "^1.0.0",
       },
       "devDependencies": {
@@ -452,15 +452,15 @@
 
     "@napi-rs/wasm-runtime": ["@napi-rs/wasm-runtime@1.2.6", "", { "dependencies": { "@tybys/wasm-util": "^0.10.3" }, "peerDependencies": { "@emnapi/core": "^1.7.1 || 2.0.0-beta.2", "@emnapi/runtime": "^1.7.1 || 2.0.0-beta.2" } }, "sha512-mRyDmEw9/fCDXCGfL1sbgIw/GUK0PVxRW4YwgPN61F3LQ+fSyoBFarJVzgGyhF6kRzEQZ0FejDqm4WLXSeqQmw=="],
 
-    "@neo-excalidraw/canvas": ["@neo-excalidraw/canvas@link:@neo-excalidraw/canvas", {}],
+    "@drawback/canvas": ["@drawback/canvas@link:@drawback/canvas", {}],
 
-    "@neo-excalidraw/core": ["@neo-excalidraw/core@link:@neo-excalidraw/core", {}],
+    "@drawback/core": ["@drawback/core@link:@drawback/core", {}],
 
-    "@neo-excalidraw/fonts": ["@neo-excalidraw/fonts@link:@neo-excalidraw/fonts", {}],
+    "@drawback/fonts": ["@drawback/fonts@link:@drawback/fonts", {}],
 
-    "@neo-excalidraw/react": ["@neo-excalidraw/react@link:@neo-excalidraw/react", {}],
+    "@drawback/react": ["@drawback/react@link:@drawback/react", {}],
 
-    "@neo-excalidraw/ui": ["@neo-excalidraw/ui@link:@neo-excalidraw/ui", {}],
+    "@drawback/ui": ["@drawback/ui@link:@drawback/ui", {}],
 
     "@oxc-project/types": ["@oxc-project/types@0.156.0", "", {}, "sha512-1Duyg48TdJNdyhEB8Xn1L36bT9Pv6GUtlKjHxOys8xkaF/rQq3XJE+bAurSK/AgIz5mGFsb77cn9Pb20+WCScw=="],
 

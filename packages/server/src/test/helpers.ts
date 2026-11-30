@@ -17,7 +17,7 @@ import {
   createEditor,
   type DocumentRecord,
   type ElementRecord,
-} from '@neo-excalidraw/core';
+} from '@drawback/core';
 import { STORAGE } from '@server/config/storage';
 import { db, initializeDatabase } from '@server/db/client';
 import { registerSocketHandlers, socketServerRef } from '@server/socket';

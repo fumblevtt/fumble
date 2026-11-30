@@ -4,7 +4,7 @@ import { useAudioEngine } from '@client/features/audio/hooks/useRoomAudio';
 import { useSceneTabs } from '@client/hooks/useSceneTabs';
 import { useTabsStore } from '@client/stores/tabs';
 import { parseAppLink, parseElementLink, WebsocketEvents } from '@fumblevtt/shared';
-import { asElementId } from '@neo-excalidraw/core';
+import { asElementId } from '@drawback/core';
 import { useEffect, useEffectEvent, useRef } from 'react';
 import type { BoardEditor } from './boardEditor';
 

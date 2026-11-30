@@ -17,7 +17,7 @@ import {
   type DocumentSnapshot,
   type Editor,
   FILE_FORMAT,
-} from '@neo-excalidraw/core';
+} from '@drawback/core';
 import { SceneService } from '@server/modules/scene/service';
 import type { AppSocket } from '@server/socket-server';
 import { SocketStore } from '@server/store/socket';

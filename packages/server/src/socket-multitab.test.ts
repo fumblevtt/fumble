@@ -1,6 +1,6 @@
 import type { EmitEventMap, ListenEventMap } from '@fumblevtt/shared';
 import { BoardLayer, Permission, WebsocketEvents } from '@fumblevtt/shared';
-import { asElementId, type ChangeSet } from '@neo-excalidraw/core';
+import { asElementId, type ChangeSet } from '@drawback/core';
 import { SceneHosts } from '@server/board/scene-host';
 import { accessCookieName, PlayerAuthentication } from '@server/auth/player';
 import { PermissionService } from '@server/modules/permission/service';

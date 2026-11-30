@@ -4,7 +4,7 @@ import { showToast } from '@client/components/Toast/toast.service';
 import { PLAYER_TOKEN_DRAG_TYPE, TOKEN_DRAG_TYPE } from '@client/features/tokens/utils/tokenImage';
 import { type TokenPlayer, usePlayerTokens } from '@client/features/tokens/hooks/usePlayerTokens';
 import { GRID_SIZE, OWNER_KEY, TOKEN_TYPE, type TokenLibraryEntry } from '@fumblevtt/shared';
-import type { CanvasView } from '@neo-excalidraw/canvas';
+import type { CanvasView } from '@drawback/canvas';
 import { useEffectEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BoardEditor } from '../neo/boardEditor';

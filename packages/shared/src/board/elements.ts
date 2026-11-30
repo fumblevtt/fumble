@@ -1,4 +1,4 @@
-import { defineElement, type ElementRecord } from '@neo-excalidraw/core';
+import { defineElement, type ElementRecord } from '@drawback/core';
 import * as v from 'valibot';
 
 export const TOKEN_TYPE = 'fumble.token';
@@ -25,7 +25,7 @@ export const tokenPropsSchema = v.object({
 export type TokenProps = v.InferOutput<typeof tokenPropsSchema>;
 export type TokenRecord = ElementRecord<typeof TOKEN_TYPE, TokenProps>;
 
-declare module '@neo-excalidraw/core' {
+declare module '@drawback/core' {
   interface ElementTypes {
     'fumble.token': TokenProps;
   }
