@@ -1,6 +1,6 @@
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { showToast } from '@client/components/Toast/toast.service';
-import i18n from '@client/lib/i18n';
+import i18n, { LANGUAGES } from '@client/lib/i18n';
 import { useResolvedTheme, useThemeStore } from '@client/stores/theme';
 import { isRoomAdmin, TOKEN_TYPE } from '@fumblevtt/shared';
 import type { CanvasView } from '@drawback/canvas';
@@ -30,7 +30,7 @@ const OWNED_TYPES = [
   'core.text',
   'core.image',
 ];
-const PLAYER_HIDDEN = ['menu:open', 'menu:save', 'menu:saveBundle', 'menu:reset', 'menu:canvas'];
+const PLAYER_HIDDEN = ['mainMenu', 'layers', 'grid'];
 
 export const elementLink = (roomId: string, sceneId: string, elementId: string) => {
   const url = new URL(`/room/${roomId}/scene/${sceneId}`, window.location.origin);
@@ -80,7 +80,7 @@ export function Board({
   onDrop?: (event: React.DragEvent) => void;
 }) {
   const roomId = useRoomId();
-  const { t } = useTranslation();
+  const { t, i18n: translation } = useTranslation();
   const theme = useResolvedTheme();
   const setTheme = useThemeStore((state) => state.setTheme);
   const [registry] = useState(() =>
@@ -100,8 +100,9 @@ export function Board({
   const onPointerDown = (event: React.PointerEvent) => {
     cancelPress();
     if (event.button !== 0 || !PING_TOOLS.has(editor.tools.active())) return;
-    const root = view.current?.root.getBoundingClientRect();
-    if (!root) return;
+    const canvasRoot = view.current?.root;
+    if (!canvasRoot || !(event.target instanceof Node) || !canvasRoot.contains(event.target)) return;
+    const root = canvasRoot.getBoundingClientRect();
     const screen = { x: event.clientX - root.left, y: event.clientY - root.top };
     const timer = window.setTimeout(() => {
       press.current = null;
@@ -133,6 +134,11 @@ export function Board({
         editor={editor}
         theme={theme}
         onThemeChange={setTheme}
+        locale={translation.resolvedLanguage ?? 'en-US'}
+        onLocaleChange={(locale) => {
+          const picked = LANGUAGES.find((language) => language.startsWith(locale));
+          if (picked) void translation.changeLanguage(picked);
+        }}
         registry={registry}
         hidden={isRoomAdmin(role) ?  [] : PLAYER_HIDDEN}
         canvas={{ renderers, overlayRenderers: [pingRenderer] }}
