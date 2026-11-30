@@ -31,7 +31,6 @@ const OWNED_TYPES = [
   'core.image',
 ];
 const PLAYER_HIDDEN = ['menu:open', 'menu:save', 'menu:saveBundle', 'menu:reset', 'menu:canvas'];
-const ADMIN_HIDDEN = ['menu:open', 'menu:save', 'menu:saveBundle', 'menu:reset', 'layers:add'];
 
 export const elementLink = (roomId: string, sceneId: string, elementId: string) => {
   const url = new URL(`/room/${roomId}/scene/${sceneId}`, window.location.origin);
@@ -135,7 +134,7 @@ export function Board({
         theme={theme}
         onThemeChange={setTheme}
         registry={registry}
-        hidden={isRoomAdmin(role) ? ADMIN_HIDDEN : PLAYER_HIDDEN}
+        hidden={isRoomAdmin(role) ?  [] : PLAYER_HIDDEN}
         canvas={{ renderers, overlayRenderers: [pingRenderer] }}
         minimapRenderers={renderers}
         slots={{ topRight: <RenderTopRightUI roomId={roomId} /> }}
