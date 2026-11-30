@@ -26,11 +26,11 @@ const OWNER_EDIT_DENIED = [
   'core.lock',
   'core.manage-permissions',
 ] as const;
+// Admins may hide and lock the fixed layers (`core.lock`), but not rename, delete or reorder them.
 const ADMIN_LAYER_DENIED = [
   'core.manage-layers',
   'core.delete',
   'core.reorder',
-  'core.lock',
   'core.edit.data',
   'core.manage-permissions',
 ] as const;

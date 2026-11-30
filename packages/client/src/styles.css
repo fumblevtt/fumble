@@ -16,7 +16,9 @@
   --nx-color-text: var(--colorNeutralForeground1);
   --nx-color-text-muted: var(--colorNeutralForeground3);
   --nx-color-primary: var(--colorBrandBackground);
+  --nx-color-primary-hover: var(--colorBrandBackgroundHover);
   --nx-color-primary-soft: var(--colorBrandBackground2);
+  --nx-color-primary-soft-hover: var(--colorBrandBackground2Hover);
   --nx-color-on-primary: var(--colorNeutralForegroundOnBrand);
   --nx-color-border: var(--colorNeutralStroke2);
   --nx-color-danger: var(--colorPaletteRedForeground1);

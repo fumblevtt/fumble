@@ -113,6 +113,14 @@ describe('fumblePermissionResolver', () => {
     ).toBe(false);
   });
 
+  test('admins hide and lock the fixed layers; players cannot', () => {
+    const { editor } = board();
+    for (const layer of [BoardLayer.Background, BoardLayer.GM, BoardLayer.Token]) {
+      expect(editor.permissions.canAs(boardActorJson(gm), 'core.lock', { layer })).toBe(true);
+      expect(editor.permissions.canAs(boardActorJson(player), 'core.lock', { layer })).toBe(false);
+    }
+  });
+
   test('the GM layer is invisible to everyone else', () => {
     const { editor, rect, create } = board();
     const secret = rect(BoardLayer.GM);

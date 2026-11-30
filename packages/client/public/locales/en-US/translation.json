@@ -86,7 +86,6 @@
   "board.loadFailed": "The scene could not be loaded",
   "board.notAllowed": "Not allowed",
   "board.onlinePlayers": "Online players",
-  "board.owner.nobody": "Nobody",
   "board.save.failed": "Unable to save the scene",
   "board.save.saved": "Scene saved",
   "board.sidebar.leaveRoom": "Leave room",

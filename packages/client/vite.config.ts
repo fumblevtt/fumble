@@ -3,7 +3,7 @@ import tanstackRouter from '@tanstack/router-plugin/vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 import { TLSSocket } from 'node:tls';
-import { defineConfig, type ProxyOptions } from 'vite';
+import { defaultClientConditions, defineConfig, type ProxyOptions } from 'vite';
 import svgr from 'vite-plugin-svgr';
 
 const serverUrl = `http://localhost:${process.env.SERVER_PORT ?? '8000'}`;
@@ -52,6 +52,9 @@ export default defineConfig({
     },
   },
   resolve: {
+    // Linked workspace packages (drawback) are compiled from source, so their dist builds
+    // can never be stale.
+    conditions: ['source', ...defaultClientConditions],
     dedupe: ['react', 'react-dom'],
     alias: {
       '@client/': `${path.resolve(import.meta.dirname, './src')}/`,
