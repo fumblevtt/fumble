@@ -358,3 +358,29 @@ test('grid snapping follows the grid toggle', async ({ browser }) => {
   await gm.page.getByTestId('grid-toggle').click();
   expect(await active()).toBe(true);
 });
+
+test('the viewport survives a reload', async ({ browser }) => {
+  const gm = await gamemaster(browser);
+  const viewport = () =>
+    gm.page.evaluate(() => {
+      const board = Reflect.get(window, '__fumbleBoard') as {
+        viewport: { get(): { x: number; y: number; zoom: number } };
+      };
+      const { x, y, zoom } = board.viewport.get();
+      return { x: Math.round(x), y: Math.round(y), zoom: Math.round(zoom * 100) };
+    });
+  const canvas = gm.page.locator('.fumble-board canvas').first();
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error('canvas missing');
+  await gm.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await gm.page.mouse.wheel(300, 200);
+  await gm.page.keyboard.down('Control');
+  await gm.page.mouse.wheel(0, -300);
+  await gm.page.keyboard.up('Control');
+  await gm.page.waitForTimeout(500);
+  const before = await viewport();
+  expect(before.zoom).not.toBe(100);
+
+  await openBoard(gm.page, gm.roomId);
+  await expect.poll(viewport).toEqual(before);
+});

@@ -279,6 +279,7 @@ export function BoardWorkspace() {
                     pingColor={ownColor}
                     onMount={(mounted) => {
                       view.current = mounted;
+                      editors.restoreViewport(sceneId);
                       setMountedSceneId(sceneId);
                     }}
                     onDragOver={isAdmin ? tokenPlacement.onTokenDragOver : undefined}
