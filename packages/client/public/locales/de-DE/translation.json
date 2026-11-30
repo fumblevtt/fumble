@@ -81,8 +81,6 @@
   "auth.setup.wrongCode": "Falscher Setup-Code.",
   "board.connection.lost": "Verbindung unterbrochen.",
   "board.connection.reconnecting": "Verbindung wird wiederhergestellt…",
-  "board.link.copied": "Link kopiert",
-  "board.link.copy": "Elementlink kopieren",
   "board.loadFailed": "Die Szene konnte nicht geladen werden",
   "board.notAllowed": "Nicht erlaubt",
   "board.onlinePlayers": "Spieler online",

@@ -42,6 +42,8 @@ export function OwnerProperties({ editor, elements }: PropertyEditorProps) {
         size={32}
         role="radiogroup"
         aria-label={t('board.stats.owner')}
+        // Room for the owner's ring, so selecting an owner does not overflow the panel.
+        style={{ padding: 4 }}
       >
         {users.map((user) => {
           const isOwner = user.id === owner;

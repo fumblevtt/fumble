@@ -18,7 +18,6 @@ import { fontFiles } from '@drawback/fonts/assets';
 
 export type BoardEditor = Editor<typeof boardElements>;
 
-
 const MOVE_TOOLS: ReadonlySet<string> = new Set(['core.select', 'core.hand', 'core.laser']);
 const ADMIN_TOOLS: ReadonlySet<string> = new Set(['core.image']);
 const LAYER_SHORTCUTS = [

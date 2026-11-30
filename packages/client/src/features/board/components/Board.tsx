@@ -1,14 +1,13 @@
 import { useRoomId } from '@client/components/Room/RoomContext';
-import { showToast } from '@client/components/Toast/toast.service';
-import i18n, { LANGUAGES } from '@client/lib/i18n';
+import { LANGUAGES } from '@client/lib/i18n';
 import { useResolvedTheme, useThemeStore } from '@client/stores/theme';
-import { isRoomAdmin, TOKEN_TYPE } from '@fumblevtt/shared';
+import { isRoomAdmin, parseElementLink, TOKEN_TYPE } from '@fumblevtt/shared';
 import type { CanvasView } from '@drawback/canvas';
 import type { Rgb } from '@fumblevtt/shared';
 import { createUiRegistry, DefaultEditor } from '@drawback/ui';
 import '@drawback/ui/styles.css';
 import { PersonCircleRegular } from '@fluentui/react-icons';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BoardEditor } from '../neo/boardEditor';
 import { OwnerProperties } from '../neo/OwnerProperties';
@@ -38,23 +37,10 @@ export const elementLink = (roomId: string, sceneId: string, elementId: string) 
   return url.toString();
 };
 
-function createBoardRegistry(roomId: string, sceneId: string, copied: () => void) {
+function createBoardRegistry() {
   const registry = createUiRegistry();
   for (const type of OWNED_TYPES) registry.propertyEditors.register(type, OwnerProperties);
   registry.icons.register('token', ({ size }) => <PersonCircleRegular fontSize={size} />);
-  registry.contextMenu.register({
-    id: 'fumble.copyElementLink',
-    group: 'edit',
-    order: 900,
-    label: () => i18n.t('board.link.copy'),
-    when: (context) => context.element !== undefined,
-    run: (context) => {
-      if (!context.element) return;
-      void navigator.clipboard
-        .writeText(elementLink(roomId, sceneId, context.element.id))
-        .then(copied);
-    },
-  });
   return registry;
 }
 
@@ -80,14 +66,24 @@ export function Board({
   onDrop?: (event: React.DragEvent) => void;
 }) {
   const roomId = useRoomId();
-  const { t, i18n: translation } = useTranslation();
+  const { i18n: translation } = useTranslation();
   const theme = useResolvedTheme();
   const setTheme = useThemeStore((state) => state.setTheme);
-  const [registry] = useState(() =>
-    createBoardRegistry(roomId, sceneId, () =>
-      showToast({ intent: 'success', title: t('board.link.copied') }),
-    ),
-  );
+  const [registry] = useState(createBoardRegistry);
+
+  // "Copy link to object" and link badges use Fumble's scene links.
+  useEffect(() => {
+    editor.links.setElementLinks({
+      toUrl: (id) => elementLink(roomId, sceneId, id),
+      parse: (url) => {
+        const target = parseElementLink(url);
+        return target?.roomId === roomId && target.sceneId === sceneId
+          ? target.elementId
+          : undefined;
+      },
+    });
+    return () => editor.links.setElementLinks(undefined);
+  }, [editor, roomId, sceneId]);
   const [renderers] = useState(() => [createTokenRenderer(ringRgb)]);
   const view = useRef<CanvasView | undefined>(undefined);
   const press = useRef<{ timer: number; x: number; y: number } | null>(null);
@@ -101,7 +97,8 @@ export function Board({
     cancelPress();
     if (event.button !== 0 || !PING_TOOLS.has(editor.tools.active())) return;
     const canvasRoot = view.current?.root;
-    if (!canvasRoot || !(event.target instanceof Node) || !canvasRoot.contains(event.target)) return;
+    if (!canvasRoot || !(event.target instanceof Node) || !canvasRoot.contains(event.target))
+      return;
     const root = canvasRoot.getBoundingClientRect();
     const screen = { x: event.clientX - root.left, y: event.clientY - root.top };
     const timer = window.setTimeout(() => {
@@ -140,7 +137,7 @@ export function Board({
           if (picked) void translation.changeLanguage(picked);
         }}
         registry={registry}
-        hidden={isRoomAdmin(role) ?  [] : PLAYER_HIDDEN}
+        hidden={isRoomAdmin(role) ? [] : PLAYER_HIDDEN}
         canvas={{ renderers, overlayRenderers: [pingRenderer] }}
         minimapRenderers={renderers}
         slots={{ topRight: <RenderTopRightUI roomId={roomId} /> }}

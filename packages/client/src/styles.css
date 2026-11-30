@@ -29,3 +29,11 @@
   --nx-radius-small: var(--borderRadiusMedium);
   --nx-font-ui: var(--fontFamilyBase);
 }
+
+/* The properties panel fills the side column instead of growing with its content (not in the
+   compact layout, where it is a bottom sheet). */
+@container nx-editor (min-width: 641px) {
+  .fumble-board .nx-editor .nx-properties {
+    height: 100%;
+  }
+}
