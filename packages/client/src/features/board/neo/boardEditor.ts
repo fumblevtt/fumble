@@ -14,27 +14,10 @@ import {
 } from '@fumblevtt/shared';
 import { createEditor, type DocumentSnapshot, type Editor } from '@drawback/core';
 import { registerDefaultFonts } from '@drawback/fonts';
-import architectsDaughterLatin from '@drawback/fonts/files/architects-daughter-latin-400-normal.woff2?url';
-import architectsDaughterLatinExt from '@drawback/fonts/files/architects-daughter-latin-ext-400-normal.woff2?url';
-import inconsolataLatin from '@drawback/fonts/files/inconsolata-latin-wght-normal.woff2?url';
-import inconsolataLatinExt from '@drawback/fonts/files/inconsolata-latin-ext-wght-normal.woff2?url';
-import interItalic from '@drawback/fonts/files/inter-latin-wght-italic.woff2?url';
-import interExtItalic from '@drawback/fonts/files/inter-latin-ext-wght-italic.woff2?url';
-import interLatin from '@drawback/fonts/files/inter-latin-wght-normal.woff2?url';
-import interLatinExt from '@drawback/fonts/files/inter-latin-ext-wght-normal.woff2?url';
+import { fontFiles } from '@drawback/fonts/assets';
 
 export type BoardEditor = Editor<typeof boardElements>;
 
-const FONT_FILES = {
-  'architects-daughter-latin-400-normal.woff2': architectsDaughterLatin,
-  'architects-daughter-latin-ext-400-normal.woff2': architectsDaughterLatinExt,
-  'inconsolata-latin-wght-normal.woff2': inconsolataLatin,
-  'inconsolata-latin-ext-wght-normal.woff2': inconsolataLatinExt,
-  'inter-latin-wght-italic.woff2': interItalic,
-  'inter-latin-ext-wght-italic.woff2': interExtItalic,
-  'inter-latin-wght-normal.woff2': interLatin,
-  'inter-latin-ext-wght-normal.woff2': interLatinExt,
-};
 
 const MOVE_TOOLS: ReadonlySet<string> = new Set(['core.select', 'core.hand', 'core.laser']);
 const ADMIN_TOOLS: ReadonlySet<string> = new Set(['core.image']);
@@ -46,7 +29,7 @@ const LAYER_SHORTCUTS = [
 
 export function createBoardEditor(roomId: string, document: DocumentSnapshot): BoardEditor {
   const editor = createEditor({ elements: boardElements, document });
-  registerDefaultFonts(editor, { files: FONT_FILES });
+  registerDefaultFonts(editor, { files: fontFiles });
   editor.permissions.setResolver(fumblePermissionResolver);
   editor.transactions.onBeforeCommit(fumbleCommitRules);
   editor.assets.configure({
