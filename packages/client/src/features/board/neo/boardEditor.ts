@@ -14,8 +14,10 @@ import {
 } from '@fumblevtt/shared';
 import { createEditor, type DocumentSnapshot, type Editor } from '@drawback/core';
 import { registerDefaultFonts } from '@drawback/fonts';
-import caveatLatin from '@drawback/fonts/files/caveat-latin-wght-normal.woff2?url';
-import caveatLatinExt from '@drawback/fonts/files/caveat-latin-ext-wght-normal.woff2?url';
+import architectsDaughterLatin from '@drawback/fonts/files/architects-daughter-latin-400-normal.woff2?url';
+import architectsDaughterLatinExt from '@drawback/fonts/files/architects-daughter-latin-ext-400-normal.woff2?url';
+import inconsolataLatin from '@drawback/fonts/files/inconsolata-latin-wght-normal.woff2?url';
+import inconsolataLatinExt from '@drawback/fonts/files/inconsolata-latin-ext-wght-normal.woff2?url';
 import interItalic from '@drawback/fonts/files/inter-latin-wght-italic.woff2?url';
 import interExtItalic from '@drawback/fonts/files/inter-latin-ext-wght-italic.woff2?url';
 import interLatin from '@drawback/fonts/files/inter-latin-wght-normal.woff2?url';
@@ -24,8 +26,10 @@ import interLatinExt from '@drawback/fonts/files/inter-latin-ext-wght-normal.wof
 export type BoardEditor = Editor<typeof boardElements>;
 
 const FONT_FILES = {
-  'caveat-latin-wght-normal.woff2': caveatLatin,
-  'caveat-latin-ext-wght-normal.woff2': caveatLatinExt,
+  'architects-daughter-latin-400-normal.woff2': architectsDaughterLatin,
+  'architects-daughter-latin-ext-400-normal.woff2': architectsDaughterLatinExt,
+  'inconsolata-latin-wght-normal.woff2': inconsolataLatin,
+  'inconsolata-latin-ext-wght-normal.woff2': inconsolataLatinExt,
   'inter-latin-wght-italic.woff2': interItalic,
   'inter-latin-ext-wght-italic.woff2': interExtItalic,
   'inter-latin-wght-normal.woff2': interLatin,
