@@ -2,6 +2,7 @@ import { boardActorJson, RolePermission, WebsocketEvents } from '@fumblevtt/shar
 import type { InteractionPreviewEvent, PresenceState } from '@drawback/core';
 import { PermissionService } from '@server/modules/permission/service';
 import { TokenService } from '@server/modules/token/service';
+import { SocketStore } from '@server/store/socket';
 import type { AppSocket, SocketServer } from '@server/socket-server';
 import { boardActorOf } from './actor';
 import { hideLinks } from './links';
@@ -20,6 +21,9 @@ const isPreview = (value: unknown): value is InteractionPreviewEvent =>
 
 const PRESENCE_FIELDS = ['name', 'color', 'cursor', 'laser'] as const;
 const POINTER_FIELDS: ReadonlySet<string> = new Set(['cursor', 'laser']);
+
+const ownSocketIds = (roomId: string, userId: string) =>
+  SocketStore.getSockets({ userId, roomId }).map((socket) => socket.id);
 
 function presenceOf(value: unknown, canPoint: boolean): Partial<PresenceState> | null {
   if (!isObject(value)) return null;
@@ -44,6 +48,7 @@ export function leaveBoard(socket: AppSocket, sceneId: string) {
   socket.data.presence = undefined;
   socket
     .to(sceneId)
+    .except(ownSocketIds(roomId, userId))
     .emit(WebsocketEvents.BOARD_PRESENCE, { peerId: socket.id, userId, state: null });
   SceneHosts.release(roomId, sceneId);
 }
@@ -94,7 +99,10 @@ export function registerBoardHandlers(server: SocketServer, socket: AppSocket) {
       );
       if (!state) return;
       socket.data.presence = { ...socket.data.presence, ...state };
-      socket.to(sceneId).emit(WebsocketEvents.BOARD_PRESENCE, { peerId: socket.id, userId, state });
+      socket
+        .to(sceneId)
+        .except(ownSocketIds(roomId, userId))
+        .emit(WebsocketEvents.BOARD_PRESENCE, { peerId: socket.id, userId, state });
     }),
   );
 
@@ -117,7 +125,7 @@ export function registerBoardHandlers(server: SocketServer, socket: AppSocket) {
       const host = currentHost();
       callback?.(host ? host.snapshotFor(boardActorOf(profile)) : null);
       for (const other of host?.sockets() ?? []) {
-        if (other.id === socket.id || !other.data.presence) continue;
+        if (other.data.profile.userId === userId || !other.data.presence) continue;
         const { laser: _laser, ...cached } = other.data.presence;
         const state = presenceOf(
           cached,

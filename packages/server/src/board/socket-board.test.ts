@@ -315,6 +315,18 @@ describe('presence, previews and pings', () => {
     });
   });
 
+  test('presence never reaches the other tabs of its sender', async () => {
+    const gm = await join(Permission.Gamemaster, gmId);
+    const otherTab = await join(Permission.Gamemaster, gmId);
+    const player = await join(Permission.Player);
+    const own = collect<BoardPresence>(otherTab.client, WebsocketEvents.BOARD_PRESENCE);
+    const presence = waitFor<BoardPresence>(player.client, WebsocketEvents.BOARD_PRESENCE);
+    gm.client.emit(WebsocketEvents.BOARD_PRESENCE, { cursor: { x: 1, y: 2 } });
+    await presence;
+    await resync(otherTab);
+    expect(own).toEqual([]);
+  });
+
   test('a leaving peer clears its presence for the others', async () => {
     const gm = await join(Permission.Gamemaster, gmId);
     const player = await join(Permission.Player);
