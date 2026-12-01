@@ -32,6 +32,7 @@ import {
   Link20Regular,
   MoreHorizontal20Regular,
 } from '@fluentui/react-icons';
+import type { Transaction } from '@tanstack/db';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -48,7 +49,7 @@ const PREVIEW_HEIGHT = '200px';
 
 export interface RoomCardProps {
   room: RoomListItemDTO;
-  onDelete: (roomId: string) => void;
+  onDelete: (roomId: string) => Transaction;
   creatorName?: string | null;
 }
 
@@ -264,7 +265,15 @@ export function RoomCard({ room, onDelete, creatorName }: RoomCardProps) {
                 appearance="primary"
                 onClick={() => {
                   setDeleteDialogOpen(false);
-                  onDelete(room.id);
+                  onDelete(room.id)
+                    .when('settled')
+                    .catch((error: unknown) =>
+                      showToast({
+                        intent: 'error',
+                        title: t('roomCard.deleteFailed'),
+                        text: error instanceof Error ? error.message : undefined,
+                      }),
+                    );
                 }}
               >
                 {t('common.delete')}

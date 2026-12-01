@@ -5,8 +5,12 @@ import { queryClient } from '@client/lib/queryClient';
 import { createCollection, createOptimisticAction } from '@tanstack/db';
 import { queryCollectionOptions } from '@tanstack/query-db-collection';
 
-const deleteRooms = (ids: string[]) =>
-  Promise.all(ids.map((id) => accountClient.account.rooms({ id }).delete()));
+const deleteRooms = async (ids: string[]) => {
+  const responses = await Promise.all(
+    ids.map((id) => accountClient.account.rooms({ id }).delete()),
+  );
+  for (const { error } of responses) if (error) throw apiError(error);
+};
 
 export const roomsCollection = createCollection(
   queryCollectionOptions({
@@ -20,8 +24,10 @@ export const roomsCollection = createCollection(
     queryClient,
     getKey: (item) => item.id,
 
-    onDelete: async ({ transaction }) => {
-      await deleteRooms(transaction.mutations.map((mutation) => mutation.original.id));
+    onDelete: async ({ transaction, collection }) => {
+      const ids = transaction.mutations.map((mutation) => mutation.original.id);
+      await deleteRooms(ids);
+      await collection.utils.writeDelete(ids);
       await queryClient.invalidateQueries({ queryKey: queryKeys.admin.rooms });
     },
   }),
@@ -39,8 +45,10 @@ export const allRoomsCollection = createCollection(
     queryClient,
     getKey: (item) => item.id,
 
-    onDelete: async ({ transaction }) => {
-      await deleteRooms(transaction.mutations.map((mutation) => mutation.original.id));
+    onDelete: async ({ transaction, collection }) => {
+      const ids = transaction.mutations.map((mutation) => mutation.original.id);
+      await deleteRooms(ids);
+      await collection.utils.writeDelete(ids);
       await queryClient.invalidateQueries({ queryKey: queryKeys.account.rooms });
     },
   }),

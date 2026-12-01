@@ -416,6 +416,7 @@
   "roomCard.nextGame": "Nächstes Spiel: {{date}}",
   "roomCard.open": "{{name}} öffnen",
   "roomCard.resetInviteLink": "Neuer Einladungslink",
+  "roomCard.deleteFailed": "Der Raum konnte nicht gelöscht werden",
   "roomCard.scheduleFailed": "Das nächste Spiel konnte nicht geplant werden",
   "roomCard.scheduleNextGame": "Nächstes Spiel planen",
   "roomManagement.title": "Raumverwaltung",
