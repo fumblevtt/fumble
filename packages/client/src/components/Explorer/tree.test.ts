@@ -3,33 +3,38 @@ import {
   fileSafeName,
   folderLabel,
   getStickyFolders,
-  searchTreeItems,
+  filterTreeItems,
   STICKY_ROW_HEIGHT,
   type StickyTreeItem,
   uniqueName,
 } from './tree';
 
-const entry = (path: string, isFolder = false) => ({
-  name: path.split('/').at(-1) ?? '',
-  path,
-  isFolder,
-});
+describe('filterTreeItems', () => {
+  const node = (path: string, isFolder = false) => ({
+    id: isFolder ? null : path,
+    path,
+    parentPath: path.slice(0, path.lastIndexOf('/')) || null,
+    name: path.split('/').at(-1) ?? '',
+    isFolder,
+    updatedAt: 0,
+  });
 
-describe('searchTreeItems', () => {
-  test('finds items and folders at any depth by name, folders first, as a flat list', () => {
+  test('keeps matches at any depth with their ancestor folders', () => {
     const items = [
-      entry('/Lore', true),
-      entry('/Lore/Gods', true),
-      entry('/Lore/Gods/Goblin King'),
-      entry('/Goblin'),
-      entry('/Goblins', true),
-      entry('/Orc'),
+      node('/Lore', true),
+      node('/Lore/Gods', true),
+      node('/Lore/Gods/Goblin King'),
+      node('/Lore/Places', true),
+      node('/Goblin'),
+      node('/Orc'),
     ];
-    expect(searchTreeItems(items, ' gob ')).toEqual([
-      { ...entry('/Goblins', true), level: 1, siblingPos: 1, siblingCount: 3 },
-      { ...entry('/Goblin'), level: 1, siblingPos: 2, siblingCount: 3 },
-      { ...entry('/Lore/Gods/Goblin King'), level: 1, siblingPos: 3, siblingCount: 3 },
+    expect(filterTreeItems(items, ' gob ').map((item) => item.path)).toEqual([
+      '/Lore',
+      '/Lore/Gods',
+      '/Lore/Gods/Goblin King',
+      '/Goblin',
     ]);
+    expect(filterTreeItems(items, '')).toHaveLength(items.length);
   });
 });
 

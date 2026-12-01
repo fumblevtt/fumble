@@ -1,5 +1,5 @@
 import type { TreeEntry } from '@fumblevtt/shared';
-import { isInFolder } from './paths';
+import { folderAncestry, isInFolder } from './paths';
 
 type Named = { name: string; isFolder: boolean };
 
@@ -66,18 +66,15 @@ export const isSearching = (search: string) => search.trim() !== '';
 export const matchesSearch = (name: string, search: string) =>
   name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
 
-export function searchTreeItems<T extends Named>(
-  items: readonly T[],
-  search: string,
-): (T & TreeItemPosition)[] {
-  if (!isSearching(search)) return [];
-  const matches = items.filter((item) => matchesSearch(item.name, search)).toSorted(compareEntries);
-  return matches.map((item, index) => ({
-    ...item,
-    level: 1,
-    siblingPos: index + 1,
-    siblingCount: matches.length,
-  }));
+export function filterTreeItems<T extends TreeEntry>(items: readonly T[], search: string): T[] {
+  if (!isSearching(search)) return [...items];
+  const kept = new Set<string>();
+  for (const item of items) {
+    if (!matchesSearch(item.name, search)) continue;
+    kept.add(item.path);
+    for (const folder of folderAncestry(item.parentPath ?? '')) kept.add(folder);
+  }
+  return items.filter((item) => kept.has(item.path));
 }
 
 export function folderLabel(parentPath: string | null): string | undefined {

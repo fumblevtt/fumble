@@ -31,12 +31,11 @@ import { ExplorerTree } from '../Explorer';
 import { OpenInNewWindowMenuItem } from '../OpenInNewWindowMenuItem';
 import { activeGuideLevel, folderAncestry, folderKey, isInFolder, openFoldersOf } from '../paths';
 import {
-  folderLabel,
   getTargetFolder,
   getVisibleTreeItems,
   isSearching,
   pendingCreateIndex,
-  searchTreeItems,
+  filterTreeItems,
   toggleItem,
   type TreeItemPosition,
 } from '../tree';
@@ -48,6 +47,7 @@ import {
   keyOf,
   type Located,
   rangeKeys,
+  resolveClipboard,
   toggleKey,
 } from './logic';
 import type { ExplorerActions, ExplorerAdapter } from './useExplorerActions';
@@ -127,9 +127,11 @@ export function FileExplorerTree<T extends TreeEntry>({
   );
   const [deleting, setDeleting] = useState<Located<T>[] | null>(null);
 
-  const visible: Positioned<T>[] = searching
-    ? searchTreeItems(items, search)
-    : getVisibleTreeItems(items, new Set(openFolders));
+  const filtered = searching ? filterTreeItems(items, search) : items;
+  const shownFolders = searching
+    ? filtered.filter((item) => item.isFolder).map((item) => item.path)
+    : openFolders;
+  const visible: Positioned<T>[] = getVisibleTreeItems(filtered, new Set(shownFolders));
   const visibleKeys = visible.map((item) => itemKey(tree, item));
   const locate = (item: T): Located<T> => ({ tree, item });
 
@@ -153,7 +155,7 @@ export function FileExplorerTree<T extends TreeEntry>({
   const menuItemsFor = (located: Located<T>[]) => {
     const single = located.length === 1 ? located[0] : undefined;
     const folder = single?.item.isFolder ? single.item.path : null;
-    const clipboard = store.getState().clipboard;
+    const clipboard = resolveClipboard(store.getState().clipboard, adapter.items);
     const pasteTarget = { tree, folder: single ? getTargetFolder(single.item) : null };
     return (
       <>
@@ -264,7 +266,12 @@ export function FileExplorerTree<T extends TreeEntry>({
         <MenuItem
           icon={<ClipboardPasteRegular />}
           secondaryContent="Ctrl+V"
-          disabled={!canPaste(store.getState().clipboard, { tree, folder: null })}
+          disabled={
+            !canPaste(resolveClipboard(store.getState().clipboard, adapter.items), {
+              tree,
+              folder: null,
+            })
+          }
           onClick={() => void actions.paste({ tree, folder: null })}
         >
           {t('common.paste')}
@@ -298,34 +305,46 @@ export function FileExplorerTree<T extends TreeEntry>({
       state.select(toggleKey(state.selection, key), key);
       return;
     }
-    if (searching && item.isFolder) {
-      event.preventDefault();
-      reveal(item);
-      return;
-    }
     state.select([key]);
     if (!item.isFolder) adapter.open?.(locate(item), { preview: true });
   };
 
-  const onRowContextMenu = (event: React.MouseEvent, item: T) => {
-    event.preventDefault();
+  const openMenu = (item: T, position: ContextMenuPosition) => {
     if (adapter.inert?.(item)) return;
     const located = selectionOrRow(item);
     if (located.length === 1) store.getState().select([itemKey(tree, item)]);
-    if (!adapter.readOnly) {
-      setMenu({ position: { x: event.clientX, y: event.clientY }, items: located });
-    }
+    if (!adapter.readOnly) setMenu({ position, items: located });
+  };
+
+  const rowMenuPosition = (row: Element) => {
+    const rect = row.getBoundingClientRect();
+    return { x: rect.left + 24, y: rect.bottom };
+  };
+
+  const onRowContextMenu = (event: React.MouseEvent, item: T) => {
+    event.preventDefault();
+    const fromKeyboard = event.clientX === 0 && event.clientY === 0;
+    openMenu(
+      item,
+      fromKeyboard ? rowMenuPosition(event.currentTarget) : { x: event.clientX, y: event.clientY },
+    );
   };
 
   const moveFocus = (event: KeyboardEvent, key: string, offset: number) => {
     const next = visibleKeys[visibleKeys.indexOf(key) + offset];
     if (!next) return;
     const state = store.getState();
+    if (event.ctrlKey || event.metaKey) {
+      focusRow(next);
+      return;
+    }
     if (event.shiftKey)
       state.select(rangeKeys(visibleKeys, state.anchor ?? key, next), state.anchor ?? key);
     else state.select([next]);
     focusRow(next);
   };
+
+  const isOpen = (item: T) => item.isFolder && (searching || openFolders.includes(item.path));
 
   const onRowKeyDown = (event: KeyboardEvent<HTMLDivElement>, item: T) => {
     if (event.target !== event.currentTarget || adapter.inert?.(item)) return;
@@ -336,6 +355,14 @@ export function FileExplorerTree<T extends TreeEntry>({
     const located = selectionOrRow(item);
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       moveFocus(event, key, event.key === 'ArrowDown' ? 1 : -1);
+    } else if (event.key === 'ArrowLeft' && !isOpen(item) && item.parentPath) {
+      const parent = itemKey(tree, { id: null, path: item.parentPath });
+      state.select([parent]);
+      focusRow(parent);
+    } else if (mod && event.key === ' ') {
+      state.select(toggleKey(state.selection, key), key);
+    } else if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+      openMenu(item, rowMenuPosition(event.currentTarget));
     } else if (event.key === 'Enter' && !item.isFolder) {
       adapter.open?.(locate(item), { preview: false });
     } else if (mod && lower === 'a') {
@@ -411,12 +438,13 @@ export function FileExplorerTree<T extends TreeEntry>({
         ref={treeRef}
         onKeyDown={onTreeKeyDown}
         label={label}
-        openItems={openFolders}
-        onOpenItemChange={(path, open) =>
+        openItems={shownFolders}
+        onOpenItemChange={(path, open) => {
+          if (searching) return;
           store
             .getState()
-            .setOpenFolders((folders) => toggleItem(folders, folderKey(tree, path), open))
-        }
+            .setOpenFolders((folders) => toggleItem(folders, folderKey(tree, path), open));
+        }}
         dropTarget={isRootDropTarget}
         noMatches={searching && !visible.length}
         onDeselect={() => store.getState().select([])}
@@ -489,14 +517,18 @@ function Row<T extends TreeEntry>({
   const { store } = adapter;
   const key = itemKey(tree, item);
   const rowRef = useRef<HTMLDivElement>(null);
-  const open = useStore(store, (state) => state.openFolders.includes(folderKey(tree, item.path)));
+  const open = useStore(
+    store,
+    (state) => searching || state.openFolders.includes(folderKey(tree, item.path)),
+  );
+  const pendingOperation = useStore(store, (state) => state.pending.includes(key));
   const selected = useStore(store, (state) => state.selection.includes(key));
   const renaming = useStore(store, (state) => state.renaming === key);
   const cut = useStore(
     store,
     (state) =>
       state.clipboard?.action === 'cut' &&
-      state.clipboard.items.some(
+      (resolveClipboard(state.clipboard, adapter.items)?.items ?? []).some(
         (located) => located.tree === tree && isInFolder(item.path, located.item.path),
       ),
   );
@@ -530,7 +562,7 @@ function Row<T extends TreeEntry>({
       activeGuideLevel={guideLevel}
       value={item.path}
       stickyLabel={item.name}
-      parentValue={searching ? undefined : (item.parentPath ?? undefined)}
+      parentValue={item.parentPath ?? undefined}
       aria-posinset={item.siblingPos}
       aria-setsize={item.siblingCount}
       aria-selected={selected}
@@ -538,13 +570,13 @@ function Row<T extends TreeEntry>({
       data-explorer-item={adapter.id}
       level={item.level}
       className={classes.row}
-      isFolder={!searching && item.isFolder}
-      description={searching ? folderLabel(item.parentPath) : undefined}
-      open={open}
+      aria-busy={pendingOperation || undefined}
+      isFolder={item.isFolder}
+      open={item.isFolder && open}
       current={!!item.id && item.id === adapter.currentId}
       icon={adapter.icon(item, open)}
       selected={selected}
-      cut={cut}
+      cut={cut || pendingOperation}
       dropTarget={dropTarget}
       rowProps={{
         draggable: !renaming && !searching && !adapter.readOnly && !adapter.inert?.(item),
@@ -628,6 +660,8 @@ function CreateRow<T extends TreeEntry>({
   const { store } = adapter;
   const pending = useStore(store, (state) => state.pendingCreate);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
   if (!pending) return null;
   const kind = adapter.createKinds.find((candidate) => candidate.kind === pending.kind);
   const level = pending.parentPath ? folderAncestry(pending.parentPath).length + 1 : 1;
@@ -636,8 +670,11 @@ function CreateRow<T extends TreeEntry>({
     const name = value.trim();
     if (!name) return store.getState().endCreate();
     setBusy(true);
-    await actions.create({ ...pending, tree }, name);
-    store.getState().endCreate();
+    const created = await actions.create({ ...pending, tree }, name);
+    if (created) return store.getState().endCreate();
+    setBusy(false);
+    setFailed(true);
+    requestAnimationFrame(() => inputRef.current?.select());
   };
 
   return (
@@ -652,9 +689,13 @@ function CreateRow<T extends TreeEntry>({
     >
       <input
         className={classes.input}
-        ref={focusNameInput}
+        ref={(input) => {
+          inputRef.current = input;
+          focusNameInput(input);
+        }}
         type="text"
         aria-label={kind?.inputLabel}
+        aria-invalid={failed || undefined}
         disabled={busy}
         onClick={(event) => event.stopPropagation()}
         onBlur={(event) => void commit(event.currentTarget.value)}

@@ -8,6 +8,7 @@ import {
   type Located,
   opsOf,
   rangeKeys,
+  resolveClipboard,
   runBatch,
   toggleKey,
   topLevel,
@@ -55,6 +56,21 @@ describe('selection', () => {
       'me/Other',
       'them/Lore/Gods',
     ]);
+  });
+});
+
+describe('clipboard', () => {
+  test('follows renamed and moved files by id, and drops what was deleted', () => {
+    const moved = { tree: 'them', item: { ...entry('/Elsewhere/Deities'), id: 'id:/Lore/Gods' } };
+    const clipboard = {
+      action: 'cut' as const,
+      items: [at('/Lore/Gods'), at('/Gone'), at('/Box', true), at('/Removed', true)],
+    };
+    expect(resolveClipboard(clipboard, [moved, at('/Box', true)])).toEqual({
+      action: 'cut',
+      items: [moved, at('/Box', true)],
+    });
+    expect(resolveClipboard({ action: 'copy', items: [at('/Gone')] }, [])).toBeNull();
   });
 });
 

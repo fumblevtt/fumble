@@ -21,6 +21,7 @@ export type ExplorerState<T extends TreeEntry> = {
   clipboard: ExplorerClipboard<T> | null;
   undo: Op[];
   redo: Op[];
+  pending: string[];
 
   setOpenFolders: (update: (openFolders: ReadonlySet<string>) => Iterable<string>) => void;
   openFolder: (tree: string, folder: string) => void;
@@ -38,6 +39,7 @@ export type ExplorerState<T extends TreeEntry> = {
   takeRedo: () => Op | undefined;
   pushRedo: (op: Op) => void;
   pushUndo: (op: Op) => void;
+  setPending: (keys: readonly string[], pending: boolean) => void;
 };
 
 export function createExplorerStore<T extends TreeEntry>(name: string) {
@@ -55,6 +57,7 @@ export function createExplorerStore<T extends TreeEntry>(name: string) {
         clipboard: null,
         undo: [],
         redo: [],
+        pending: [],
 
         setOpenFolders: (update) =>
           set((state) => ({ openFolders: [...new Set(update(new Set(state.openFolders)))] })),
@@ -119,6 +122,12 @@ export function createExplorerStore<T extends TreeEntry>(name: string) {
         },
         pushRedo: (op) => set((state) => ({ redo: [...state.redo, op] })),
         pushUndo: (op) => set((state) => ({ undo: [...state.undo, op].slice(-HISTORY_LIMIT) })),
+        setPending: (keys, pending) =>
+          set((state) => ({
+            pending: pending
+              ? [...state.pending, ...keys]
+              : state.pending.filter((key) => !keys.includes(key)),
+          })),
       }),
       {
         name,

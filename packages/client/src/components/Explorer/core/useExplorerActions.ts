@@ -1,3 +1,4 @@
+import { announce } from './announce';
 import { showToast } from '@client/components/Toast/toast.service';
 import type { TreeEntry } from '@fumblevtt/shared';
 import type { ComponentType, ReactElement, ReactNode } from 'react';
@@ -14,6 +15,7 @@ import {
   type Located,
   type Op,
   opsOf,
+  resolveClipboard,
   runBatch,
   toError,
   topLevel,
@@ -55,7 +57,7 @@ export type ExplorerAdapter<T extends TreeEntry> = {
   RowExtras?: ComponentType<{ item: T }>;
 };
 
-const queues = new WeakMap<object, Promise<void>>();
+const queues = new WeakMap<object, Promise<unknown>>();
 const trackers = new WeakMap<object, { touched: Located<TreeEntry>[] | null }>();
 
 function trackerOf(key: object) {
@@ -66,7 +68,7 @@ function trackerOf(key: object) {
   return tracker;
 }
 
-function serialize<A extends unknown[]>(key: object, task: (...args: A) => Promise<void>) {
+function serialize<A extends unknown[], R>(key: object, task: (...args: A) => Promise<R>) {
   return (...args: A) => {
     const next = (queues.get(key) ?? Promise.resolve()).then(() => task(...args));
     queues.set(
@@ -128,16 +130,25 @@ export function useExplorerActions<T extends TreeEntry>(adapter: ExplorerAdapter
     });
   };
 
-  const step = async <A>(
+  const step = async (
     action: string,
-    items: readonly A[],
-    name: (item: A) => string,
-    run: (item: A) => Promise<Op>,
+    items: readonly Located<T>[],
+    run: (item: Located<T>) => Promise<Op>,
   ) => {
-    const result = await runBatch(items, name, run);
-    if (result.failures.length < items.length) store.getState().record(result.op);
-    report(action, result.failures);
-    return result;
+    const keys = items.map(keyOf);
+    store.getState().setPending(keys, true);
+    try {
+      const result = await runBatch(items, nameOf, run);
+      const done = items.length - result.failures.length;
+      if (done > 0) {
+        store.getState().record(result.op);
+        announce(t(`explorer.announce.${action}`, { count: done }));
+      }
+      report(action, result.failures);
+      return result;
+    } finally {
+      store.getState().setPending(keys, false);
+    }
   };
 
   const select = (located: readonly Located<T>[]) => store.getState().select(located.map(keyOf));
@@ -151,6 +162,7 @@ export function useExplorerActions<T extends TreeEntry>(adapter: ExplorerAdapter
     try {
       const inverse = await op();
       reveal(touched);
+      announce(t(`explorer.announce.${direction}`));
       if (direction === 'undo') store.getState().pushRedo(inverse);
       else store.getState().pushUndo(inverse);
     } catch (error) {
@@ -170,11 +182,11 @@ export function useExplorerActions<T extends TreeEntry>(adapter: ExplorerAdapter
   };
 
   const remove = async (items: readonly Located<T>[]) => {
-    await step('delete', topLevel(items), nameOf, ({ tree, item }) => ops.trashed(tree, item)());
+    await step('delete', topLevel(items), ({ tree, item }) => ops.trashed(tree, item)());
     store.getState().select([]);
     const extra = (await adapter.afterDelete?.()) ?? [];
     if (extra.length) {
-      await step('delete', extra, nameOf, ({ tree, item }) => ops.trashed(tree, item)());
+      await step('delete', extra, ({ tree, item }) => ops.trashed(tree, item)());
     }
   };
 
@@ -190,7 +202,7 @@ export function useExplorerActions<T extends TreeEntry>(adapter: ExplorerAdapter
     );
     if (!placeable.length) return null;
     if (target.folder) store.getState().openFolder(target.tree, target.folder);
-    return step(action === 'cut' ? 'move' : 'copy', placeable, nameOf, (located) => {
+    return step(action === 'cut' ? 'move' : 'copy', placeable, (located) => {
       if (action === 'cut') return ops.moved(located, target.tree, target.folder)();
       const { tree, folder } = copyTarget(located, target);
       return ops.copied(located, tree, folder)();
@@ -209,15 +221,18 @@ export function useExplorerActions<T extends TreeEntry>(adapter: ExplorerAdapter
         store.getState().record(ops.created(pending.tree, item));
         const located = { tree: pending.tree, item };
         select([located]);
+        announce(t('explorer.announce.create', { name: labelOf(item) }));
         if (!item.isFolder) adapter.open?.(located, { preview: false });
+        return true;
       } catch (error) {
         report('create', [{ name, error: toError(error) }]);
+        return false;
       }
     }),
 
     rename: serialize(store, async (located: Located<T>, name: string) => {
       if (!name || name === labelOf(located.item)) return;
-      await step('rename', [located], nameOf, ({ tree, item }) => ops.renamed(tree, item, name)());
+      await step('rename', [located], ({ tree, item }) => ops.renamed(tree, item, name)());
     }),
 
     remove: serialize(store, remove),
@@ -234,7 +249,8 @@ export function useExplorerActions<T extends TreeEntry>(adapter: ExplorerAdapter
     },
 
     paste: serialize(store, async (target: { tree: string; folder: string | null }) => {
-      const { clipboard } = store.getState();
+      const clipboard = resolveClipboard(store.getState().clipboard, adapter.items);
+      store.getState().setClipboard(clipboard);
       if (!clipboard) return;
       const result = await place(clipboard.action, clipboard.items, target);
       if (clipboard.action !== 'cut' || !result) return;
@@ -251,6 +267,7 @@ export function useExplorerActions<T extends TreeEntry>(adapter: ExplorerAdapter
           const uploaded = await adapter.upload(tree, files, folder);
           if (uploaded.length) {
             store.getState().record(combine(uploaded.map((item) => ops.created(tree, item))));
+            announce(t('explorer.announce.upload', { count: uploaded.length }));
           }
         } catch (error) {
           report('upload', [

@@ -58,7 +58,7 @@ test('only visible selected items are deleted', async ({ page }) => {
   await row(page, 'Beta').click({ modifiers: ['Shift'] });
   await page.getByRole('searchbox', { name: 'Search' }).first().fill('Alpha');
   await row(page, 'Alpha').press('Delete');
-  await expect(page.getByRole('dialog')).toContainText('Delete "Alpha"?');
+  await expect(page.getByRole('dialog')).toContainText('delete "Alpha"?');
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await page.getByRole('searchbox', { name: 'Search' }).first().fill('');
   await expect(row(page, 'Beta')).toBeVisible();
@@ -125,4 +125,81 @@ test('renaming with an extension turns a note into a text file', async ({ page }
   await input.fill('script.lua');
   await input.press('Enter');
   await expect(row(page, 'script.lua')).toBeVisible();
+});
+
+test('search shows matches inside their folders', async ({ page }) => {
+  await openNotes(page);
+  await create(page, 'New folder...', 'Lore');
+  await row(page, 'Lore').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'New note...' }).click();
+  const input = tree(page).getByRole('textbox');
+  await input.fill('Gods');
+  await input.press('Enter');
+  await expect(input).toHaveCount(0);
+  await create(page, 'New note...', 'Places');
+  await row(page, 'Lore').click();
+  await row(page, 'Lore').press('ArrowLeft');
+  await page.getByRole('searchbox', { name: 'Search' }).first().fill('god');
+  await expect.poll(() => names(page)).toEqual(['Lore', 'Gods']);
+  await expect(row(page, 'Gods')).toHaveAttribute('aria-level', '2');
+});
+
+test('a failed create keeps its input with the typed name', async ({ page }) => {
+  await openNotes(page);
+  await create(page, 'New note...', 'Gods');
+  await tree(page).click({ button: 'right', position: { x: 5, y: 200 } });
+  await page.getByRole('menuitem', { name: 'New note...' }).click();
+  const input = tree(page).getByRole('textbox');
+  await input.fill('Gods');
+  await input.press('Enter');
+  await expect(input).toHaveValue('Gods');
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+  await input.press('Escape');
+  await expect(input).toHaveCount(0);
+});
+
+test('keyboard: parent, focus without selecting, toggle and menu key', async ({ page }) => {
+  await openNotes(page);
+  await create(page, 'New folder...', 'Lore');
+  await row(page, 'Lore').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'New note...' }).click();
+  const input = tree(page).getByRole('textbox');
+  await input.fill('Gods');
+  await input.press('Enter');
+  await expect(input).toHaveCount(0);
+  await row(page, 'Gods').click();
+  await row(page, 'Gods').press('ArrowLeft');
+  await expect(row(page, 'Lore')).toBeFocused();
+  await expect(row(page, 'Lore')).toHaveAttribute('aria-selected', 'true');
+  await row(page, 'Lore').press('ControlOrMeta+ArrowDown');
+  await expect(row(page, 'Gods')).toBeFocused();
+  await expect(row(page, 'Gods')).toHaveAttribute('aria-selected', 'false');
+  await row(page, 'Gods').press('ControlOrMeta+Space');
+  await expect(row(page, 'Gods')).toHaveAttribute('aria-selected', 'true');
+  await expect(row(page, 'Lore')).toHaveAttribute('aria-selected', 'true');
+  await row(page, 'Gods').press('Shift+F10');
+  await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeVisible();
+});
+
+test('the clipboard follows a rename by someone else, and actions are announced', async ({
+  page,
+}) => {
+  const { roomId } = await openNotes(page);
+  await create(page, 'New folder...', 'Lore');
+  await create(page, 'New note...', 'Gods');
+  await row(page, 'Gods').click();
+  await row(page, 'Gods').press('ControlOrMeta+x');
+  expect(
+    (
+      await api(page, 'POST', `/api/rooms/${roomId}/notes/rename`, {
+        path: '/Gods.md',
+        name: 'Deities',
+      })
+    ).status,
+  ).toBe(200);
+  await expect(row(page, 'Deities')).toBeVisible();
+  await row(page, 'Lore').click();
+  await row(page, 'Lore').press('ControlOrMeta+v');
+  await expect(row(page, 'Deities')).toHaveAttribute('aria-level', '2');
+  await expect(page.getByRole('status').filter({ hasText: 'Moved 1 item' })).toHaveCount(1);
 });

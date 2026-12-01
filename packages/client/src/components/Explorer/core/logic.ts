@@ -79,6 +79,20 @@ export function canPaste<T extends TreeEntry>(
   );
 }
 
+export function resolveClipboard<T extends TreeEntry>(
+  clipboard: ExplorerClipboard<T> | null,
+  items: readonly Located<T>[],
+): ExplorerClipboard<T> | null {
+  if (!clipboard) return null;
+  const resolved = clipboard.items.flatMap(({ tree, item }) => {
+    const current = item.id
+      ? items.find((candidate) => candidate.item.id === item.id)
+      : items.find((candidate) => candidate.tree === tree && candidate.item.path === item.path);
+    return current ? [current] : [];
+  });
+  return resolved.length ? { action: clipboard.action, items: resolved } : null;
+}
+
 export const NO_OP: Op = async () => NO_OP;
 
 export async function runBatch<A>(
