@@ -1,4 +1,13 @@
-import { expect, gamemaster, openPanel, type Page, player, test } from './fixtures';
+import {
+  createRoom,
+  expect,
+  gamemaster,
+  openPanel,
+  openRoom,
+  type Page,
+  player,
+  test,
+} from './fixtures';
 
 const chat = (page: Page) =>
   page.getByRole('complementary').filter({ has: page.getByRole('combobox', { name: 'Message' }) });
@@ -93,6 +102,26 @@ test('the dice panel rolls a built formula into the chat', async ({ browser }) =
   await page.getByRole('button', { name: 'Roll', exact: true }).click();
   await expect(messages(page)).toContainText('Initiative');
   await expect(messages(page)).toContainText(/100[12]/);
+});
+
+test('the dice panel remembers recent rolls per room', async ({ browser }) => {
+  const gm = await gamemaster(browser, 'Recent rolls');
+  const { page } = gm;
+  const again = page.getByRole('button', { name: '1d2 + 1000', exact: true });
+  await openPanel(page, 'Dice');
+  await page.getByRole('textbox', { name: 'Formula' }).fill('1d2 + 1000');
+  await page.getByRole('button', { name: 'Roll', exact: true }).click();
+  await expect(again).toBeVisible();
+
+  const other = await createRoom(page, 'Other');
+  await openRoom(page, other.roomId);
+  await openPanel(page, 'Dice');
+  await expect(page.getByRole('group', { name: 'Dice roller' })).toBeVisible();
+  await expect(again).toHaveCount(0);
+
+  await openRoom(page, gm.roomId);
+  await openPanel(page, 'Dice');
+  await expect(again).toBeVisible();
 });
 
 test('messages cannot run scripts or load images', async ({ browser }) => {
