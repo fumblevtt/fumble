@@ -112,6 +112,7 @@ Every phase ends with `bun run typecheck`, `bun run lint`, `bun test` in shared,
 Fixed (with e2e `e2e/explorer-review.spec.ts`): actions use only the visible part of the selection; drag label with item count; undo/redo reveal and select what they touched (tracker kept per store, since recorded steps outlive renders); cut items that fail to paste stay on the clipboard; rename shows the full file name (stem preselected) and notes can change a file's type by extension (`NoteService.rename`, `fileExtension` on `tree.rename`); tree is `aria-multiselectable`. Adapters now read fresh query data when closing tabs of trashed items.
 
 Decided, not yet implemented:
+
 - Text-file extensions: ignore purely numeric and single-letter extensions, match case-insensitively, add `.txt`.
 - Delete: keep only the confirm dialog, worded like VSCode ("Are you sure you want to delete …?"); no undo toast or extra buttons.
 - Shift ranges stay inside one owner tree.
