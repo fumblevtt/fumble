@@ -19,6 +19,9 @@ export function createTokenRenderer(ringRgb: (ringColor: string) => Rgb) {
       const cx = token.w / 2;
       const cy = token.h / 2;
 
+      // Tokens keep their (already theme-aware) colors and portraits under the dark-mode filter.
+      context.save();
+      context.filter = renderContext.imageFilter;
       context.beginPath();
       context.arc(cx, cy, radius, 0, Math.PI * 2);
       context.fillStyle = css(color);
@@ -52,6 +55,7 @@ export function createTokenRenderer(ringRgb: (ringColor: string) => Rgb) {
         context.textBaseline = 'middle';
         context.fillText(initialsOf(appearance.name), cx, cy);
       }
+      context.restore();
       context.restore();
     },
   });
