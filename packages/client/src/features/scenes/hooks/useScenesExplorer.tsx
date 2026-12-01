@@ -34,7 +34,7 @@ import { fullName } from '@fumblevtt/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { type SceneEntry, useScenes } from '../api/scenes';
-import { SceneActionMenuItems } from '../components/SceneActionMenuItems';
+import { SceneActionMenuItems, useSummonDialog } from '../components/SceneActionMenuItems';
 import { useSceneTreeStore } from '../stores/sceneTree';
 
 const NO_SCENES: SceneEntry[] = [];
@@ -97,6 +97,7 @@ export function useScenesExplorer({
   const { t } = useTranslation();
   const roomId = useRoomId();
   const store = useSceneTreeStore();
+  const summon = useSummonDialog();
   const tabs = useTabsStore();
   const canEdit = useIsRoomAdmin(roomId);
   const { openScene, showScene } = useSceneTabs();
@@ -206,10 +207,11 @@ export function useScenesExplorer({
     },
     menuItems: (items) => {
       const [first] = items;
-      return items.length === 1 && first?.item.id ? (
+      const sceneId = first?.item.id;
+      return items.length === 1 && first && sceneId ? (
         <SceneActionMenuItems
-          sceneId={first.item.id}
-          sceneName={first.item.name}
+          sceneId={sceneId}
+          onSummon={() => summon(sceneId, first.item.name)}
         />
       ) : null;
     },

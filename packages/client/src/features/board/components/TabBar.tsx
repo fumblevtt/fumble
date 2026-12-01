@@ -7,7 +7,10 @@ import { useSceneItems } from '@client/features/scenes/api/scenes';
 import { ContextMenu, type ContextMenuPosition } from '@client/components/Explorer/ContextMenu';
 import { OpenInNewWindowMenuItem } from '@client/components/Explorer/OpenInNewWindowMenuItem';
 import { CopyLinkMenuItem } from '@client/components/Explorer/CopyLinkMenuItem';
-import { SceneActionMenuItems } from '@client/features/scenes/components/SceneActionMenuItems';
+import {
+  SceneActionMenuItems,
+  useSummonDialog,
+} from '@client/features/scenes/components/SceneActionMenuItems';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { isStandaloneWindow, type Tab, tabKey, useTabs, useTabsStore } from '@client/stores/tabs';
 import {
@@ -149,6 +152,7 @@ export function TabBar() {
   const classes = useStyles();
   const { t } = useTranslation();
   const roomId = useRoomId();
+  const summon = useSummonDialog();
   const tabsStore = useTabsStore();
   const tabs = useTabs((state) => state.tabs);
   const activeKey = useTabs((state) => state.activeKey);
@@ -465,7 +469,7 @@ export function TabBar() {
                 <MenuDivider />
                 <SceneActionMenuItems
                   sceneId={menuTab.id}
-                  sceneName={nameOf(menuTab)}
+                  onSummon={() => summon(menuTab.id, nameOf(menuTab))}
                 />
               </>
             )}

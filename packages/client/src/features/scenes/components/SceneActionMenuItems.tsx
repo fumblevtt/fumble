@@ -12,18 +12,24 @@ import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { SummonDialog } from './SummonDialog';
 
+export function useSummonDialog() {
+  const roomId = useRoomId();
+  const { openDialog } = useDialog();
+  return (sceneId: string, sceneName: string) =>
+    void openDialog(SummonDialog, { roomId, sceneId, sceneName });
+}
+
 export function SceneActionMenuItems({
   sceneId,
-  sceneName,
+  onSummon,
 }: {
   sceneId: string;
-  sceneName: string;
+  onSummon: () => void;
 }) {
   const { t } = useTranslation();
   const roomId = useRoomId();
   const tabs = useTabsStore();
   const { openScene } = useSceneTabs();
-  const { openDialog } = useDialog();
 
   const activeSceneId = useRoom(roomId).data?.activeSceneId;
   const activateScene = useMutation({
@@ -50,7 +56,7 @@ export function SceneActionMenuItems({
       </MenuItem>
       <MenuItem
         icon={<PeopleCommunityAddRegular />}
-        onClick={() => void openDialog(SummonDialog, { roomId, sceneId, sceneName })}
+        onClick={onSummon}
       >
         {t('scenes.item.summonPlayers')}
       </MenuItem>
