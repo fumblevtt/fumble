@@ -33,4 +33,11 @@ describe('note file types', () => {
     expect(splitNoteFileName('v2.final')).toEqual({ stem: 'v2.final', extension: 'md' });
     expect(splitNoteFileName('.lua')).toEqual({ stem: '.lua', extension: 'md' });
   });
+
+  test('ignores numeric and single-letter extensions, matches any case and knows .txt', () => {
+    expect(splitNoteFileName('Chapter 1.1')).toEqual({ stem: 'Chapter 1.1', extension: 'md' });
+    expect(splitNoteFileName('Plan B.e')).toEqual({ stem: 'Plan B.e', extension: 'md' });
+    expect(splitNoteFileName('x.PY')).toEqual({ stem: 'x', extension: 'py' });
+    expect(splitNoteFileName('todo.txt')).toEqual({ stem: 'todo', extension: 'txt' });
+  });
 });

@@ -1,4 +1,4 @@
-export const NOTE_TEXT_EXTENSIONS: readonly string[] = [
+const CODEMIRROR_EXTENSIONS: readonly string[] = [
   '1',
   '2',
   '3',
@@ -225,15 +225,24 @@ export const NOTE_TEXT_EXTENSIONS: readonly string[] = [
   'z80',
 ];
 
+export const isUsableTextExtension = (extension: string) =>
+  extension.length > 1 && !/^\d+$/.test(extension);
+
+export const NOTE_TEXT_EXTENSIONS: readonly string[] = [
+  ...CODEMIRROR_EXTENSIONS.filter(isUsableTextExtension),
+  'txt',
+];
+
 const BY_LENGTH = NOTE_TEXT_EXTENSIONS.toSorted((a, b) => b.length - a.length);
 
 export const isNoteMarkdown = (path: string) => /\.md$/i.test(path);
 
 export function textExtensionOf(path: string): string | null {
-  const fileName = path.slice(path.lastIndexOf('/') + 1);
+  const fileName = path.slice(path.lastIndexOf('/') + 1).toLowerCase();
   return (
     BY_LENGTH.find(
-      (extension) => fileName.length > extension.length + 1 && fileName.endsWith(`.${extension}`),
+      (extension) =>
+        fileName.length > extension.length + 1 && fileName.endsWith(`.${extension.toLowerCase()}`),
     ) ?? null
   );
 }

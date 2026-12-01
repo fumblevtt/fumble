@@ -73,7 +73,7 @@ describe('NoteService', () => {
     NoteService.tree.create(key(), { name: 'Lore', isFolder: true });
     const note = NoteService.tree.create(key(), { name: 'Gods', parentPath: '/Lore' });
     const root = STORAGE.getNoteDir(roomId, ownerId);
-    writeFileSync(join(root, 'readme.txt'), '');
+    writeFileSync(join(root, 'report.docx'), '');
     mkdirSync(join(root, '.obsidian'));
     writeFileSync(join(root, '.obsidian', 'app.md'), '');
     writeFileSync(join(root, '.draft.md'), '');
