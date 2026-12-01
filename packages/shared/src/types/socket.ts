@@ -28,7 +28,7 @@ export type BoardChangeResult = { ok: true } | { ok: false; reason: string };
 
 export type BoardRejection = { id: string; reason: string; correction: ChangeSet };
 
-export type ScenePresence = { userId: string; sceneIds: string[]; focusedSceneId: string | null };
+export type ScenePresence = { userId: string; sceneId: string | null };
 
 export type BoardPresence = {
   peerId: string;

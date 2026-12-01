@@ -85,7 +85,7 @@ test('one of two open connections going does not take the user out', async () =>
   const left: unknown[] = [];
   gm.on(WebsocketEvents.ROOM_LEAVE, (userId: unknown) => left.push(userId));
   gm.on(WebsocketEvents.SCENE_PRESENCE, (presence: ScenePresence) => {
-    if (presence.sceneIds.length === 0) left.push(presence);
+    if (presence.sceneId === null) left.push(presence);
   });
 
   const oldConnection = await connect(playerId, Permission.Player);

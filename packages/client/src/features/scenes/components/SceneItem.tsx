@@ -80,10 +80,6 @@ const useStyles = makeStyles({
   offline: {
     opacity: 0.45,
   },
-  elsewhere: {
-    opacity: 0.7,
-    filter: 'grayscale(1)',
-  },
   editable: {
     cursor: 'pointer',
   },
@@ -239,9 +235,7 @@ export function SceneItem(props: SceneItemProps) {
   const FolderIcon = open ? FolderOpenRegular : FolderRegular;
   const playersHere =
     users
-      ?.filter((user) =>
-        user.isOnline ? user.sceneIds.includes(item.id) : user.sceneId === item.id,
-      )
+      ?.filter((user) => (user.isOnline ? user.currentSceneId : user.sceneId) === item.id)
       .toSorted((a, b) => Number(b.isOnline) - Number(a.isOnline)) ?? [];
 
   return (
@@ -308,11 +302,9 @@ export function SceneItem(props: SceneItemProps) {
                     key={user.id}
                     withArrow
                     content={
-                      !user.isOnline
-                        ? t('common.offlineUser', { name: fullName(user) })
-                        : user.focusedSceneId === item.id
-                          ? fullName(user)
-                          : t('common.backgroundUser', { name: fullName(user) })
+                      user.isOnline
+                        ? fullName(user)
+                        : t('common.offlineUser', { name: fullName(user) })
                     }
                     relationship="label"
                   >
@@ -320,7 +312,6 @@ export function SceneItem(props: SceneItemProps) {
                       {...userAvatarProps(user)}
                       className={mergeClasses(
                         !user.isOnline && classes.offline,
-                        user.isOnline && user.focusedSceneId !== item.id && classes.elsewhere,
                         userSettings.canEdit(user) && classes.editable,
                       )}
                       onClick={(event) => {

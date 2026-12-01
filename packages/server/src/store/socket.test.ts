@@ -168,7 +168,7 @@ describe('SocketStore', () => {
   });
 
   describe('presence', () => {
-    test('lists the scenes of all connections and the one focused last', async () => {
+    test('is the scene of the connection focused last, pop-out viewers aside', async () => {
       const first = await connectClient(token);
       const second = await connectClient(token);
       const third = await connectClient(token);
@@ -176,19 +176,19 @@ describe('SocketStore', () => {
       if (!a || !b || !c) throw new Error('socket missing');
       expect(SocketStore.presence({ roomId, userId: ownerId })).toEqual({
         userId: ownerId,
-        sceneIds: [],
-        focusedSceneId: null,
+        sceneId: null,
       });
 
       a.data.sceneId = 'scene-a';
       a.data.focusedAt = 1;
       b.data.sceneId = 'scene-b';
       b.data.focusedAt = 3;
+      c.data.sceneId = 'scene-c';
       c.data.focusedAt = 5;
+      c.data.viewer = true;
       expect(SocketStore.presence({ roomId, userId: ownerId })).toEqual({
         userId: ownerId,
-        sceneIds: ['scene-a', 'scene-b'],
-        focusedSceneId: 'scene-b',
+        sceneId: 'scene-b',
       });
 
       first.disconnect();

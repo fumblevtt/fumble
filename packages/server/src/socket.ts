@@ -131,6 +131,7 @@ const handshakeAuth = TypeCompiler.Compile(
   t.Object({
     roomId: t.String({ maxLength: 64 }),
     sceneId: t.Optional(t.Union([t.String({ maxLength: 64 }), t.Null()])),
+    viewer: t.Optional(t.Boolean()),
   }),
 );
 
@@ -209,13 +210,15 @@ export function registerSocketHandlers(server: SocketServer): void {
         RoomStore.joinRoom({ roomId, socketId: socket.id, userId });
         server.to(roomId).except(socket.id).emit(WebsocketEvents.ROOM_JOIN, userId);
 
-        const requested = parseHandshake(socket)?.sceneId;
+        const handshake = parseHandshake(socket);
+        const requested = handshake?.sceneId;
         if (requested === null) {
           socket.data.follows = false;
           return callback?.(null);
         }
         const ownScene = isAdmin() && requested !== undefined;
         socket.data.follows = !ownScene;
+        socket.data.viewer = ownScene && handshake?.viewer === true;
 
         const sceneId =
           (ownScene && requested && sceneExists({ roomId, sceneId: requested }) && requested) ||
@@ -236,7 +239,7 @@ export function registerSocketHandlers(server: SocketServer): void {
 
         socket.data.follows = false;
         await joinScene(server, socket, sceneId);
-        PlayerService.setSceneId({ roomId, userId, sceneId });
+        if (!socket.data.viewer) PlayerService.setSceneId({ roomId, userId, sceneId });
         callback?.(true);
       }),
     );

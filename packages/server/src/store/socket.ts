@@ -29,15 +29,10 @@ export abstract class SocketStore {
   }
 
   static presence(key: UserKey): ScenePresence {
-    const sockets = this.getSockets(key).filter((socket) => socket.data.sceneId);
-    const focused = sockets.toSorted(
-      (a, b) => (b.data.focusedAt ?? 0) - (a.data.focusedAt ?? 0),
-    )[0];
-    return {
-      userId: key.userId,
-      sceneIds: [...new Set(sockets.flatMap((socket) => socket.data.sceneId ?? []))],
-      focusedSceneId: focused?.data.sceneId ?? null,
-    };
+    const focused = this.getSockets(key)
+      .filter((socket) => socket.data.sceneId && !socket.data.viewer)
+      .toSorted((a, b) => (b.data.focusedAt ?? 0) - (a.data.focusedAt ?? 0))[0];
+    return { userId: key.userId, sceneId: focused?.data.sceneId ?? null };
   }
 
   static disconnect(key: UserKey) {

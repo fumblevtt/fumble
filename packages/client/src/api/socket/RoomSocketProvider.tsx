@@ -34,6 +34,7 @@ export type RoomSocketContextType = {
 export interface RoomSocketProviderProps {
   id: string;
   sceneId?: string | null;
+  viewer?: boolean;
   onSceneChange?: (sceneId: string | null) => void;
   children?: ReactNode | ((props: RoomSocketContextType) => ReactNode);
 }
@@ -45,6 +46,7 @@ const RETRY_DELAY = 2000;
 export const RoomSocketProvider: React.FC<RoomSocketProviderProps> = ({
   id,
   sceneId,
+  viewer = false,
   onSceneChange,
   children,
 }) => {
@@ -53,7 +55,7 @@ export const RoomSocketProvider: React.FC<RoomSocketProviderProps> = ({
   const [joinCount, setJoinCount] = useState(0);
   const [joinedSceneId, setJoinedSceneId] = useState<string | null>(null);
   const handshake = useEffectEvent(() =>
-    sceneId === undefined ? { roomId: id } : { roomId: id, sceneId },
+    sceneId === undefined ? { roomId: id } : { roomId: id, sceneId, viewer },
   );
   const sceneChanged = useEffectEvent((next: string | null) => {
     setJoinedSceneId(next);

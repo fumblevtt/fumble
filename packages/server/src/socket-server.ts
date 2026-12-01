@@ -17,6 +17,7 @@ export type SocketData = {
   profile: PlayerAccessTokenPayload;
   sceneId?: string;
   follows?: boolean;
+  viewer?: boolean;
   focusedAt?: number;
   presence?: Partial<PresenceState>;
 };

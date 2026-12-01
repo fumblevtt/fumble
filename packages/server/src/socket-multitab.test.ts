@@ -35,7 +35,11 @@ let otherScenePath: string;
 let gmId: string;
 const clients: Socket[] = [];
 
-async function open(userId: string, role: Permission, auth?: { sceneId: string | null }) {
+async function open(
+  userId: string,
+  role: Permission,
+  auth?: { sceneId: string | null; viewer?: boolean },
+) {
   const token = await PlayerAuthentication.signAccessToken({ userId, roomId, name: role, role });
   const port = (httpServer.address() as { port: number }).port;
   const credentials = cookieAuth(token);
@@ -53,7 +57,11 @@ async function open(userId: string, role: Permission, auth?: { sceneId: string |
   return { client, joined };
 }
 
-async function connect(userId: string, role: Permission, auth?: { sceneId: string | null }) {
+async function connect(
+  userId: string,
+  role: Permission,
+  auth?: { sceneId: string | null; viewer?: boolean },
+) {
   return (await open(userId, role, auth)).client;
 }
 
@@ -64,11 +72,11 @@ const sceneOf = (userId: string) =>
 const tabScenes = (userId: string) =>
   SocketStore.getSockets({ roomId, userId }).map((socket) => socket.data.sceneId);
 
-function addPlayer() {
+function addPlayer(permission = Permission.Player) {
   const id = crypto.randomUUID();
   db.query(
     `INSERT INTO player (id, room_id, scene_id, active_scene_id, name, permission) VALUES (?, ?, ?, ?, ?, ?)`,
-  ).run(id, roomId, sceneId, sceneId, 'Player', Permission.Player);
+  ).run(id, roomId, sceneId, sceneId, 'Player', permission);
   return id;
 }
 
@@ -172,8 +180,7 @@ test('closing one of two tabs keeps the user in the room and the scene', async (
   expect(left).toEqual([]);
   expect(presence.at(-1)).toEqual({
     userId: playerId,
-    sceneIds: [sceneId],
-    focusedSceneId: sceneId,
+    sceneId,
   });
   expect(RoomStore.isUserOnline({ roomId, userId: playerId })).toBe(true);
 
@@ -183,7 +190,7 @@ test('closing one of two tabs keeps the user in the room and the scene', async (
   expect(RoomStore.isUserOnline({ roomId, userId: playerId })).toBe(false);
 });
 
-test('a tab moving to another scene adds that scene and focuses it', async () => {
+test('a tab moving to another scene makes it the scene the user is in', async () => {
   const gm = await connect(gmId, Permission.Gamemaster);
   const playerId = addPlayer();
   const first = await connect(playerId, Permission.Player);
@@ -193,9 +200,35 @@ test('a tab moving to another scene adds that scene and focuses it', async () =>
   await moveTab(playerId, first, otherSceneId);
   await Bun.sleep(50);
 
-  expect(presence).toEqual([
-    { userId: playerId, sceneIds: [otherSceneId, sceneId], focusedSceneId: otherSceneId },
-  ]);
+  expect(presence).toEqual([{ userId: playerId, sceneId: otherSceneId }]);
+});
+
+test('a pop-out viewer shows a scene without moving its user there', async () => {
+  const observer = await connect(gmId, Permission.Gamemaster);
+  const assistantId = addPlayer(Permission.Gamemaster);
+  await connect(assistantId, Permission.Gamemaster, { sceneId });
+  const presence = collect<ScenePresence>(observer, WebsocketEvents.SCENE_PRESENCE);
+  const viewer = await connect(assistantId, Permission.Gamemaster, {
+    sceneId: otherSceneId,
+    viewer: true,
+  });
+  viewer.emit(WebsocketEvents.SCENE_FOCUS);
+  await Bun.sleep(100);
+
+  expect(tabScenes(assistantId)).toEqual([sceneId, otherSceneId]);
+  expect(presence.every((entry) => entry.sceneId === sceneId)).toBe(true);
+  expect(SocketStore.presence({ roomId, userId: assistantId }).sceneId).toBe(sceneId);
+});
+
+test('a viewer switching scenes keeps the scene its user returns to', async () => {
+  const assistantId = addPlayer(Permission.Gamemaster);
+  const viewer = await connect(assistantId, Permission.Gamemaster, { sceneId, viewer: true });
+  const switched = await new Promise<boolean>((resolve) =>
+    viewer.emit(WebsocketEvents.SCENE_SWITCH, otherSceneId, resolve),
+  );
+
+  expect(switched).toBe(true);
+  expect(sceneOf(assistantId)).toBe(sceneId);
 });
 
 test('navigating a player moves every tab of theirs', async () => {

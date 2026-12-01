@@ -40,8 +40,7 @@ export namespace PlayerModel {
     roomId: t.String(),
     sceneId: t.Nullable(t.String()),
     activeSceneId: t.Nullable(t.String()),
-    sceneIds: t.Array(t.String()),
-    focusedSceneId: t.Nullable(t.String()),
+    currentSceneId: t.Nullable(t.String()),
     name: t.String(),
     alias: t.Nullable(t.String()),
     color: t.Nullable(t.String()),
@@ -62,7 +61,7 @@ export namespace PlayerModel {
 
   export function fromEntity(dbModel: Entity): PlayerDTO {
     const room = RoomStore.getRoom(dbModel.room_id);
-    const { sceneIds, focusedSceneId } = SocketStore.presence({
+    const { sceneId: currentSceneId } = SocketStore.presence({
       roomId: dbModel.room_id,
       userId: dbModel.id,
     });
@@ -71,8 +70,7 @@ export namespace PlayerModel {
       roomId: dbModel.room_id,
       sceneId: dbModel.scene_id,
       activeSceneId: dbModel.active_scene_id,
-      sceneIds,
-      focusedSceneId,
+      currentSceneId,
       name: dbModel.name,
       alias: dbModel.alias ?? null,
       color: parseColor(dbModel.color)?.value ?? null,

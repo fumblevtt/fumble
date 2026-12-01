@@ -116,7 +116,9 @@ export abstract class AudioService {
   /** Scene tracks play while someone is in one of their scenes; a paused or stopped one stays so. */
   static followScenes(roomId: string, openedSceneId?: string) {
     const occupied = new Set(
-      SocketStore.getRoomSockets(roomId).map((socket) => socket.data.sceneId),
+      SocketStore.getRoomSockets(roomId)
+        .filter((socket) => !socket.data.viewer)
+        .map((socket) => socket.data.sceneId),
     );
     const scenes = AudioLibrary.trackScenes(roomId);
     let changed = false;

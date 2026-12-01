@@ -92,7 +92,7 @@ export function registerBoardHandlers(server: SocketServer, socket: AppSocket) {
     WebsocketEvents.BOARD_PRESENCE,
     guard((presence) => {
       const sceneId = socket.data.sceneId;
-      if (!sceneId) return;
+      if (!sceneId || socket.data.viewer) return;
       const state = presenceOf(
         presence,
         PermissionService.can(profile, RolePermission.ShowPointer),

@@ -17,11 +17,11 @@ export function useSceneEventHandlers(
   useEffect(() => {
     if (!socket) return;
 
-    const onPresence = ({ userId, sceneIds, focusedSceneId }: ScenePresence) => {
+    const onPresence = ({ userId, sceneId }: ScenePresence) => {
       queryClient.setQueryData(roomUsersQueryOptions(id).queryKey, (prev = []) => {
         const index = prev.findIndex((u) => u.id === userId);
         if (index === -1) return prev;
-        return prev.with(index, { ...prev[index], sceneIds, focusedSceneId });
+        return prev.with(index, { ...prev[index], currentSceneId: sceneId });
       });
     };
     const onSceneActivate = () => {

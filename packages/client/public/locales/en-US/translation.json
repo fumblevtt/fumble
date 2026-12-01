@@ -194,7 +194,6 @@
   "common.delete": "Delete",
   "common.loading": "Loading...",
   "common.offlineUser": "{{name}} (offline)",
-  "common.backgroundUser": "{{name}} (in another window)",
   "common.paste": "Paste",
   "common.refresh": "Refresh",
   "common.rename": "Rename...",

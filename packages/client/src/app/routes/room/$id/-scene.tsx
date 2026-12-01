@@ -27,6 +27,7 @@ export function ScenePage({
     <RoomSocketProvider
       id={roomId}
       sceneId={sceneId}
+      viewer={popout}
       onSceneChange={followServer}
     >
       {({ isReady }) => (isReady ? <App standalone={popout} /> : <RoomConnectionLoading />)}

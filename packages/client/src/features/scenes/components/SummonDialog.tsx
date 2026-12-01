@@ -90,7 +90,7 @@ export function SummonDialog({
   });
 
   const isHere = (user: (typeof players)[number]) =>
-    user.isOnline && user.sceneIds.includes(sceneId);
+    user.isOnline && user.currentSceneId === sceneId;
   const selectable = players.filter((user) => !isHere(user));
   const pickedIds = selectable.filter((user) => picked.has(user.id)).map((user) => user.id);
   const allState = pickedIds.length > 0 && (pickedIds.length === selectable.length || 'mixed');

@@ -106,8 +106,7 @@ describe('POST /rooms/:id/scenes/:sceneId/summon', () => {
     expect(status).toBe(204);
     expect(await joined).toEqual({
       userId: online,
-      sceneIds: [targetSceneId],
-      focusedSceneId: targetSceneId,
+      sceneId: targetSceneId,
     });
     expect(SocketStore.getSockets({ roomId, userId: online })[0]?.data.sceneId).toBe(targetSceneId);
     expect(sceneOf(online)).toBe(targetSceneId);
