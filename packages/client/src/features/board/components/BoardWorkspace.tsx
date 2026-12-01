@@ -138,6 +138,13 @@ export function BoardWorkspace({ standalone }: { standalone: boolean }) {
     if (editor && userId) applyBoardActor(editor, { userId, role, canDraw });
   }, [editor, userId, role, canDraw]);
 
+  useEffect(() => {
+    if (!editor) return;
+    const syncZenMode = () => useDrawerStore.getState().setZenMode(editor.modes.presentation().zen);
+    syncZenMode();
+    return editor.modes.subscribe(syncZenMode);
+  }, [editor]);
+
   const sync = useBoardSync({
     editor,
     presence: { name: user ? displayName(user) : '', color: ownColor },
