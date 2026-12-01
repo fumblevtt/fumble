@@ -1,8 +1,13 @@
 # docker compose up -d --build
 #
-# Settings (PUBLIC_URL, ADMIN_EMAIL, ADMIN_PASSWORD, SIGNUP_ENABLED, sign-in providers, …) go in a
-# `.env` next to this file, as in development. Without ADMIN_EMAIL/ADMIN_PASSWORD, the setup code
-# for the first administrator is in `docker compose logs fumblevtt`.
+# Settings go in a `.env` next to this file, as in development. Besides fumblevtt's own
+# (ADMIN_EMAIL, ADMIN_PASSWORD, SIGNUP_ENABLED, sign-in providers, …) it needs:
+#
+#   FUMBLEVTT_HOST=192.168.0.157           # the address players open
+#   PUBLIC_URL=https://192.168.0.157
+#
+# Without ADMIN_EMAIL/ADMIN_PASSWORD, the setup code for the first administrator is in
+# `docker compose logs fumblevtt`.
 
 services:
   fumblevtt:
@@ -12,13 +17,33 @@ services:
         DRAWBACK_REF: ${DRAWBACK_REF:-main}
     image: fumblevtt
     restart: unless-stopped
-    ports:
-      - '${FUMBLEVTT_PORT:-30000}:30000'
     env_file:
       - path: .env
         required: false
+    # Fixed inside the container, whatever a .env copied from development says.
+    environment:
+      PORT: 30000
+      STORAGE_ROOT: /data
     volumes:
       - data:/data
 
+  # Ends HTTPS: browsers only offer some APIs (crypto.randomUUID, the clipboard) on https pages.
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - fumblevtt
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      FUMBLEVTT_HOST: ${FUMBLEVTT_HOST:?Set FUMBLEVTT_HOST in .env to the address players open}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
 volumes:
   data:
+  caddy-data:
+  caddy-config:
