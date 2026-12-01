@@ -245,6 +245,7 @@ export function DrawerToggleButton({
             isActive ? (side === 'left' ? classes.activeLeft : classes.activeRight) : undefined
           }
           data-drawer-panel={panel}
+          aria-pressed={isActive}
           onClick={() => toggle(side, panel)}
           onContextMenu={(event) => {
             event.preventDefault();
