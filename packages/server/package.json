@@ -11,6 +11,7 @@
     ".": "./src/app.ts"
   },
   "scripts": {
+    "test": "bun test",
     "dev": "bun --conditions=source run --watch ./src/index.ts",
     "format": "bun fmt",
     "format:check": "bun fmt --check",

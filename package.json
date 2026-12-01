@@ -21,6 +21,7 @@
     "format:check": "bun fmt --check",
     "lint": "bun lint --max-warnings 0",
     "start": "bun --filter @fumblevtt/server start",
+    "test": "bun --workspaces run test",
     "test:e2e": "playwright test -c e2e/playwright.config.ts",
     "typecheck": "bun --workspaces typecheck"
   },

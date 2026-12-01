@@ -9,6 +9,7 @@
   "type": "module",
   "main": "index.js",
   "scripts": {
+    "test": "bun test",
     "build": "bunx --bun vite build",
     "dev": "vite",
     "format": "bun fmt",
