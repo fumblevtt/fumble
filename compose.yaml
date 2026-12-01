@@ -1,0 +1,24 @@
+# docker compose up -d --build
+#
+# Settings (PUBLIC_URL, ADMIN_EMAIL, ADMIN_PASSWORD, SIGNUP_ENABLED, sign-in providers, …) go in a
+# `.env` next to this file, as in development. Without ADMIN_EMAIL/ADMIN_PASSWORD, the setup code
+# for the first administrator is in `docker compose logs fumblevtt`.
+
+services:
+  fumblevtt:
+    build:
+      context: .
+      args:
+        DRAWBACK_REF: ${DRAWBACK_REF:-main}
+    image: fumblevtt
+    restart: unless-stopped
+    ports:
+      - '${FUMBLEVTT_PORT:-30000}:30000'
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - data:/data
+
+volumes:
+  data:

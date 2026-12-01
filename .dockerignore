@@ -1,0 +1,11 @@
+**/node_modules
+**/dist
+**/.build
+**/*.tsbuildinfo
+.git
+.env
+.storage
+.storage-e2e
+**/.tanstack
+test-results
+playwright-report
