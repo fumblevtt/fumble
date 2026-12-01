@@ -187,6 +187,9 @@ describe('sublayers', () => {
     expect(editor.layers.get(nested)?.name).toBe('Forest');
     expect(() => editor.layers.create({ name: 'Loose' })).toThrow();
     expect(() => editor.layers.move(nested, { parentId: null })).toThrow();
+    expect(
+      editor.permissions.canAs(boardActorJson(gm), 'core.rename', { layer: BoardLayer.GM }),
+    ).toBe(false);
     expect(() => editor.layers.rename(BoardLayer.GM, 'Secret')).toThrow();
     expect(() => editor.layers.move(BoardLayer.GM, { parentId: BoardLayer.Token })).toThrow();
     editor.layers.delete(nested, { elements: 'delete' });

@@ -29,6 +29,7 @@ const OWNER_EDIT_DENIED = [
 ] as const;
 // Admins may hide, lock and nest layers in the fixed layers, but not rename, delete or reorder them.
 const BOARD_LAYER_DENIED = [
+  'core.rename',
   'core.delete',
   'core.reorder',
   'core.edit.data',
@@ -111,9 +112,7 @@ function layerRejection(id: string, context: CommitContext): CommitHookResult {
       ? reject('Layers belong inside a board layer')
       : undefined;
   }
-  const before = context.previous('layer', id);
-  const renamed = before?.kind === 'layer' && before.name !== layer.name;
-  return renamed || layer.parentId !== undefined ? reject('Board layers are fixed') : undefined;
+  return layer.parentId === undefined ? undefined : reject('Board layers are fixed');
 }
 
 export function fumbleCommitRules(changeSet: ChangeSet, context: CommitContext): CommitHookResult {
