@@ -1,0 +1,128 @@
+import { expect, type Page, test } from '@playwright/test';
+
+async function api(page: Page, method: string, path: string, body?: unknown) {
+  return page.evaluate(
+    async ([method, path, body]) => {
+      const init: RequestInit =
+        body === undefined
+          ? { method }
+          : { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
+      const response = await fetch(path, init);
+      return { status: response.status, text: await response.text() };
+    },
+    [method, path, body] as const,
+  );
+}
+
+async function openNotes(page: Page) {
+  await page.goto('/login');
+  expect(
+    (await api(page, 'POST', '/api/auth/login', { email: 'admin@example.com', password: 'admin' }))
+      .status,
+  ).toBe(204);
+  const name = `Notes ${crypto.randomUUID()}`;
+  expect((await api(page, 'POST', '/api/account/rooms', { name })).status).toBe(201);
+  const rooms: { id: string; name: string; ownerId: string }[] = JSON.parse(
+    (await api(page, 'GET', '/api/account/rooms')).text,
+  );
+  const room = rooms.find((candidate) => candidate.name === name);
+  if (!room) throw new Error('room missing');
+  expect((await api(page, 'POST', `/api/rooms/${room.id}/join`, { id: room.ownerId })).status).toBe(
+    204,
+  );
+  await page.goto(`/room/${room.id}`);
+  await page.getByRole('button', { name: 'Notes', exact: true }).first().click();
+  return { roomId: room.id };
+}
+
+const tree = (page: Page) => page.getByRole('tree', { name: 'Notes', exact: true });
+const row = (page: Page, name: string) => tree(page).getByRole('treeitem', { name, exact: true });
+const names = async (page: Page) =>
+  (await tree(page).getByRole('treeitem').allInnerTexts()).map((text) => text.trim());
+
+async function create(page: Page, kind: 'New note...' | 'New folder...', name: string) {
+  await tree(page).click({ button: 'right', position: { x: 5, y: 200 } });
+  await page.getByRole('menuitem', { name: kind }).click();
+  const input = tree(page).getByRole('textbox');
+  await input.fill(name);
+  await input.press('Enter');
+  await expect(input).toHaveCount(0);
+  await expect(row(page, name)).toBeVisible();
+}
+
+test('only visible selected items are deleted', async ({ page }) => {
+  await openNotes(page);
+  await create(page, 'New note...', 'Alpha');
+  await create(page, 'New note...', 'Beta');
+  await row(page, 'Alpha').click();
+  await row(page, 'Beta').click({ modifiers: ['Shift'] });
+  await page.getByRole('searchbox', { name: 'Search' }).first().fill('Alpha');
+  await row(page, 'Alpha').press('Delete');
+  await expect(page.getByRole('dialog')).toContainText('Delete "Alpha"?');
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('searchbox', { name: 'Search' }).first().fill('');
+  await expect(row(page, 'Beta')).toBeVisible();
+  await expect(row(page, 'Alpha')).toHaveCount(0);
+});
+
+test('undo reveals and selects what it restored', async ({ page }) => {
+  await openNotes(page);
+  await create(page, 'New folder...', 'Lore');
+  await row(page, 'Lore').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'New note...' }).click();
+  const input = tree(page).getByRole('textbox');
+  await input.fill('Gods');
+  await input.press('Enter');
+  await expect(row(page, 'Gods')).toBeVisible();
+  await row(page, 'Gods').click();
+  await row(page, 'Gods').press('Delete');
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(row(page, 'Gods')).toHaveCount(0);
+  await row(page, 'Lore').click();
+  await row(page, 'Lore').press('ArrowLeft');
+  await expect(row(page, 'Lore')).toHaveAttribute('aria-expanded', 'false');
+  await row(page, 'Lore').press('ControlOrMeta+z');
+  await expect(row(page, 'Gods')).toBeVisible();
+  await expect(row(page, 'Gods')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('a cut item that fails to paste stays on the clipboard', async ({ page }) => {
+  await openNotes(page);
+  await create(page, 'New folder...', 'Lore');
+  await create(page, 'New folder...', 'Other');
+  await create(page, 'New note...', 'Gods');
+  await row(page, 'Gods').click();
+  await row(page, 'Gods').press('ControlOrMeta+x');
+  await row(page, 'Lore').click();
+  await row(page, 'Lore').press('ControlOrMeta+v');
+  await expect(row(page, 'Gods')).toHaveAttribute('aria-level', '2');
+  await tree(page).click({ button: 'right', position: { x: 5, y: 200 } });
+  await page.getByRole('menuitem', { name: 'New note...' }).click();
+  const input = tree(page).getByRole('textbox');
+  await input.fill('Gods');
+  await input.press('Enter');
+  await expect(input).toHaveCount(0);
+  const gods = tree(page).getByRole('treeitem', { name: 'Gods', exact: true });
+  await expect(gods).toHaveCount(2);
+  await gods.nth(0).click();
+  await gods.nth(0).press('ControlOrMeta+x');
+  await gods.nth(1).click();
+  await gods.nth(1).press('ControlOrMeta+v');
+  await expect(page.getByText('Unable to move the item').first()).toBeVisible();
+  await row(page, 'Other').click();
+  await row(page, 'Other').press('ControlOrMeta+v');
+  await expect.poll(() => names(page)).toEqual(['Lore', 'Other', 'Gods', 'Gods']);
+  await expect(gods.nth(0)).toHaveAttribute('aria-level', '2');
+});
+
+test('renaming with an extension turns a note into a text file', async ({ page }) => {
+  await openNotes(page);
+  await expect(tree(page)).toHaveAttribute('aria-multiselectable', 'true');
+  await create(page, 'New note...', 'Script');
+  await row(page, 'Script').click();
+  await row(page, 'Script').press('F2');
+  const input = tree(page).getByRole('textbox');
+  await input.fill('script.lua');
+  await input.press('Enter');
+  await expect(row(page, 'script.lua')).toBeVisible();
+});
