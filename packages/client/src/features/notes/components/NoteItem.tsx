@@ -233,10 +233,12 @@ export function NoteItem({ item, onReveal }: NoteItemProps) {
         )}
         {!item.isFolder && item.id && (
           <>
+            <MenuDivider />
             <OpenInNewWindowMenuItem
               kind="note"
               id={item.id}
             />
+            <MenuDivider />
             <CopyLinkMenuItem
               kind="note"
               id={item.id}

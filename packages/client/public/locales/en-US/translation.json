@@ -438,7 +438,6 @@
   "scenes.item.deleteDialog.body.scene": "Delete the scene \"{{name}}\"? This can't be undone.",
   "scenes.item.deleteDialog.title.folder": "Delete folder",
   "scenes.item.deleteDialog.title.scene": "Delete scene",
-  "scenes.item.openInNewWindow": "Open in new window",
   "scenes.item.renameLabel.folder": "Rename folder {{name}}",
   "scenes.item.renameLabel.scene": "Rename scene {{name}}",
   "scenes.item.summonPlayers": "Summon players...",

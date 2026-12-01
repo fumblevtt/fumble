@@ -83,10 +83,12 @@ export function CharacterContextMenu({
       )}
       {!entry.isFolder && entry.id && (
         <>
+          <MenuDivider />
           <OpenInNewWindowMenuItem
             kind="character"
             id={entry.id}
           />
+          <MenuDivider />
           <CopyLinkMenuItem
             kind="character"
             id={entry.id}

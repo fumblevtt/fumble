@@ -1,11 +1,13 @@
 import { useNotes } from '@client/api/notes';
 import { useCan } from '@client/api/permissions';
 import { usePlayerProfile } from '@client/api/player/useProfile';
-import { useCharacterTrees } from '@client/features/characters/api/characters';
+import { useCharacterTrees, useExportCharacter } from '@client/features/characters/api/characters';
 import { useRoom } from '@client/api/room/useRoom';
 import { useSceneItems } from '@client/features/scenes/api/scenes';
 import { ContextMenu, type ContextMenuPosition } from '@client/components/Explorer/ContextMenu';
 import { OpenInNewWindowMenuItem } from '@client/components/Explorer/OpenInNewWindowMenuItem';
+import { CopyLinkMenuItem } from '@client/components/Explorer/CopyLinkMenuItem';
+import { SceneActionMenuItems } from '@client/features/scenes/components/SceneActionMenuItems';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { type Tab, tabKey, useTabs, useTabsStore } from '@client/stores/tabs';
 import {
@@ -17,6 +19,7 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import {
+  ArrowDownloadRegular,
   ContactCardRegular,
   DismissRegular,
   DocumentTextRegular,
@@ -158,6 +161,7 @@ export function TabBar() {
     enabled: isAdmin && canNavigate,
   });
   const { data: characterTrees, isSuccess: charactersLoaded } = useCharacterTrees(roomId);
+  const exportCharacter = useExportCharacter(roomId);
   const characters = new Map(
     (characterTrees ?? []).flatMap((tree) =>
       tree.entries.flatMap((entry) => (entry.id ? [[entry.id, entry.name] as const] : [])),
@@ -446,19 +450,48 @@ export function TabBar() {
               {t('tabs.menu.closeRight')}
             </MenuItem>
             <MenuItem onClick={() => closeUnpinned(() => true)}>{t('tabs.menu.closeAll')}</MenuItem>
-            <MenuDivider />
-            {menuTab.kind !== 'scene' && (
-              <OpenInNewWindowMenuItem
-                kind={menuTab.kind}
-                id={menuTab.id}
-              />
+            {menuTab.kind === 'scene' && choosesScenes && (
+              <>
+                <MenuDivider />
+                <SceneActionMenuItems
+                  sceneId={menuTab.id}
+                  sceneName={nameOf(menuTab)}
+                />
+              </>
             )}
-            <MenuItem
-              disabled={isLocked(menuTab)}
-              onClick={() => togglePin(menuTab)}
-            >
-              {t(isPinned(menuTab) ? 'tabs.menu.unpin' : 'tabs.menu.pin')}
-            </MenuItem>
+            {menuTab.kind === 'character' && (
+              <>
+                <MenuDivider />
+                <MenuItem
+                  icon={<ArrowDownloadRegular />}
+                  onClick={() => exportCharacter.mutate(menuTab.id)}
+                >
+                  {t('characters.export')}
+                </MenuItem>
+              </>
+            )}
+            {(menuTab.kind !== 'scene' || canNavigate) && (
+              <>
+                <MenuDivider />
+                <OpenInNewWindowMenuItem
+                  kind={menuTab.kind}
+                  id={menuTab.id}
+                />
+                <MenuDivider />
+                <CopyLinkMenuItem
+                  kind={menuTab.kind}
+                  id={menuTab.id}
+                />
+              </>
+            )}
+            {!isLocked(menuTab) && (
+              <>
+                <MenuDivider />
+                <MenuItem onClick={() => togglePin(menuTab)}>
+                  {t(isPinned(menuTab) ? 'tabs.menu.unpin' : 'tabs.menu.pin')}
+                </MenuItem>
+              </>
+            )}
           </>
         )}
       </ContextMenu>

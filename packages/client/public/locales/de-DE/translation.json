@@ -438,7 +438,6 @@
   "scenes.item.deleteDialog.body.scene": "Die Szene „{{name}}“ löschen? Das kann nicht rückgängig gemacht werden.",
   "scenes.item.deleteDialog.title.folder": "Ordner löschen",
   "scenes.item.deleteDialog.title.scene": "Szene löschen",
-  "scenes.item.openInNewWindow": "In neuem Fenster öffnen",
   "scenes.item.renameLabel.folder": "Ordner {{name}} umbenennen",
   "scenes.item.renameLabel.scene": "Szene {{name}} umbenennen",
   "scenes.item.summonPlayers": "Spieler herbeirufen...",

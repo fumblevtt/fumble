@@ -5,7 +5,7 @@ import { useRoomId } from '@client/components/Room/RoomContext';
 import { showToast } from '@client/components/Toast/toast.service';
 import { getActiveTab, useTabsStore } from '@client/stores/tabs';
 import { useMutation } from '@tanstack/react-query';
-import { useNavigate, useRouter } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -16,7 +16,6 @@ export function useSceneTabs() {
   const tabs = useTabsStore();
   const { sceneId: shownSceneId, choosesScene } = useRoomSocket();
   const routerNavigate = useNavigate();
-  const router = useRouter();
 
   const navigate = useMutation({
     mutationKey: mutationKeys.room(roomId).scenes.navigate,
@@ -38,20 +37,12 @@ export function useSceneTabs() {
     void routerNavigate({ to: '/room/$id/scene/$sceneId', params: { id: roomId, sceneId } });
   };
 
-  const openSceneWindow = (sceneId: string) => {
-    const { href } = router.buildLocation({
-      to: '/room/$id/scene/$sceneId',
-      params: { id: roomId, sceneId },
-    });
-    window.open(href, '_blank', 'noopener');
-  };
-
   const openScene = (sceneId: string, options?: { preview?: boolean }) => {
     tabs.getState().open('scene', sceneId, options);
     showScene(sceneId);
   };
 
-  return { openScene, showScene, openSceneWindow };
+  return { openScene, showScene };
 }
 
 export function useSceneTabSync(

@@ -3,13 +3,11 @@ import { userAvatarProps } from '@client/utils/userAppearance';
 import { fullName } from '@fumblevtt/shared';
 import { playerClient } from '@client/api/clients/player';
 import { useIsRoomAdmin } from '@client/api/permissions';
-import { roomQueryOptions, useRoom } from '@client/api/room/useRoom';
 import { useRoomUsers } from '@client/api/room/useRoomUsers';
 import { queryKeys } from '@client/api/queryKeys';
 import { useSceneItems } from '@client/features/scenes/api/scenes';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { showToast } from '@client/components/Toast/toast.service';
-import { useDialog } from '@client/components/Dialog/DialogProvider';
 import { useTabsStore } from '@client/stores/tabs';
 import {
   canPasteInto,
@@ -46,9 +44,6 @@ import {
   FolderRegular,
   ImageAddRegular,
   ImageRegular,
-  PeopleCommunityAddRegular,
-  WindowNewRegular,
-  TargetRegular,
   TextBulletListTreeRegular,
 } from '@fluentui/react-icons';
 import { queryClient } from '@client/lib/queryClient';
@@ -65,7 +60,8 @@ import {
   useRenameInputStyles,
 } from '@client/components/Explorer/TreeRow';
 import { folderLabel } from '@client/components/Explorer/tree';
-import { SummonDialog } from './SummonDialog';
+import { SceneActionMenuItems } from './SceneActionMenuItems';
+import { OpenInNewWindowMenuItem } from '@client/components/Explorer/OpenInNewWindowMenuItem';
 import { useSceneTreeMutations } from '../hooks/useSceneTreeMutations';
 import { useSceneTabs } from '@client/hooks/useSceneTabs';
 import { useUserSettings } from '@client/features/user-settings/components/UserSettings';
@@ -115,8 +111,7 @@ export function SceneItem(props: SceneItemProps) {
   const canEdit = useIsRoomAdmin(roomId);
   const sceneTree = useSceneTreeStore();
   const tabs = useTabsStore();
-  const { openScene, showScene, openSceneWindow } = useSceneTabs();
-  const { openDialog } = useDialog();
+  const { openScene, showScene } = useSceneTabs();
 
   const items = useSceneItems(roomId);
 
@@ -195,21 +190,6 @@ export function SceneItem(props: SceneItemProps) {
       item.isFolder ? t('scenes.errors.delete.folder') : t('scenes.errors.delete.scene'),
     ),
     onSettled: refreshScenes,
-  });
-
-  const activeSceneId = useRoom(roomId).data?.activeSceneId;
-  const activateScene = useMutation({
-    mutationKey: mutationKeys.room(roomId).scenes.activate,
-    mutationFn: async () => room.scenes({ sceneId: item.id }).activate.post(),
-    onSuccess: () => {
-      // All at once, so the tab bar shows it in one render: the locked tab only changes its title.
-      queryClient.setQueryData(
-        roomQueryOptions(roomId).queryKey,
-        (current) => current && { ...current, activeSceneId: item.id },
-      );
-      if (activeSceneId) tabs.getState().swapScene(activeSceneId, item.id);
-      openScene(item.id, { preview: false });
-    },
   });
 
   // Enter and Escape both end up here via blur.
@@ -377,38 +357,24 @@ export function SceneItem(props: SceneItemProps) {
             </MenuItem>
           </>
         ) : (
-          <>
-            <MenuItem
-              icon={<TargetRegular />}
-              onClick={() => activateScene.mutate()}
-            >
-              {t('scenes.item.activate')}
-            </MenuItem>
-            <MenuItem
-              icon={<PeopleCommunityAddRegular />}
-              onClick={() =>
-                void openDialog(SummonDialog, {
-                  roomId,
-                  sceneId: item.id,
-                  sceneName: item.name,
-                })
-              }
-            >
-              {t('scenes.item.summonPlayers')}
-            </MenuItem>
-            <MenuItem
-              icon={<WindowNewRegular />}
-              onClick={() => openSceneWindow(item.id)}
-            >
-              {t('scenes.item.openInNewWindow')}
-            </MenuItem>
-          </>
+          <SceneActionMenuItems
+            sceneId={item.id}
+            sceneName={item.name}
+          />
         )}
         {!item.isFolder && item.id && (
-          <CopyLinkMenuItem
-            kind="scene"
-            id={item.id}
-          />
+          <>
+            <MenuDivider />
+            <OpenInNewWindowMenuItem
+              kind="scene"
+              id={item.id}
+            />
+            <MenuDivider />
+            <CopyLinkMenuItem
+              kind="scene"
+              id={item.id}
+            />
+          </>
         )}
         {onReveal && (
           <MenuItem
