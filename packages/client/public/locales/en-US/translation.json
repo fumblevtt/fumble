@@ -482,6 +482,7 @@
   "tabs.menu.closeAll": "Close All",
   "tabs.menu.closeOthers": "Close Others",
   "tabs.menu.closeRight": "Close to the Right",
+  "tabs.menu.reveal": "Reveal in sidebar",
   "tabs.menu.pin": "Pin",
   "tabs.menu.unpin": "Unpin",
   "tabs.openSceneFailed": "Unable to open scene",

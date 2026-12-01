@@ -9,7 +9,7 @@ import { OpenInNewWindowMenuItem } from '@client/components/Explorer/OpenInNewWi
 import { CopyLinkMenuItem } from '@client/components/Explorer/CopyLinkMenuItem';
 import { SceneActionMenuItems } from '@client/features/scenes/components/SceneActionMenuItems';
 import { useRoomId } from '@client/components/Room/RoomContext';
-import { type Tab, tabKey, useTabs, useTabsStore } from '@client/stores/tabs';
+import { isStandaloneWindow, type Tab, tabKey, useTabs, useTabsStore } from '@client/stores/tabs';
 import {
   Button,
   makeStyles,
@@ -25,11 +25,13 @@ import {
   DocumentTextRegular,
   ImageRegular,
   PinRegular,
+  TextBulletListTreeRegular,
 } from '@fluentui/react-icons';
 import { isRoomAdmin, RolePermission } from '@fumblevtt/shared';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSceneTabs } from '@client/hooks/useSceneTabs';
+import { useRevealTab } from '../hooks/useRevealTab';
 
 const DRAG_DATA_TYPE = 'application/x-fumblevtt-tab';
 
@@ -151,6 +153,7 @@ export function TabBar() {
   const tabs = useTabs((state) => state.tabs);
   const activeKey = useTabs((state) => state.activeKey);
   const { showScene } = useSceneTabs();
+  const revealTab = useRevealTab();
 
   const { data: me } = usePlayerProfile(roomId);
   const isAdmin = isRoomAdmin(me?.permission);
@@ -482,6 +485,14 @@ export function TabBar() {
                   kind={menuTab.kind}
                   id={menuTab.id}
                 />
+                {!isStandaloneWindow() && (
+                  <MenuItem
+                    icon={<TextBulletListTreeRegular />}
+                    onClick={() => revealTab(menuTab)}
+                  >
+                    {t('tabs.menu.reveal')}
+                  </MenuItem>
+                )}
               </>
             )}
             {!isLocked(menuTab) && (

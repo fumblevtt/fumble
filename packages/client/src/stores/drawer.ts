@@ -33,6 +33,7 @@ type DrawerState = {
   leftOpen: boolean;
   rightOpen: boolean;
   toggle: (side: DrawerSide, panel: string) => void;
+  show: (panel: string) => void;
   setOpen: (side: DrawerSide, open: boolean) => void;
   zenRestore: { leftOpen: boolean; rightOpen: boolean } | null;
   setZenMode: (enabled: boolean) => void;
@@ -63,6 +64,12 @@ export const useDrawerStore = create<DrawerState>()(
             ? { leftActive: panel, leftOpen: active !== panel || !open }
             : { rightActive: panel, rightOpen: active !== panel || !open };
         }),
+      show: (panel) =>
+        set((state) =>
+          panelsIn(state, 'right', getSidePanels()).includes(panel)
+            ? { rightActive: panel, rightOpen: true }
+            : { leftActive: panel, leftOpen: true },
+        ),
       setOpen: (side, open) => set(side === 'left' ? { leftOpen: open } : { rightOpen: open }),
       zenRestore: null,
       setZenMode: (enabled) =>
