@@ -167,16 +167,33 @@ describe('SocketStore', () => {
     });
   });
 
-  describe('isInScene', () => {
-    test('reflects the scene of each connection', async () => {
-      const client = await connectClient(token);
-      const [socket] = SocketStore.getSockets({ roomId, userId: ownerId });
-      if (!socket) throw new Error('socket missing');
-      expect(SocketStore.isInScene({ roomId, userId: ownerId, sceneId })).toBe(false);
+  describe('presence', () => {
+    test('lists the scenes of all connections and the one focused last', async () => {
+      const first = await connectClient(token);
+      const second = await connectClient(token);
+      const third = await connectClient(token);
+      const [a, b, c] = SocketStore.getSockets({ roomId, userId: ownerId });
+      if (!a || !b || !c) throw new Error('socket missing');
+      expect(SocketStore.presence({ roomId, userId: ownerId })).toEqual({
+        userId: ownerId,
+        sceneIds: [],
+        focusedSceneId: null,
+      });
 
-      socket.data.sceneId = sceneId;
-      expect(SocketStore.isInScene({ roomId, userId: ownerId, sceneId })).toBe(true);
-      client.disconnect();
+      a.data.sceneId = 'scene-a';
+      a.data.focusedAt = 1;
+      b.data.sceneId = 'scene-b';
+      b.data.focusedAt = 3;
+      c.data.focusedAt = 5;
+      expect(SocketStore.presence({ roomId, userId: ownerId })).toEqual({
+        userId: ownerId,
+        sceneIds: ['scene-a', 'scene-b'],
+        focusedSceneId: 'scene-b',
+      });
+
+      first.disconnect();
+      second.disconnect();
+      third.disconnect();
     });
   });
 });

@@ -1,4 +1,5 @@
 import { RoomStore } from '@server/store/rooms';
+import { SocketStore } from '@server/store/socket';
 import { parseColor, Permission } from '@fumblevtt/shared';
 import { t } from 'elysia';
 import { imageCropModel, imageCropProperties, imageCropValidator } from '@server/utils/image-crop';
@@ -39,6 +40,8 @@ export namespace PlayerModel {
     roomId: t.String(),
     sceneId: t.Nullable(t.String()),
     activeSceneId: t.Nullable(t.String()),
+    sceneIds: t.Array(t.String()),
+    focusedSceneId: t.Nullable(t.String()),
     name: t.String(),
     alias: t.Nullable(t.String()),
     color: t.Nullable(t.String()),
@@ -59,11 +62,17 @@ export namespace PlayerModel {
 
   export function fromEntity(dbModel: Entity): PlayerDTO {
     const room = RoomStore.getRoom(dbModel.room_id);
+    const { sceneIds, focusedSceneId } = SocketStore.presence({
+      roomId: dbModel.room_id,
+      userId: dbModel.id,
+    });
     return {
       id: dbModel.id,
       roomId: dbModel.room_id,
       sceneId: dbModel.scene_id,
       activeSceneId: dbModel.active_scene_id,
+      sceneIds,
+      focusedSceneId,
       name: dbModel.name,
       alias: dbModel.alias ?? null,
       color: parseColor(dbModel.color)?.value ?? null,

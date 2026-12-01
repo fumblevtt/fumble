@@ -1,5 +1,5 @@
 /** A client may reconnect before the server noticed the old connection closing. */
-import type { EmitEventMap, ListenEventMap } from '@fumblevtt/shared';
+import type { EmitEventMap, ListenEventMap, ScenePresence } from '@fumblevtt/shared';
 import type { ChangeSet } from '@drawback/core';
 import { Permission, WebsocketEvents } from '@fumblevtt/shared';
 import { PlayerAuthentication } from '@server/auth/player';
@@ -84,7 +84,9 @@ test('one of two open connections going does not take the user out', async () =>
   const gm = await connect(gmId, Permission.Gamemaster);
   const left: unknown[] = [];
   gm.on(WebsocketEvents.ROOM_LEAVE, (userId: unknown) => left.push(userId));
-  gm.on(WebsocketEvents.SCENE_LEAVE, (data: unknown) => left.push(data));
+  gm.on(WebsocketEvents.SCENE_PRESENCE, (presence: ScenePresence) => {
+    if (presence.sceneIds.length === 0) left.push(presence);
+  });
 
   const oldConnection = await connect(playerId, Permission.Player);
   const newConnection = await connect(playerId, Permission.Player);

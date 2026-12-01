@@ -49,19 +49,23 @@ export function initSocketServer(): SocketServer {
   return server;
 }
 
-export async function leaveScene(server: SocketServer, socket: AppSocket): Promise<void> {
+function announcePresence(server: SocketServer, user: { roomId: string; userId: string }) {
+  server.to(user.roomId).emit(WebsocketEvents.SCENE_PRESENCE, SocketStore.presence(user));
+}
+
+async function exitScene(socket: AppSocket): Promise<boolean> {
   const { sceneId, profile } = socket.data;
-  if (!sceneId) return;
-  const { roomId, userId } = profile;
+  if (!sceneId) return false;
 
   await socket.leave(sceneId);
-  RoomStore.leaveScene({ roomId, sceneId, socketId: socket.id });
+  RoomStore.leaveScene({ roomId: profile.roomId, sceneId, socketId: socket.id });
   socket.data.sceneId = undefined;
   leaveBoard(socket, sceneId);
+  return true;
+}
 
-  // The user may still show the scene in another tab.
-  if (SocketStore.isInScene({ roomId, userId, sceneId })) return;
-  server.to(roomId).emit(WebsocketEvents.SCENE_LEAVE, { userId, sceneId });
+export async function leaveScene(server: SocketServer, socket: AppSocket): Promise<void> {
+  if (await exitScene(socket)) announcePresence(server, socket.data.profile);
 }
 
 export async function joinScene(
@@ -73,14 +77,15 @@ export async function joinScene(
   const { roomId, userId } = socket.data.profile;
 
   await SceneHosts.load(roomId, sceneId);
-  await leaveScene(server, socket);
+  await exitScene(socket);
 
   await socket.join(sceneId);
   socket.data.sceneId = sceneId;
+  socket.data.focusedAt = Date.now();
   RoomStore.joinScene({ roomId, sceneId, socketId: socket.id, userId });
   AudioService.followScenes(roomId, sceneId);
 
-  server.to(roomId).emit(WebsocketEvents.SCENE_JOIN, { sceneId, userId });
+  announcePresence(server, socket.data.profile);
   if (moved) socket.emit(WebsocketEvents.SCENE_MOVED, { sceneId });
 }
 
@@ -237,6 +242,15 @@ export function registerSocketHandlers(server: SocketServer): void {
     );
 
     // Changes arrive in order, so the ones sent before this are in the scene when it is written.
+    socket.on(
+      WebsocketEvents.SCENE_FOCUS,
+      guard(() => {
+        if (!socket.data.sceneId) return;
+        socket.data.focusedAt = Date.now();
+        announcePresence(server, profile);
+      }),
+    );
+
     socket.on(
       WebsocketEvents.SCENE_SAVE,
       guard(async (callback) => {

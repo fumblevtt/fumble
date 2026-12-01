@@ -89,7 +89,8 @@ export function SummonDialog({
       showToast({ intent: 'error', title: t('scenes.summon.errors.title'), text: error.message }),
   });
 
-  const isHere = (user: (typeof players)[number]) => user.isOnline && user.sceneId === sceneId;
+  const isHere = (user: (typeof players)[number]) =>
+    user.isOnline && user.sceneIds.includes(sceneId);
   const selectable = players.filter((user) => !isHere(user));
   const pickedIds = selectable.filter((user) => picked.has(user.id)).map((user) => user.id);
   const allState = pickedIds.length > 0 && (pickedIds.length === selectable.length || 'mixed');

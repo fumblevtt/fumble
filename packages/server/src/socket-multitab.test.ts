@@ -1,4 +1,4 @@
-import type { EmitEventMap, ListenEventMap } from '@fumblevtt/shared';
+import type { EmitEventMap, ListenEventMap, ScenePresence } from '@fumblevtt/shared';
 import { BoardLayer, Permission, WebsocketEvents } from '@fumblevtt/shared';
 import { asElementId, type ChangeSet } from '@drawback/core';
 import { SceneHosts } from '@server/board/scene-host';
@@ -163,14 +163,18 @@ test('closing one of two tabs keeps the user in the room and the scene', async (
   const playerId = addPlayer();
   const gm = await connect(gmId, Permission.Gamemaster);
   const left = collect<unknown>(gm, WebsocketEvents.ROOM_LEAVE);
-  const sceneLeft = collect<unknown>(gm, WebsocketEvents.SCENE_LEAVE);
+  const presence = collect<ScenePresence>(gm, WebsocketEvents.SCENE_PRESENCE);
   const first = await connect(playerId, Permission.Player);
   const second = await connect(playerId, Permission.Player);
 
   first.disconnect();
   await Bun.sleep(100);
   expect(left).toEqual([]);
-  expect(sceneLeft).toEqual([]);
+  expect(presence.at(-1)).toEqual({
+    userId: playerId,
+    sceneIds: [sceneId],
+    focusedSceneId: sceneId,
+  });
   expect(RoomStore.isUserOnline({ roomId, userId: playerId })).toBe(true);
 
   const roomLeave = waitFor<string>(gm, WebsocketEvents.ROOM_LEAVE);
@@ -179,17 +183,19 @@ test('closing one of two tabs keeps the user in the room and the scene', async (
   expect(RoomStore.isUserOnline({ roomId, userId: playerId })).toBe(false);
 });
 
-test('a tab leaving a scene another tab of the user still shows announces no leave', async () => {
+test('a tab moving to another scene adds that scene and focuses it', async () => {
   const gm = await connect(gmId, Permission.Gamemaster);
   const playerId = addPlayer();
   const first = await connect(playerId, Permission.Player);
   await connect(playerId, Permission.Player);
-  const sceneLeft = collect<unknown>(gm, WebsocketEvents.SCENE_LEAVE);
+  const presence = collect<ScenePresence>(gm, WebsocketEvents.SCENE_PRESENCE);
 
   await moveTab(playerId, first, otherSceneId);
   await Bun.sleep(50);
 
-  expect(sceneLeft).toEqual([]);
+  expect(presence).toEqual([
+    { userId: playerId, sceneIds: [otherSceneId, sceneId], focusedSceneId: otherSceneId },
+  ]);
 });
 
 test('navigating a player moves every tab of theirs', async () => {

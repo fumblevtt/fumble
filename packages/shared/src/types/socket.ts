@@ -28,6 +28,8 @@ export type BoardChangeResult = { ok: true } | { ok: false; reason: string };
 
 export type BoardRejection = { id: string; reason: string; correction: ChangeSet };
 
+export type ScenePresence = { userId: string; sceneIds: string[]; focusedSceneId: string | null };
+
 export type BoardPresence = {
   peerId: string;
   userId: string;
@@ -38,6 +40,7 @@ export type ListenEventMap = {
   /** Answers the scene the connection joined, null for a tab without a scene. */
   [WebsocketEvents.ROOM_JOIN]: (callback: (sceneId: string | null) => void) => void;
   [WebsocketEvents.SCENE_SWITCH]: (sceneId: string, callback: (switched: boolean) => void) => void;
+  [WebsocketEvents.SCENE_FOCUS]: () => void;
   [WebsocketEvents.ROOM_LEAVE]: (userId: string) => void;
   [WebsocketEvents.BOARD_CHANGES]: (
     changeSet: ChangeSet,
@@ -79,8 +82,7 @@ export type ListenEventMap = {
 export type EmitEventMap = {
   [WebsocketEvents.ROOM_JOIN]: (userId: string) => void;
   [WebsocketEvents.ROOM_LEAVE]: (userId: string) => void;
-  [WebsocketEvents.SCENE_JOIN]: (data: { sceneId: string; userId: string }) => void;
-  [WebsocketEvents.SCENE_LEAVE]: (data: { sceneId: string; userId: string }) => void;
+  [WebsocketEvents.SCENE_PRESENCE]: (presence: ScenePresence) => void;
   [WebsocketEvents.SCENE_MOVED]: (data: { sceneId: string }) => void;
   [WebsocketEvents.SCENE_ACTIVATE]: (data: { sceneId: string }) => void;
   [WebsocketEvents.SCENES_UPDATE]: () => void;
@@ -119,10 +121,10 @@ export enum WebsocketEvents {
   /** Sent automatically when a client leaves or disconnects. */
   ROOM_LEAVE = 'room:leave',
 
-  /** Joined automatically when joining a room. */
-  SCENE_JOIN = 'scene:join',
-  /** Also implied by joining another scene or disconnecting. */
-  SCENE_LEAVE = 'scene:leave',
+  /** The scenes a user shows in any of their tabs, and the one in the tab they used last. */
+  SCENE_PRESENCE = 'scene:presence',
+  /** Sent by a tab when it gets focus. */
+  SCENE_FOCUS = 'scene:focus',
   /** Sent by the server to a connection it moved, e.g. away from a deleted scene. */
   SCENE_MOVED = 'scene:moved',
   /** Shows another scene in a gamemaster's or assistant's tab, without moving their other tabs. */

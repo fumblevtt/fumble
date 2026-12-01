@@ -1,4 +1,5 @@
 import type { AppSocket } from '@server/socket-server';
+import type { ScenePresence } from '@fumblevtt/shared';
 
 type UserKey = { userId: string; roomId: string };
 
@@ -27,8 +28,16 @@ export abstract class SocketStore {
     return Object.values(this.sockets[roomId] ?? {}).flatMap((sockets) => [...sockets]);
   }
 
-  static isInScene({ userId, roomId, sceneId }: UserKey & { sceneId: string }) {
-    return this.getSockets({ userId, roomId }).some((socket) => socket.data.sceneId === sceneId);
+  static presence(key: UserKey): ScenePresence {
+    const sockets = this.getSockets(key).filter((socket) => socket.data.sceneId);
+    const focused = sockets.toSorted(
+      (a, b) => (b.data.focusedAt ?? 0) - (a.data.focusedAt ?? 0),
+    )[0];
+    return {
+      userId: key.userId,
+      sceneIds: [...new Set(sockets.flatMap((socket) => socket.data.sceneId ?? []))],
+      focusedSceneId: focused?.data.sceneId ?? null,
+    };
   }
 
   static disconnect(key: UserKey) {

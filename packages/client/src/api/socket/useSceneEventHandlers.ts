@@ -1,4 +1,9 @@
-import { type EmitEventMap, type ListenEventMap, WebsocketEvents } from '@fumblevtt/shared';
+import {
+  type EmitEventMap,
+  type ListenEventMap,
+  type ScenePresence,
+  WebsocketEvents,
+} from '@fumblevtt/shared';
 import { queryKeys } from '@client/api/queryKeys';
 import { roomUsersQueryOptions } from '@client/api/room/useRoomUsers';
 import { queryClient } from '@client/lib/queryClient';
@@ -12,11 +17,11 @@ export function useSceneEventHandlers(
   useEffect(() => {
     if (!socket) return;
 
-    const onSceneJoin = ({ sceneId, userId }: { sceneId: string; userId: string }) => {
+    const onPresence = ({ userId, sceneIds, focusedSceneId }: ScenePresence) => {
       queryClient.setQueryData(roomUsersQueryOptions(id).queryKey, (prev = []) => {
         const index = prev.findIndex((u) => u.id === userId);
         if (index === -1) return prev;
-        return prev.with(index, { ...prev[index], sceneId, isOnline: true });
+        return prev.with(index, { ...prev[index], sceneIds, focusedSceneId });
       });
     };
     const onSceneActivate = () => {
@@ -24,10 +29,10 @@ export function useSceneEventHandlers(
       void queryClient.invalidateQueries({ queryKey: roomUsersQueryOptions(id).queryKey });
     };
 
-    socket.on(WebsocketEvents.SCENE_JOIN, onSceneJoin);
+    socket.on(WebsocketEvents.SCENE_PRESENCE, onPresence);
     socket.on(WebsocketEvents.SCENE_ACTIVATE, onSceneActivate);
     return () => {
-      socket.off(WebsocketEvents.SCENE_JOIN, onSceneJoin);
+      socket.off(WebsocketEvents.SCENE_PRESENCE, onPresence);
       socket.off(WebsocketEvents.SCENE_ACTIVATE, onSceneActivate);
     };
   }, [id, socket]);

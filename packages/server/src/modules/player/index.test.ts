@@ -285,7 +285,7 @@ describe('UserService', () => {
   describe('navigate', () => {
     let testSceneId: string;
 
-    test('should update user scene in DB and emit SCENE_JOIN via joinScene', async () => {
+    test('should update user scene in DB and move the connection', async () => {
       testSceneId = crypto.randomUUID();
       SceneService.create({ roomId: testRoomId, sceneId: testSceneId, name: 'Target' });
       insertUser(db, {

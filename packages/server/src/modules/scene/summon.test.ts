@@ -1,6 +1,6 @@
 import { SceneHosts } from '@server/board/scene-host';
 import { treaty } from '@elysiajs/eden';
-import { Permission, WebsocketEvents } from '@fumblevtt/shared';
+import { Permission, type ScenePresence, WebsocketEvents } from '@fumblevtt/shared';
 import { PlayerAuthentication } from '@server/auth/player';
 import { _clearRoomStateForTesting } from '@server/store/rooms';
 import { SocketStore } from '@server/store/socket';
@@ -94,10 +94,7 @@ describe('POST /rooms/:id/scenes/:sceneId/summon', () => {
     const onlineClient = await connect(online, Permission.Player);
     await connect(bystander, Permission.Player);
 
-    const joined = waitFor<{ sceneId: string; userId: string }>(
-      onlineClient,
-      WebsocketEvents.SCENE_JOIN,
-    );
+    const joined = waitFor<ScenePresence>(onlineClient, WebsocketEvents.SCENE_PRESENCE);
     const { status } = await api
       .rooms({ id: roomId })
       .scenes({ sceneId: targetSceneId })
@@ -107,7 +104,11 @@ describe('POST /rooms/:id/scenes/:sceneId/summon', () => {
       );
 
     expect(status).toBe(204);
-    expect(await joined).toEqual({ sceneId: targetSceneId, userId: online });
+    expect(await joined).toEqual({
+      userId: online,
+      sceneIds: [targetSceneId],
+      focusedSceneId: targetSceneId,
+    });
     expect(SocketStore.getSockets({ roomId, userId: online })[0]?.data.sceneId).toBe(targetSceneId);
     expect(sceneOf(online)).toBe(targetSceneId);
     expect(sceneOf(offline)).toBe(targetSceneId);

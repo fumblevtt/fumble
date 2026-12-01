@@ -152,10 +152,16 @@ export const RoomSocketProvider: React.FC<RoomSocketProviderProps> = ({
       );
     });
 
+    const onFocus = () => {
+      if (socket.connected) socket.emit(WebsocketEvents.SCENE_FOCUS);
+    };
+    window.addEventListener('focus', onFocus);
+
     socket.connect();
 
     return () => {
       disposed = true;
+      window.removeEventListener('focus', onFocus);
       clearTimeout(retry);
       socket.offAny();
       socket.removeAllListeners();
