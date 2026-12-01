@@ -24,9 +24,11 @@ export function useSceneEventHandlers(
         return prev.with(index, { ...prev[index], currentSceneId: sceneId });
       });
     };
-    const onSceneActivate = () => {
+    const onSceneActivate = ({ sceneId }: { sceneId: string }) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.room(id).detail });
-      void queryClient.invalidateQueries({ queryKey: roomUsersQueryOptions(id).queryKey });
+      queryClient.setQueryData(roomUsersQueryOptions(id).queryKey, (prev = []) =>
+        prev.map((user) => ({ ...user, sceneId, activeSceneId: sceneId })),
+      );
     };
 
     socket.on(WebsocketEvents.SCENE_PRESENCE, onPresence);
