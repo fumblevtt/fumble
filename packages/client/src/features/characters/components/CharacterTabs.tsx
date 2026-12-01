@@ -80,7 +80,7 @@ function Message({ children, warning = false }: { children: string; warning?: bo
   );
 }
 
-function CharacterView({ characterId }: { characterId: string }) {
+export function CharacterView({ characterId }: { characterId: string }) {
   const { t } = useTranslation();
   const roomId = useRoomId();
   const character = useCharacter(roomId, characterId);

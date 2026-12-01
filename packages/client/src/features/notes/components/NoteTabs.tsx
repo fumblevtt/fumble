@@ -62,7 +62,7 @@ export function NoteTabs({ className }: { className?: string }) {
   );
 }
 
-function NoteView({ noteId, active }: { noteId: string; active: boolean }) {
+export function NoteView({ noteId, active }: { noteId: string; active: boolean }) {
   const { t } = useTranslation();
   const classes = useStyles();
   const roomId = useRoomId();

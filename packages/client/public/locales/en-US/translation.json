@@ -219,6 +219,7 @@
   "dice.toGm": "To GM",
   "explorer.copyLink": "Copy link",
   "explorer.copyLinkFailed": "Could not copy link",
+  "explorer.openInNewWindow": "Open in new window",
   "explorer.linkCopied": "Link copied",
   "explorer.linkHint": "Select an element on the board and press Ctrl+K to paste it.",
   "explorer.noMatches": "No matches",

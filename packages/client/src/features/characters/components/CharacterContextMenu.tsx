@@ -1,5 +1,6 @@
 import { ContextMenu, type ContextMenuPosition } from '@client/components/Explorer/ContextMenu';
 import { CopyLinkMenuItem } from '@client/components/Explorer/CopyLinkMenuItem';
+import { OpenInNewWindowMenuItem } from '@client/components/Explorer/OpenInNewWindowMenuItem';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { MenuDivider, MenuItem } from '@fluentui/react-components';
 import {
@@ -81,10 +82,16 @@ export function CharacterContextMenu({
         </>
       )}
       {!entry.isFolder && entry.id && (
-        <CopyLinkMenuItem
-          kind="character"
-          id={entry.id}
-        />
+        <>
+          <OpenInNewWindowMenuItem
+            kind="character"
+            id={entry.id}
+          />
+          <CopyLinkMenuItem
+            kind="character"
+            id={entry.id}
+          />
+        </>
       )}
       {onReveal && (
         <MenuItem

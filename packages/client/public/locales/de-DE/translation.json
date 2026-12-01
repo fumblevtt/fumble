@@ -219,6 +219,7 @@
   "dice.toGm": "An die SL",
   "explorer.copyLink": "Link kopieren",
   "explorer.copyLinkFailed": "Link konnte nicht kopiert werden",
+  "explorer.openInNewWindow": "In neuem Fenster öffnen",
   "explorer.linkCopied": "Link kopiert",
   "explorer.linkHint": "Wähle ein Element auf dem Board und drücke Strg+K, um ihn einzufügen.",
   "explorer.noMatches": "Keine Treffer",

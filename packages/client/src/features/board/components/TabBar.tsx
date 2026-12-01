@@ -5,6 +5,7 @@ import { useCharacterTrees } from '@client/features/characters/api/characters';
 import { useRoom } from '@client/api/room/useRoom';
 import { useSceneItems } from '@client/features/scenes/api/scenes';
 import { ContextMenu, type ContextMenuPosition } from '@client/components/Explorer/ContextMenu';
+import { OpenInNewWindowMenuItem } from '@client/components/Explorer/OpenInNewWindowMenuItem';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { type Tab, tabKey, useTabs, useTabsStore } from '@client/stores/tabs';
 import {
@@ -446,6 +447,12 @@ export function TabBar() {
             </MenuItem>
             <MenuItem onClick={() => closeUnpinned(() => true)}>{t('tabs.menu.closeAll')}</MenuItem>
             <MenuDivider />
+            {menuTab.kind !== 'scene' && (
+              <OpenInNewWindowMenuItem
+                kind={menuTab.kind}
+                id={menuTab.id}
+              />
+            )}
             <MenuItem
               disabled={isLocked(menuTab)}
               onClick={() => togglePin(menuTab)}

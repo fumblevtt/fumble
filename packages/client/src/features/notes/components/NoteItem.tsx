@@ -30,6 +30,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ContextMenu, type ContextMenuPosition } from '@client/components/Explorer/ContextMenu';
 import { CopyLinkMenuItem } from '@client/components/Explorer/CopyLinkMenuItem';
+import { OpenInNewWindowMenuItem } from '@client/components/Explorer/OpenInNewWindowMenuItem';
 import {
   focusAndSelectNameInput,
   TreeRow,
@@ -231,10 +232,16 @@ export function NoteItem({ item, onReveal }: NoteItemProps) {
           </MenuItem>
         )}
         {!item.isFolder && item.id && (
-          <CopyLinkMenuItem
-            kind="note"
-            id={item.id}
-          />
+          <>
+            <OpenInNewWindowMenuItem
+              kind="note"
+              id={item.id}
+            />
+            <CopyLinkMenuItem
+              kind="note"
+              id={item.id}
+            />
+          </>
         )}
         {onReveal && (
           <MenuItem

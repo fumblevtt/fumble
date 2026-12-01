@@ -19,6 +19,8 @@ import { Route as RoomIdRouteImport } from './routes/room/$id'
 import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as RoomIdIndexRouteImport } from './routes/room/$id/index'
 import { Route as RoomIdJoinRouteImport } from './routes/room/$id/join'
+import { Route as RoomIdCharacterCharacterIdRouteImport } from './routes/room/$id/character.$characterId'
+import { Route as RoomIdNoteNoteIdRouteImport } from './routes/room/$id/note.$noteId'
 import { Route as RoomIdSceneSceneIdRouteImport } from './routes/room/$id/scene.$sceneId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -71,6 +73,17 @@ const RoomIdJoinRoute = RoomIdJoinRouteImport.update({
   path: '/join',
   getParentRoute: () => RoomIdRoute,
 } as any)
+const RoomIdCharacterCharacterIdRoute =
+  RoomIdCharacterCharacterIdRouteImport.update({
+    id: '/character/$characterId',
+    path: '/character/$characterId',
+    getParentRoute: () => RoomIdRoute,
+  } as any)
+const RoomIdNoteNoteIdRoute = RoomIdNoteNoteIdRouteImport.update({
+  id: '/note/$noteId',
+  path: '/note/$noteId',
+  getParentRoute: () => RoomIdRoute,
+} as any)
 const RoomIdSceneSceneIdRoute = RoomIdSceneSceneIdRouteImport.update({
   id: '/scene/$sceneId',
   path: '/scene/$sceneId',
@@ -88,6 +101,8 @@ export interface FileRoutesByFullPath {
   '/s/$token': typeof STokenRoute
   '/room/$id/join': typeof RoomIdJoinRoute
   '/room/$id/': typeof RoomIdIndexRoute
+  '/room/$id/character/$characterId': typeof RoomIdCharacterCharacterIdRoute
+  '/room/$id/note/$noteId': typeof RoomIdNoteNoteIdRoute
   '/room/$id/scene/$sceneId': typeof RoomIdSceneSceneIdRoute
 }
 export interface FileRoutesByTo {
@@ -100,6 +115,8 @@ export interface FileRoutesByTo {
   '/s/$token': typeof STokenRoute
   '/room/$id/join': typeof RoomIdJoinRoute
   '/room/$id': typeof RoomIdIndexRoute
+  '/room/$id/character/$characterId': typeof RoomIdCharacterCharacterIdRoute
+  '/room/$id/note/$noteId': typeof RoomIdNoteNoteIdRoute
   '/room/$id/scene/$sceneId': typeof RoomIdSceneSceneIdRoute
 }
 export interface FileRoutesById {
@@ -114,6 +131,8 @@ export interface FileRoutesById {
   '/s/$token': typeof STokenRoute
   '/room/$id/join': typeof RoomIdJoinRoute
   '/room/$id/': typeof RoomIdIndexRoute
+  '/room/$id/character/$characterId': typeof RoomIdCharacterCharacterIdRoute
+  '/room/$id/note/$noteId': typeof RoomIdNoteNoteIdRoute
   '/room/$id/scene/$sceneId': typeof RoomIdSceneSceneIdRoute
 }
 export interface FileRouteTypes {
@@ -129,6 +148,8 @@ export interface FileRouteTypes {
     | '/s/$token'
     | '/room/$id/join'
     | '/room/$id/'
+    | '/room/$id/character/$characterId'
+    | '/room/$id/note/$noteId'
     | '/room/$id/scene/$sceneId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -141,6 +162,8 @@ export interface FileRouteTypes {
     | '/s/$token'
     | '/room/$id/join'
     | '/room/$id'
+    | '/room/$id/character/$characterId'
+    | '/room/$id/note/$noteId'
     | '/room/$id/scene/$sceneId'
   id:
     | '__root__'
@@ -154,6 +177,8 @@ export interface FileRouteTypes {
     | '/s/$token'
     | '/room/$id/join'
     | '/room/$id/'
+    | '/room/$id/character/$characterId'
+    | '/room/$id/note/$noteId'
     | '/room/$id/scene/$sceneId'
   fileRoutesById: FileRoutesById
 }
@@ -240,6 +265,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RoomIdJoinRouteImport
       parentRoute: typeof RoomIdRoute
     }
+    '/room/$id/character/$characterId': {
+      id: '/room/$id/character/$characterId'
+      path: '/character/$characterId'
+      fullPath: '/room/$id/character/$characterId'
+      preLoaderRoute: typeof RoomIdCharacterCharacterIdRouteImport
+      parentRoute: typeof RoomIdRoute
+    }
+    '/room/$id/note/$noteId': {
+      id: '/room/$id/note/$noteId'
+      path: '/note/$noteId'
+      fullPath: '/room/$id/note/$noteId'
+      preLoaderRoute: typeof RoomIdNoteNoteIdRouteImport
+      parentRoute: typeof RoomIdRoute
+    }
     '/room/$id/scene/$sceneId': {
       id: '/room/$id/scene/$sceneId'
       path: '/scene/$sceneId'
@@ -253,12 +292,16 @@ declare module '@tanstack/react-router' {
 interface RoomIdRouteChildren {
   RoomIdJoinRoute: typeof RoomIdJoinRoute
   RoomIdIndexRoute: typeof RoomIdIndexRoute
+  RoomIdCharacterCharacterIdRoute: typeof RoomIdCharacterCharacterIdRoute
+  RoomIdNoteNoteIdRoute: typeof RoomIdNoteNoteIdRoute
   RoomIdSceneSceneIdRoute: typeof RoomIdSceneSceneIdRoute
 }
 
 const RoomIdRouteChildren: RoomIdRouteChildren = {
   RoomIdJoinRoute: RoomIdJoinRoute,
   RoomIdIndexRoute: RoomIdIndexRoute,
+  RoomIdCharacterCharacterIdRoute: RoomIdCharacterCharacterIdRoute,
+  RoomIdNoteNoteIdRoute: RoomIdNoteNoteIdRoute,
   RoomIdSceneSceneIdRoute: RoomIdSceneSceneIdRoute,
 }
 
