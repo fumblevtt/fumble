@@ -162,7 +162,9 @@ function resolveMarkdown<T extends LinkableEntry>(
 ): T | undefined {
   const decoded = decode(target.split('#')[0] ?? '');
   if (!decoded) return undefined;
-  const path = normalizePath(decoded.startsWith('/') ? decoded : `${folderOf(sourcePath)}/${decoded}`);
+  const path = normalizePath(
+    decoded.startsWith('/') ? decoded : `${folderOf(sourcePath)}/${decoded}`,
+  );
   if (!path) return undefined;
   const wanted = [lower(path), `${lower(path)}.md`];
   return files.find((file) => wanted.includes(lower(file.path)));
