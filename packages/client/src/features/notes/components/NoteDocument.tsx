@@ -134,7 +134,6 @@ export function NoteDocument({ note, session, active, onResync }: NoteDocumentPr
     [allNotes, note.playerId],
   );
   const { create, upload } = useNoteMutations(roomId);
-  const embedSyntax = useNoteViewStore((state) => state.embedSyntax);
   const { socket, status } = useRoomSocket();
   const defaultMode = useNoteViewStore((state) => state.mode);
   const setDefaultMode = useNoteViewStore((state) => state.setMode);
@@ -164,7 +163,7 @@ export function NoteDocument({ note, session, active, onResync }: NoteDocumentPr
         file,
       });
       const entries = [...ownedNotes().filter((other) => other.id !== entry.id), entry];
-      return embedText(embedSyntax, formatNoteLink(entries, embedSyntax, entry, note.path));
+      return embedText('wiki', formatNoteLink(entries, 'wiki', entry, note.path));
     } catch (error) {
       showToast({
         intent: 'error',

@@ -48,12 +48,9 @@ test('the dark theme applies to the whole page', async ({ page }) => {
 test('preferences on the settings page survive a reload', async ({ page }) => {
   await login(page);
   await page.goto('/settings');
-  const markdown = page.getByRole('radio', { name: 'Markdown link: ![](image.png)' });
-  await markdown.check();
   await page.getByRole('combobox', { name: 'Time format' }).click();
   await page.getByRole('option', { name: '12-hour' }).click();
   await page.reload();
-  await expect(markdown).toBeChecked();
   await expect(page.getByRole('combobox', { name: 'Time format' })).toHaveText(/12-hour/);
 });
 

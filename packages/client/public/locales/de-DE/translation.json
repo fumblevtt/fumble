@@ -579,8 +579,5 @@
   "notes.attachments.orphans.title_one": "Unbenutztes Bild ebenfalls löschen?",
   "notes.attachments.orphans.title_other": "{{count}} unbenutzte Bilder ebenfalls löschen?",
   "notes.item.deleteDialog.embeddedBy_one": "Es ist noch in dieser Notiz eingebettet:",
-  "notes.item.deleteDialog.embeddedBy_other": "Es ist noch in diesen {{count}} Notizen eingebettet:",
-  "settings.embedSyntax.label": "Eingefügte Bilder in Notizen",
-  "settings.embedSyntax.markdown": "Markdown-Link: ![](bild.png)",
-  "settings.embedSyntax.wiki": "Obsidian-Einbettung: ![[bild.png]]"
+  "notes.item.deleteDialog.embeddedBy_other": "Es ist noch in diesen {{count}} Notizen eingebettet:"
 }

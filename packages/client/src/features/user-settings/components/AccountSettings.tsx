@@ -2,7 +2,6 @@ import { AppHeader } from '@client/components/AppHeader/AppHeader';
 import { LANGUAGES } from '@client/lib/i18n';
 import { DATE_FORMATS, TIME_FORMATS, useDateTimeFormatStore } from '@client/stores/dateTimeFormat';
 import { type ThemePreference, useThemeStore } from '@client/stores/theme';
-import { useNoteViewStore } from '@client/stores/drawer';
 import {
   Dropdown,
   Field,
@@ -42,8 +41,6 @@ export function AccountSettings() {
   const theme = useThemeStore((state) => state.theme);
   const setTheme = useThemeStore((state) => state.setTheme);
   const { dateFormat, timeFormat, setFormat } = useDateTimeFormatStore();
-  const embedSyntax = useNoteViewStore((state) => state.embedSyntax);
-  const setEmbedSyntax = useNoteViewStore((state) => state.setEmbedSyntax);
   const language = LANGUAGES.find((candidate) => candidate === i18n.resolvedLanguage) ?? 'en-US';
 
   return (
@@ -138,24 +135,6 @@ export function AccountSettings() {
                 </Option>
               ))}
             </Dropdown>
-          </Field>
-
-          <Field label={t('settings.embedSyntax.label')}>
-            <RadioGroup
-              value={embedSyntax}
-              onChange={(_, data) =>
-                setEmbedSyntax(data.value === 'markdown' ? 'markdown' : 'wiki')
-              }
-            >
-              <Radio
-                value="wiki"
-                label={t('settings.embedSyntax.wiki')}
-              />
-              <Radio
-                value="markdown"
-                label={t('settings.embedSyntax.markdown')}
-              />
-            </RadioGroup>
           </Field>
         </div>
       </main>

@@ -579,8 +579,5 @@
   "notes.attachments.orphans.title_one": "Also delete the unused image?",
   "notes.attachments.orphans.title_other": "Also delete {{count}} unused images?",
   "notes.item.deleteDialog.embeddedBy_one": "It is still embedded in this note:",
-  "notes.item.deleteDialog.embeddedBy_other": "It is still embedded in these {{count}} notes:",
-  "settings.embedSyntax.label": "Pasted images in notes",
-  "settings.embedSyntax.markdown": "Markdown link: ![](image.png)",
-  "settings.embedSyntax.wiki": "Obsidian embed: ![[image.png]]"
+  "notes.item.deleteDialog.embeddedBy_other": "It is still embedded in these {{count}} notes:"
 }
