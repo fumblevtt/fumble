@@ -6,3 +6,4 @@ export * from './throttle';
 export * from './color';
 export * from './mergePatch';
 export * from './links';
+export * from './noteLinks';

@@ -1,20 +1,11 @@
-import { type Note, useNoteMutations, useNotes } from '@client/api/notes';
+import { type Note, type NoteTree as NoteTreeData, useNoteTrees } from '@client/api/notes';
+import { usePlayerProfile } from '@client/api/player/useProfile';
 import { queryKeys } from '@client/api/queryKeys';
-import { Explorer, ExplorerTree, revealTreeRow } from '@client/components/Explorer/Explorer';
-import {
-  canMoveInto,
-  getTargetFolder,
-  getVisibleTreeItems,
-  isSearching,
-  searchTreeItems,
-  toggleItem,
-} from '@client/components/Explorer/tree';
-import { useExplorerDrag } from '@client/components/Explorer/useExplorerDrag';
+import { Explorer, ExplorerMessage, ExplorerSection } from '@client/components/Explorer/Explorer';
+import { getTargetFolder } from '@client/components/Explorer/tree';
 import { IconAction } from '@client/components/IconAction';
 import { useRoomId } from '@client/components/Room/RoomContext';
-import { showToast } from '@client/components/Toast/toast.service';
 import { useNotesState, useNotesStore } from '@client/features/notes/stores/notes';
-import { MenuItem } from '@fluentui/react-components';
 import {
   ArrowClockwiseRegular,
   DocumentAddRegular,
@@ -22,75 +13,92 @@ import {
   SubtractSquareMultipleRegular,
 } from '@fluentui/react-icons';
 import { queryClient } from '@client/lib/queryClient';
-import { Fragment, useRef } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NoteItem } from './NoteItem';
-import { NoteItemCreate } from './NoteItemCreate';
+import { LinkedMentions } from './LinkedMentions';
+import { NoteRootMenuItems, NoteTree, useNoteTreeDrag } from './NoteTree';
 
 const NO_NOTES: Note[] = [];
+
+const notesOf = (tree: NoteTreeData | undefined): Note[] =>
+  tree?.entries.map((entry) => ({ ...entry, playerId: tree.playerId })) ?? NO_NOTES;
+
+function OtherPlayerNotes({ tree }: { tree: NoteTreeData }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(true);
+  const notes = notesOf(tree);
+  const drag = useNoteTreeDrag(tree.playerId, notes);
+  const notesStore = useNotesStore();
+  const beginCreate = (itemType: 'note' | 'folder') => {
+    const state = notesStore.getState();
+    const selected =
+      state.selected?.playerId === tree.playerId
+        ? notes.find((note) => note.path === state.selected?.path)
+        : undefined;
+    setOpen(true);
+    state.beginCreate({
+      itemType,
+      parentPath: getTargetFolder(selected),
+      playerId: tree.playerId,
+    });
+  };
+
+  return (
+    <div
+      {...drag}
+      className="flex min-h-0 flex-1 flex-col"
+    >
+      <ExplorerSection
+        title={tree.playerName}
+        open={open}
+        onOpenChange={setOpen}
+        menu={<NoteRootMenuItems playerId={tree.playerId} />}
+        actions={
+          <>
+            <IconAction
+              label={t('notes.actions.newNote')}
+              icon={<DocumentAddRegular />}
+              onClick={() => beginCreate('note')}
+            />
+            <IconAction
+              label={t('notes.actions.newFolder')}
+              icon={<FolderAddRegular />}
+              onClick={() => beginCreate('folder')}
+            />
+          </>
+        }
+      >
+        <NoteTree
+          playerId={tree.playerId}
+          notes={notes}
+          label={t('notes.ownerTree', { name: tree.playerName })}
+        />
+      </ExplorerSection>
+    </div>
+  );
+}
 
 export function NotesDrawer() {
   const { t } = useTranslation();
   const roomId = useRoomId();
   const notesStore = useNotesStore();
-  const { move } = useNoteMutations(roomId, {
-    onRelocated: (from, to) => notesStore.getState().followPath(from, to),
-  });
-  const { data: notes = NO_NOTES, isSuccess } = useNotes(roomId);
-  const notesByPath = new Map(notes.map((note) => [note.path, note]));
-  const storedOpenFolders = useNotesState((state) => state.openFolders);
-  const openFolders = isSuccess
-    ? storedOpenFolders.filter((path) => notesByPath.has(path))
-    : storedOpenFolders;
-  const pendingCreate = useNotesState((state) => state.pendingCreate);
-  const isRootDropTarget = useNotesState((state) => state.dropFolder === null);
+  const { data: me } = usePlayerProfile(roomId);
+  const trees = useNoteTrees(roomId);
+  const ownId = me?.id ?? '';
+  const own = trees.data?.find((tree) => tree.playerId === ownId);
+  const others = trees.data?.filter((tree) => tree.playerId !== ownId) ?? [];
+  const notes = own ? notesOf(own) : NO_NOTES;
   const search = useNotesState((state) => state.search);
-  const searching = isSearching(search);
-  const results = searchTreeItems(notes, search);
-  const treeRef = useRef<HTMLDivElement>(null);
-
-  const reveal = (note: Note) => {
-    const state = notesStore.getState();
-    const folder = note.isFolder ? note.path : note.parentPath;
-    if (folder) state.openFolder(folder);
-    state.select(note.path);
-    state.setSearch('');
-    revealTreeRow(treeRef.current, 'data-note-item', note.path);
-  };
+  const drag = useNoteTreeDrag(ownId, notes);
 
   const beginCreate = (itemType: 'note' | 'folder') => {
     const state = notesStore.getState();
-    const selected = state.selectedPath ? notesByPath.get(state.selectedPath) : undefined;
-    state.beginCreate(itemType, getTargetFolder(selected));
+    const selected =
+      state.selected?.playerId === ownId
+        ? notes.find((note) => note.path === state.selected?.path)
+        : undefined;
+    state.beginCreate({ itemType, parentPath: getTargetFolder(selected), playerId: ownId });
   };
-
-  const drag = useExplorerDrag({
-    dataType: 'application/x-fumblevtt-note-item',
-    attribute: 'data-note-item',
-    items: notesByPath,
-    enabled: !searching,
-    getKey: (item) => item.path,
-    getFolder: getTargetFolder,
-    canMove: canMoveInto,
-    getState: notesStore.getState,
-    onMove: (dragged, dropFolder) =>
-      move.mutate(
-        { path: dragged.path, parentPath: dropFolder },
-        {
-          onSuccess: (moved) => {
-            const state = notesStore.getState();
-            if (dropFolder) state.openFolder(dropFolder);
-            state.select(moved.path);
-          },
-          onError: (error) =>
-            showToast({
-              intent: 'error',
-              title: dragged.isFolder ? t('notes.errors.move.folder') : t('notes.errors.move.note'),
-              text: error.message,
-            }),
-        },
-      ),
-  });
 
   return (
     <Explorer
@@ -124,64 +132,22 @@ export function NotesDrawer() {
           />
         </>
       }
+      footer={[
+        ...others.map((tree) => (
+          <OtherPlayerNotes
+            key={tree.playerId}
+            tree={tree}
+          />
+        )),
+        <LinkedMentions key="linkedMentions" />,
+      ]}
     >
-      <ExplorerTree
-        ref={treeRef}
+      {trees.isError && <ExplorerMessage>{trees.error.message}</ExplorerMessage>}
+      <NoteTree
+        playerId={ownId}
+        notes={notes}
         label={t('notes.drawer.title')}
-        openItems={openFolders}
-        onOpenItemChange={(path, open) =>
-          notesStore.getState().setOpenFolders((folders) => toggleItem(folders, path, open))
-        }
-        dropTarget={isRootDropTarget}
-        noMatches={searching && !results.length}
-        onDeselect={() => notesStore.getState().select(null)}
-        rootMenu={
-          <>
-            <MenuItem
-              icon={<DocumentAddRegular />}
-              onClick={() => notesStore.getState().beginCreate('note', null)}
-            >
-              {t('notes.actions.newNote')}
-            </MenuItem>
-            <MenuItem
-              icon={<FolderAddRegular />}
-              onClick={() => notesStore.getState().beginCreate('folder', null)}
-            >
-              {t('notes.actions.newFolder')}
-            </MenuItem>
-          </>
-        }
-      >
-        {searching ? (
-          results.map((item) => (
-            <NoteItem
-              key={item.path}
-              item={item}
-              onReveal={() => reveal(item)}
-            />
-          ))
-        ) : (
-          <>
-            {pendingCreate?.parentPath === null && (
-              <NoteItemCreate
-                key={`${pendingCreate.itemType}:root`}
-                pending={pendingCreate}
-              />
-            )}
-            {getVisibleTreeItems(notes, new Set(openFolders)).map((item) => (
-              <Fragment key={item.path}>
-                <NoteItem item={item} />
-                {pendingCreate?.parentPath === item.path && (
-                  <NoteItemCreate
-                    key={`${pendingCreate.itemType}:${item.path}`}
-                    pending={pendingCreate}
-                  />
-                )}
-              </Fragment>
-            ))}
-          </>
-        )}
-      </ExplorerTree>
+      />
     </Explorer>
   );
 }

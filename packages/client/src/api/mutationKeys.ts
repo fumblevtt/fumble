@@ -27,7 +27,7 @@ const roomKeys = (roomId: string) => {
       navigate: [...scenes.all, 'navigate'] as const,
       summon: [...scenes.all, 'summon'] as const,
     },
-    notes,
+    notes: { ...notes, upload: [...notes.all, 'upload'] as const },
     characters: {
       ...explorerKeys([...all, 'characters'] as const),
       copy: [...all, 'characters', 'copy'] as const,

@@ -18,12 +18,23 @@ const wikilink: TokenizerAndRendererExtension = {
     const match = /^!?\[\[([^[\]|\n]+?)(?:\|([^[\]\n]+?))?\]\]/.exec(src);
     if (!match) return undefined;
     const [raw, target, alias] = match;
-    return { type: 'wikilink', raw, target: target.trim(), text: (alias ?? target).trim() };
+    return {
+      type: 'wikilink',
+      raw,
+      embed: raw.startsWith('!'),
+      target: target.trim(),
+      text: (alias ?? target).trim(),
+    };
   },
   renderer(token) {
-    const { target, text } = token as Tokens.Generic & { target: string; text: string };
+    const { target, text, embed } = token as Tokens.Generic & {
+      target: string;
+      text: string;
+      embed: boolean;
+    };
     const note = target.split('#')[0];
-    return `<a href="#" class="internal-link" data-wikilink="${escapeHtml(note)}">${escapeHtml(text)}</a>`;
+    const embedAttribute = embed ? ` data-embed="${escapeHtml(note)}"` : '';
+    return `<a href="#" class="internal-link" data-wikilink="${escapeHtml(note)}"${embedAttribute}>${escapeHtml(text)}</a>`;
   },
 };
 
@@ -139,13 +150,33 @@ function resolveLinks(root: DocumentFragment, exists: (target: string) => boolea
   }
 }
 
+export type EmbedResolver = (syntax: 'wiki' | 'markdown', target: string) => string | null;
+
+function resolveEmbeds(root: DocumentFragment, resolve: EmbedResolver) {
+  for (const link of root.querySelectorAll<HTMLAnchorElement>('a[data-embed]')) {
+    const src = resolve('wiki', link.dataset.embed ?? '');
+    if (!src) continue;
+    const image = document.createElement('img');
+    image.src = src;
+    image.alt = link.textContent ?? '';
+    link.replaceWith(image);
+  }
+  for (const image of root.querySelectorAll<HTMLImageElement>('img')) {
+    const target = image.getAttribute('src') ?? '';
+    if (!target || /^[a-z][a-z\d+.-]*:/i.test(target) || target.startsWith('/api/')) continue;
+    const src = resolve('markdown', target);
+    if (src) image.src = src;
+  }
+}
+
 export function renderMarkdown(
   markdown: string,
-  options: { linkExists?: (target: string) => boolean } = {},
+  options: { linkExists?: (target: string) => boolean; resolveEmbed?: EmbedResolver } = {},
 ): string {
   const html = marked.parse(markdown, { async: false });
   const fragment = DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true });
   renderCallouts(fragment);
+  if (options.resolveEmbed) resolveEmbeds(fragment, options.resolveEmbed);
   if (options.linkExists) resolveLinks(fragment, options.linkExists);
 
   const container = document.createElement('div');

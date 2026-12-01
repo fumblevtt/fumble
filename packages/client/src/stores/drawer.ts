@@ -167,6 +167,8 @@ type NoteViewState = {
   setMode: (mode: 'source' | 'preview') => void;
   readableLineLength: boolean;
   setReadableLineLength: (readable: boolean) => void;
+  embedSyntax: 'wiki' | 'markdown';
+  setEmbedSyntax: (syntax: 'wiki' | 'markdown') => void;
 };
 
 export const useNoteViewStore = create<NoteViewState>()(
@@ -176,6 +178,8 @@ export const useNoteViewStore = create<NoteViewState>()(
       setMode: (mode) => set({ mode }),
       readableLineLength: false,
       setReadableLineLength: (readableLineLength) => set({ readableLineLength }),
+      embedSyntax: 'wiki',
+      setEmbedSyntax: (embedSyntax) => set({ embedSyntax }),
     }),
     { name: 'NOTE_VIEW' },
   ),

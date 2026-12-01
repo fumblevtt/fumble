@@ -87,18 +87,31 @@ CREATE TABLE IF NOT EXISTS "scene" (
 CREATE UNIQUE INDEX IF NOT EXISTS uq_scene_path
 ON scene(room_id, filePath);
 
--- notes: markdown files in <room>/notes; a row gives a note its id and metadata
+-- notes: markdown files in <room>/notes/<owner>; a row gives a note its id and metadata
 CREATE TABLE IF NOT EXISTS "note" (
 	"id"	TEXT NOT NULL,
 	"room_id"	TEXT NOT NULL,
+	"owner_id"	TEXT NOT NULL,
 	"filePath"	TEXT NOT NULL,
 	"created_at"	INTEGER NOT NULL DEFAULT (unixepoch('subsec')),
 	"updated_at"	INTEGER NOT NULL DEFAULT (unixepoch('subsec')),
 	PRIMARY KEY("id"),
-	FOREIGN KEY("room_id") REFERENCES "room"("id") ON UPDATE CASCADE ON DELETE CASCADE
+	FOREIGN KEY("room_id") REFERENCES "room"("id") ON UPDATE CASCADE ON DELETE CASCADE,
+	FOREIGN KEY("owner_id") REFERENCES "player"("id") ON DELETE CASCADE
 );
-CREATE UNIQUE INDEX IF NOT EXISTS uq_note_path
-ON note(room_id, filePath);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_note_owner_path
+ON note(room_id, owner_id, filePath);
+
+-- links and embeds between notes, resolved within the source's tree; rebuilt from the files
+CREATE TABLE IF NOT EXISTS "note_link" (
+	"source_id"	TEXT NOT NULL,
+	"target_id"	TEXT NOT NULL,
+	"kind"	TEXT NOT NULL CHECK ("kind" IN ('link', 'embed')),
+	PRIMARY KEY("source_id", "target_id", "kind"),
+	FOREIGN KEY("source_id") REFERENCES "note"("id") ON DELETE CASCADE,
+	FOREIGN KEY("target_id") REFERENCES "note"("id") ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_note_link_target ON note_link(target_id);
 
 CREATE TABLE IF NOT EXISTS "token" (
 	"id" TEXT NOT NULL PRIMARY KEY,

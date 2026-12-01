@@ -1,13 +1,21 @@
 import type { TreeEntry } from '@fumblevtt/shared';
-import { folderAncestry, followPath } from '@client/components/Explorer/paths';
+import {
+  type DropTarget,
+  folderAncestry,
+  folderKey,
+  followPath,
+  openFoldersOf,
+  type TreeLocation,
+} from '@client/components/Explorer/paths';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { createStore, type StoreApi, useStore } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Clipboard } from '../utils/clipboard';
 
+export type { DropTarget, TreeLocation };
+export { folderKey, openFoldersOf };
+
 export type DraggedEntry = TreeEntry & { playerId: string };
-export type DropTarget = { playerId: string; folder: string | null };
-export type TreeLocation = { playerId: string; path: string };
 
 export type PendingCreate = {
   itemType: 'character' | 'folder';
@@ -15,13 +23,6 @@ export type PendingCreate = {
   playerId: string;
   moduleId?: string;
 };
-
-export const folderKey = (playerId: string, path: string) => `${playerId}${path}`;
-
-export const openFoldersOf = (openFolders: readonly string[], playerId: string) =>
-  openFolders.flatMap((key) =>
-    key.startsWith(`${playerId}/`) ? [key.slice(playerId.length)] : [],
-  );
 
 export type CharacterTreeState = {
   openFolders: string[];

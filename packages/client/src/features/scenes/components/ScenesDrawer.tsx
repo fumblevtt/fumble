@@ -2,7 +2,12 @@ import { useIsRoomAdmin } from '@client/api/permissions';
 import { queryKeys } from '@client/api/queryKeys';
 import { createScenesCollection, useSceneItems } from '@client/features/scenes/api/scenes';
 import { Explorer, ExplorerTree, revealTreeRow } from '@client/components/Explorer/Explorer';
-import { isSearching, searchTreeItems, toggleItem } from '@client/components/Explorer/tree';
+import {
+  isSearching,
+  pendingCreateIndex,
+  searchTreeItems,
+  toggleItem,
+} from '@client/components/Explorer/tree';
 import { isInFolder } from '@client/components/Explorer/paths';
 import { useExplorerDrag } from '@client/components/Explorer/useExplorerDrag';
 import { IconAction } from '@client/components/IconAction';
@@ -66,6 +71,24 @@ export function ScenesDrawer({ sceneId, activeSceneId }: ScenesDrawerProps) {
     item.isFolder
       ? activePath !== undefined && isInFolder(activePath, item.path)
       : item.id === activeSceneId;
+
+  const visible = getVisibleSceneItems(data, new Set(openFolders));
+  const pendingIndex = pendingCreate
+    ? pendingCreateIndex(
+        visible.map((item) => ({
+          path: item.path,
+          parentPath: item.parentId,
+          isFolder: item.isFolder,
+        })),
+        { isFolder: pendingCreate.itemType === 'folder', parentPath: pendingCreate.parentId },
+      )
+    : -1;
+  const pendingRow = pendingCreate && (
+    <SceneItemRename
+      key={`${pendingCreate.itemType}:${pendingCreate.parentId ?? 'root'}`}
+      pending={pendingCreate}
+    />
+  );
 
   const beginCreate = (itemType: 'scene' | 'folder') => {
     const state = sceneTree.getState();
@@ -200,27 +223,17 @@ export function ScenesDrawer({ sceneId, activeSceneId }: ScenesDrawerProps) {
           ))
         ) : (
           <>
-            {pendingCreate?.parentId === null && (
-              <SceneItemRename
-                key={`${pendingCreate.itemType}:root`}
-                pending={pendingCreate}
-              />
-            )}
-            {getVisibleSceneItems(data, new Set(openFolders)).map((item) => (
+            {visible.map((item, index) => (
               <Fragment key={item.id}>
+                {index === pendingIndex && pendingRow}
                 <SceneItem
                   item={item}
                   current={item.id === sceneId}
                   isActiveScene={isActive(item)}
                 />
-                {pendingCreate?.parentId === item.id && (
-                  <SceneItemRename
-                    key={`${pendingCreate.itemType}:${item.id}`}
-                    pending={pendingCreate}
-                  />
-                )}
               </Fragment>
             ))}
+            {pendingIndex === visible.length && pendingRow}
           </>
         )}
       </ExplorerTree>

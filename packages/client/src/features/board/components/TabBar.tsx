@@ -27,7 +27,7 @@ import {
   PinRegular,
   TextBulletListTreeRegular,
 } from '@fluentui/react-icons';
-import { isRoomAdmin, RolePermission } from '@fumblevtt/shared';
+import { isNoteAttachment, isRoomAdmin, RolePermission } from '@fumblevtt/shared';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSceneTabs } from '@client/hooks/useSceneTabs';
@@ -160,9 +160,7 @@ export function TabBar() {
   const canNavigate = useCan(roomId)(RolePermission.NavigateScenes);
   const scenes = useSceneItems(roomId, { enabled: canNavigate });
   const playersSceneId = useRoom(roomId).data?.activeSceneId;
-  const { data: notes, isSuccess: notesLoaded } = useNotes(roomId, {
-    enabled: isAdmin && canNavigate,
-  });
+  const { data: notes, isSuccess: notesLoaded } = useNotes(roomId);
   const { data: characterTrees, isSuccess: charactersLoaded } = useCharacterTrees(roomId);
   const exportCharacter = useExportCharacter(roomId);
   const characters = new Map(
@@ -188,7 +186,11 @@ export function TabBar() {
   const nameOf = (tab: Tab) => {
     if (tab.kind === 'character') return characters.get(tab.id) ?? t('tabs.untitledCharacter');
     if (tab.kind === 'note') {
-      return notes?.find((note) => note.id === tab.id)?.name ?? t('tabs.untitledNote');
+      const note = notes?.find((candidate) => candidate.id === tab.id);
+      if (!note) return t('tabs.untitledNote');
+      return isNoteAttachment(note.path)
+        ? note.path.slice(note.path.lastIndexOf('/') + 1)
+        : note.name;
     }
     if (!canNavigate) return t('tabs.board');
     return scenes.get(tab.id)?.name ?? t('tabs.untitledScene');
@@ -370,7 +372,12 @@ export function TabBar() {
           >
             <span className={classes.icon}>
               {tab.kind === 'scene' && <ImageRegular />}
-              {tab.kind === 'note' && <DocumentTextRegular />}
+              {tab.kind === 'note' &&
+                (isNoteAttachment(notes?.find((note) => note.id === tab.id)?.path ?? '.md') ? (
+                  <ImageRegular />
+                ) : (
+                  <DocumentTextRegular />
+                ))}
               {tab.kind === 'character' && <ContactCardRegular />}
             </span>
             <span

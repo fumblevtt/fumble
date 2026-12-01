@@ -173,8 +173,15 @@ export function createFileTree<K = string>(options: FileTreeOptions<K>) {
     extension,
     getRoot,
 
-    freeName(key: K, name: string): string {
-      return copyName(getRoot(key), name, extension);
+    freeName(
+      key: K,
+      name: string,
+      {
+        parentPath = null,
+        fileExtension = extension,
+      }: { parentPath?: string | null; fileExtension?: string } = {},
+    ): string {
+      return copyName(resolveFolder(key, parentPath ?? '/'), name, fileExtension);
     },
 
     async list(key: K): Promise<TreeEntry[]> {

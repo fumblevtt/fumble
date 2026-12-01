@@ -3,6 +3,7 @@ import {
   canMoveInto,
   getTargetFolder,
   getVisibleTreeItems,
+  pendingCreateIndex,
   isSearching,
   searchTreeItems,
   toggleItem,
@@ -184,14 +185,20 @@ export function CharacterTree({
     revealTreeRow(treeRef.current, 'data-character-item', entry.path);
   };
 
-  const createHere = (parentPath: string | null) =>
-    pending?.parentPath === parentPath && (
-      <CharacterItemCreate
-        key={`${pending.itemType}:${parentPath ?? 'root'}`}
-        pending={pending}
-        entries={entries}
-      />
-    );
+  const visible = getVisibleTreeItems(entries, new Set(openFolders));
+  const pendingIndex = pending
+    ? pendingCreateIndex(visible, {
+        isFolder: pending.itemType === 'folder',
+        parentPath: pending.parentPath,
+      })
+    : -1;
+  const pendingRow = pending && (
+    <CharacterItemCreate
+      key={`${pending.itemType}:${pending.parentPath ?? 'root'}`}
+      pending={pending}
+      entries={entries}
+    />
+  );
 
   return (
     <ExplorerTree
@@ -237,18 +244,18 @@ export function CharacterTree({
         ))
       ) : (
         <>
-          {createHere(null)}
-          {getVisibleTreeItems(entries, new Set(openFolders)).map((item) => (
+          {visible.map((item, index) => (
             <Fragment key={item.path}>
+              {index === pendingIndex && pendingRow}
               <CharacterItem
                 item={item}
                 entries={byPath}
                 playerId={playerId}
                 ownerName={ownerName}
               />
-              {createHere(item.path)}
             </Fragment>
           ))}
+          {pendingIndex === visible.length && pendingRow}
         </>
       )}
     </ExplorerTree>

@@ -330,6 +330,7 @@ export abstract class PlayerService {
     void deleteAvatarFiles(roomId, user);
     // Their character rows went with the player.
     void rm(STORAGE.getCharacterDir(roomId, userId), { recursive: true, force: true });
+    void rm(STORAGE.getNoteDir(roomId, userId), { recursive: true, force: true });
 
     const sockets = SocketStore.getSockets({ userId, roomId });
     socketServerRef.current

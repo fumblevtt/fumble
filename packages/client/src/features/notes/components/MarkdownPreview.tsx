@@ -1,7 +1,7 @@
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { renderMarkdown } from '../utils/render';
+import { type EmbedResolver, renderMarkdown } from '../utils/render';
 
 const CALLOUT_COLORS = {
   blue: tokens.colorPaletteBlueForeground2,
@@ -138,6 +138,7 @@ export interface MarkdownPreviewProps {
   markdown: string;
   className?: string;
   linkExists?: (target: string) => boolean;
+  resolveEmbed?: EmbedResolver;
   onOpenLink?: (target: string) => void;
 }
 
@@ -145,11 +146,15 @@ export function MarkdownPreview({
   markdown,
   className,
   linkExists,
+  resolveEmbed,
   onOpenLink,
 }: MarkdownPreviewProps) {
   const { t } = useTranslation();
   const classes = useStyles();
-  const html = useMemo(() => renderMarkdown(markdown, { linkExists }), [markdown, linkExists]);
+  const html = useMemo(
+    () => renderMarkdown(markdown, { linkExists, resolveEmbed }),
+    [markdown, linkExists, resolveEmbed],
+  );
 
   if (!markdown.trim()) {
     return (

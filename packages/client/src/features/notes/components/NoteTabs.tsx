@@ -1,7 +1,7 @@
-import { useNotes } from '@client/api/notes';
+import { type Note, noteFileUrl, useNotes } from '@client/api/notes';
 import { showToast } from '@client/components/Toast/toast.service';
 import { useRoomSocket } from '@client/api/socket/RoomSocketProvider';
-import { type NoteSession, WebsocketEvents } from '@fumblevtt/shared';
+import { isNoteAttachment, type NoteSession, WebsocketEvents } from '@fumblevtt/shared';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { getActiveTab, useTabs, useTabsStore } from '@client/stores/tabs';
 import { Button, makeStyles, mergeClasses, Spinner, tokens } from '@fluentui/react-components';
@@ -26,7 +26,35 @@ const useStyles = makeStyles({
     color: tokens.colorNeutralForeground3,
     textAlign: 'center',
   },
+  attachment: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: tokens.spacingVerticalS,
+    height: '100%',
+    padding: tokens.spacingHorizontalL,
+    boxSizing: 'border-box',
+    color: tokens.colorNeutralForeground3,
+  },
+  image: { maxWidth: '100%', maxHeight: '100%', minHeight: 0, objectFit: 'contain' },
 });
+
+function AttachmentView({ note }: { note: Note & { id: string } }) {
+  const classes = useStyles();
+  const roomId = useRoomId();
+  const name = note.path.slice(note.path.lastIndexOf('/') + 1);
+  return (
+    <figure className={classes.attachment}>
+      <img
+        className={classes.image}
+        src={noteFileUrl(roomId, note.id)}
+        alt={name}
+      />
+      <figcaption>{name}</figcaption>
+    </figure>
+  );
+}
 
 export function NoteTabs({ className }: { className?: string }) {
   const { t } = useTranslation();
@@ -63,6 +91,27 @@ export function NoteTabs({ className }: { className?: string }) {
 }
 
 export function NoteView({ noteId, active }: { noteId: string; active: boolean }) {
+  const classes = useStyles();
+  const roomId = useRoomId();
+  const { data: notes } = useNotes(roomId);
+  const note = notes?.find((entry) => entry.id === noteId);
+  if (!note) {
+    return (
+      <div className={classes.message}>
+        <Spinner size="small" />
+      </div>
+    );
+  }
+  if (isNoteAttachment(note.path)) return <AttachmentView note={{ ...note, id: noteId }} />;
+  return (
+    <NoteEditorView
+      noteId={noteId}
+      active={active}
+    />
+  );
+}
+
+function NoteEditorView({ noteId, active }: { noteId: string; active: boolean }) {
   const { t } = useTranslation();
   const classes = useStyles();
   const roomId = useRoomId();

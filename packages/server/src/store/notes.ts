@@ -150,6 +150,19 @@ export abstract class NoteStore {
     return { version, updates: [update] };
   }
 
+  static edit(
+    { roomId, noteId }: { roomId: string; noteId: string },
+    edits: readonly { from: number; to: number; insert: string }[],
+  ) {
+    const note = notes.get(keyOf(roomId, noteId));
+    if (!note) return null;
+    const version = versionOf(note);
+    const changes = ChangeSet.of(edits, note.doc.length);
+    const update = { clientID: 'server', changes: changes.toJSON() };
+    append(note, update, changes);
+    return { version, updates: [update] };
+  }
+
   static save({ roomId, noteId }: { roomId: string; noteId: string }) {
     const note = notes.get(keyOf(roomId, noteId));
     return note ? persist(note) : false;

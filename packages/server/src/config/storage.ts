@@ -29,8 +29,8 @@ export const STORAGE = {
     return this.resolve(roomId, 'scenes');
   },
 
-  getNoteDir(roomId: string) {
-    return this.resolve(roomId, 'notes');
+  getNoteDir(roomId: string, ownerId: string) {
+    return this.resolve(roomId, 'notes', ownerId);
   },
 
   getTokenDir(roomId: string) {

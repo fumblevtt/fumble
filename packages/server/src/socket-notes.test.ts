@@ -60,14 +60,16 @@ const insert = (length: number, at: number, text: string): NoteUpdate => ({
   changes: ChangeSet.of({ from: at, insert: text }, length).toJSON(),
 });
 
-const fileContent = () => readFileSync(NoteService.tree.getFileById(roomId, noteId), 'utf8');
+const gmTree = () => ({ roomId, ownerId: gmId });
+
+const fileContent = () => readFileSync(NoteService.tree.getFileById(gmTree(), noteId), 'utf8');
 
 beforeEach(async () => {
   const fixture = createRoomFixture(db);
   roomId = fixture.roomId;
   gmId = fixture.ownerId;
   await copyTestSceneToStorage(roomId, fixture.sceneId);
-  const note = NoteService.tree.create(roomId, { name: 'Lore', content: 'hello' });
+  const note = NoteService.tree.create(gmTree(), { name: 'Lore', content: 'hello' });
   if (!note.id) throw new Error('note id missing');
   noteId = note.id;
 
@@ -149,7 +151,7 @@ test('changes that do not fit the note are refused', async () => {
   expect(NoteStore.peek({ roomId, noteId })).toBe('hello');
 });
 
-test('players may not open notes', async () => {
+function addPlayer() {
   const playerId = crypto.randomUUID();
   db.query(`INSERT INTO player (id, room_id, name, permission) VALUES (?, ?, ?, ?)`).run(
     playerId,
@@ -157,10 +159,32 @@ test('players may not open notes', async () => {
     'Player',
     Permission.Player,
   );
-  const player = await connect(playerId, Permission.Player);
+  return playerId;
+}
+
+test("players may not open or change other players' notes", async () => {
+  const player = await connect(addPlayer(), Permission.Player);
 
   expect(await open(player)).toBeNull();
   expect(await push(player, 0, [insert(5, 0, 'x')])).toBe(false);
+});
+
+test('players edit their own notes, and gamemasters edit them too', async () => {
+  const playerId = addPlayer();
+  const own = NoteService.tree.create(
+    { roomId, ownerId: playerId },
+    { name: 'Mine', content: 'abc' },
+  );
+  if (!own.id) throw new Error('note id missing');
+  noteId = own.id;
+  const player = await connect(playerId, Permission.Player);
+  const gm = await connect(gmId, Permission.Gamemaster);
+
+  expect(await open(player)).toMatchObject({ doc: 'abc' });
+  expect(await open(gm)).toMatchObject({ doc: 'abc' });
+  expect(await push(player, 0, [insert(3, 3, 'd')])).toBe(true);
+  expect(await push(gm, 1, [insert(4, 4, 'e')])).toBe(true);
+  expect(NoteStore.peek({ roomId, noteId })).toBe('abcde');
 });
 
 test('content saved over HTTP reaches the open editors', async () => {
@@ -177,9 +201,9 @@ test('content saved over HTTP reaches the open editors', async () => {
 test('a deleted note is not written again', async () => {
   const client = await connect(gmId, Permission.Gamemaster);
   await open(client);
-  const { path } = NoteService.tree.getEntryById(roomId, noteId);
+  const { path } = NoteService.tree.getEntryById(gmTree(), noteId);
 
-  await NoteService.tree.delete(roomId, { path });
+  await NoteService.tree.delete(gmTree(), { path });
 
   expect(NoteStore.peek({ roomId, noteId })).toBeNull();
   expect(await push(client, 0, [insert(5, 0, 'x')])).toBe(false);

@@ -23,7 +23,10 @@ export function NoteItemCreate({ pending }: NoteItemCreateProps) {
 
   const level = pending.parentPath ? folderAncestry(pending.parentPath).length + 1 : 1;
   const { data: notes } = useNotes(roomId);
-  const siblingCount = notes?.filter((item) => item.parentPath === pending.parentPath).length ?? 0;
+  const siblingCount =
+    notes?.filter(
+      (item) => item.playerId === pending.playerId && item.parentPath === pending.parentPath,
+    ).length ?? 0;
 
   // Enter and Escape both end up here via blur.
   const commit = (value: string) => {
@@ -34,12 +37,12 @@ export function NoteItemCreate({ pending }: NoteItemCreateProps) {
     }
     // The placeholder stays until the new item is in the tree, so nothing flickers.
     create.mutate(
-      { name, parentPath: pending.parentPath, isFolder },
+      { name, parentPath: pending.parentPath, isFolder, playerId: pending.playerId },
       {
         onSuccess: (note) => {
           const state = notesStore.getState();
           state.endCreate();
-          state.select(note.path);
+          state.select({ playerId: pending.playerId, path: note.path });
           if (note.id) tabs.getState().open('note', note.id, { preview: false, focus: true });
         },
         onError: (error) => {

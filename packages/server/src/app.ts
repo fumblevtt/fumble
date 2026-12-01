@@ -71,5 +71,5 @@ export const webApi = new Elysia({ prefix: '/api' })
 
 export type WebAPI = typeof webApi;
 
-export type { NoteDTO, NoteWithContentDTO } from './modules/note/model';
+export type { NoteDTO, NoteTreeDTO, NoteWithContentDTO } from './modules/note/model';
 export type { OAuthErrorCode, OAuthProvider } from './modules/oauth/model';

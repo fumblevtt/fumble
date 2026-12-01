@@ -19,8 +19,16 @@ export function initializeDatabase() {
   const root = STORAGE.getRootDir();
   mkdirSync(root, { recursive: true });
   db = new Database(join(root, 'database.sqlite'), { readwrite: true, create: true });
+  dropNotesWithoutOwner();
   db.run(schema);
   seedAdministrator();
+}
+
+function dropNotesWithoutOwner() {
+  const hasOwner = db
+    .query(`SELECT 1 FROM pragma_table_info('note') WHERE name = 'owner_id'`)
+    .get();
+  if (!hasOwner) db.run('DROP TABLE IF EXISTS note');
 }
 
 const DEVELOPMENT_ADMIN_PASSWORD_HASH =

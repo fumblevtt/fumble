@@ -33,8 +33,8 @@ export function useRevealTab() {
       const note = notes?.find((candidate) => candidate.id === tab.id);
       if (!note) return;
       const state = notesTree.getState();
-      if (note.parentPath) state.openFolder(note.parentPath);
-      state.select(note.path);
+      if (note.parentPath) state.openFolder(note.playerId, note.parentPath);
+      state.select({ playerId: note.playerId, path: note.path });
       state.setSearch('');
       show('notes');
       revealTreeRow(document.body, 'data-note-item', note.path);

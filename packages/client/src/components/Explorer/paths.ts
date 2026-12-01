@@ -23,3 +23,13 @@ export function activeGuideLevel(
   if (!folder || path === folder || !isInFolder(path, folder)) return undefined;
   return folderAncestry(folder).length;
 }
+
+export type TreeLocation = { playerId: string; path: string };
+export type DropTarget = { playerId: string; folder: string | null };
+
+export const folderKey = (playerId: string, path: string) => `${playerId}${path}`;
+
+export const openFoldersOf = (openFolders: readonly string[], playerId: string) =>
+  openFolders.flatMap((key) =>
+    key.startsWith(`${playerId}/`) ? [key.slice(playerId.length)] : [],
+  );

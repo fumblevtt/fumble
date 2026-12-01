@@ -106,3 +106,18 @@ export function canMoveInto(item: TreeEntry, folder: string | null): boolean {
 export function toggleItem(items: ReadonlySet<string>, value: string, open: boolean): string[] {
   return open ? [...items, value] : [...items].filter((item) => item !== value);
 }
+
+export function pendingCreateIndex(
+  visible: readonly Pick<TreeEntry, 'path' | 'parentPath' | 'isFolder'>[],
+  { isFolder, parentPath }: { isFolder: boolean; parentPath: string | null },
+) {
+  const start = parentPath === null ? 0 : visible.findIndex((item) => item.path === parentPath) + 1;
+  if (isFolder) return start;
+  const index = visible.findIndex(
+    (item, position) =>
+      position >= start &&
+      ((item.parentPath === parentPath && !item.isFolder) ||
+        (parentPath !== null && !isInFolder(item.path, parentPath))),
+  );
+  return index < 0 ? visible.length : index;
+}

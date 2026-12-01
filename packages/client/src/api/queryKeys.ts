@@ -15,6 +15,7 @@ const roomKeys = (roomId: string) => {
     sceneAudio: (sceneId: string) => [...all, 'audio', 'scene', sceneId] as const,
     waveform: (trackId: string) => [...all, 'waveform', trackId] as const,
     notes: [...all, 'notes'] as const,
+    noteBacklinks: (noteId: string) => [...all, 'notes', 'backlinks', noteId] as const,
     modules: [...all, 'modules'] as const,
     characters: [...all, 'characters'] as const,
     character: (characterId: string) => [...all, 'character', characterId] as const,

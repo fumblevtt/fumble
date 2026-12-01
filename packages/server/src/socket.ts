@@ -12,6 +12,7 @@ import { getCurrentRole } from '@server/auth/role';
 import { RoomService } from './modules/room/service';
 import { PlayerService } from './modules/player/service';
 import { SceneService } from './modules/scene/service';
+import { type NoteAccess, NoteService } from './modules/note/service';
 import { t } from 'elysia';
 import { TypeCompiler } from 'elysia/type-system';
 import { RoomStore } from './store/rooms';
@@ -89,13 +90,16 @@ export async function joinScene(
   if (moved) socket.emit(WebsocketEvents.SCENE_MOVED, { sceneId });
 }
 
-async function stopEditingNotes(socket: AppSocket) {
-  const { roomId } = socket.data.profile;
+async function closeForbiddenNotes(socket: AppSocket) {
+  const { roomId, userId } = socket.data.profile;
+  const prefix = noteAudience(roomId, '');
   for (const room of socket.rooms) {
-    if (!room.startsWith(noteAudience(roomId, ''))) continue;
+    if (!room.startsWith(prefix)) continue;
+    const noteId = room.slice(prefix.length);
+    if (NoteService.canAccess(roomId, noteId, userId, 'view')) continue;
     await socket.leave(room);
+    NoteStore.close({ roomId, noteId }, socket.id);
   }
-  NoteStore.closeAll(roomId, socket.id);
 }
 
 export async function applyRoleChange({
@@ -105,9 +109,8 @@ export async function applyRoleChange({
   roomId: string;
   userId: string;
 }): Promise<void> {
-  const role = getCurrentRole({ userId, roomId });
   for (const socket of SocketStore.getSockets({ roomId, userId })) {
-    if (!isRoomAdmin(role)) await stopEditingNotes(socket);
+    await closeForbiddenNotes(socket);
     const host = socket.data.sceneId && SceneHosts.loaded(roomId, socket.data.sceneId);
     if (host)
       socket.emit(WebsocketEvents.BOARD_RESET, host.snapshotFor(boardActorOf(socket.data.profile)));
@@ -284,12 +287,16 @@ export function registerSocketHandlers(server: SocketServer): void {
       }),
     );
 
-    const editsNote = (id: string) => isAdmin() && socket.rooms.has(noteAudience(roomId, id));
+    const editsNote = (id: string, access: NoteAccess) =>
+      socket.rooms.has(noteAudience(roomId, id)) &&
+      NoteService.canAccess(roomId, id, userId, access);
 
     socket.on(
       WebsocketEvents.NOTE_OPEN,
       guard(async (id, callback) => {
-        if (typeof id !== 'string' || !isAdmin()) return callback?.(null);
+        if (typeof id !== 'string' || !NoteService.canAccess(roomId, id, userId, 'view')) {
+          return callback?.(null);
+        }
         let session;
         try {
           session = NoteStore.open({ roomId, noteId: id }, socket.id);
@@ -304,7 +311,7 @@ export function registerSocketHandlers(server: SocketServer): void {
     socket.on(
       WebsocketEvents.NOTE_PUSH,
       guard((data, callback) => {
-        if (!notePush.Check(data) || !editsNote(data.noteId)) return callback?.(false);
+        if (!notePush.Check(data) || !editsNote(data.noteId, 'edit')) return callback?.(false);
         const applied = NoteStore.push({ roomId, noteId: data.noteId }, data.version, data.updates);
         if (!applied) return callback?.(false);
         // The sender's own updates confirm its changes.
@@ -320,7 +327,7 @@ export function registerSocketHandlers(server: SocketServer): void {
     socket.on(
       WebsocketEvents.NOTE_PULL,
       guard((data, callback) => {
-        if (!notePull.Check(data) || !editsNote(data.noteId)) return callback?.(null);
+        if (!notePull.Check(data) || !editsNote(data.noteId, 'view')) return callback?.(null);
         callback?.(NoteStore.pull({ roomId, noteId: data.noteId }, data.version));
       }),
     );
@@ -328,7 +335,7 @@ export function registerSocketHandlers(server: SocketServer): void {
     socket.on(
       WebsocketEvents.NOTE_SAVE,
       guard((id, callback) => {
-        if (typeof id !== 'string' || !editsNote(id)) return callback?.(false);
+        if (typeof id !== 'string' || !editsNote(id, 'edit')) return callback?.(false);
         callback?.(NoteStore.save({ roomId, noteId: id }));
       }),
     );

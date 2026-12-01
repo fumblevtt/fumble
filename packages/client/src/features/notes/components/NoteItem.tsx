@@ -1,7 +1,11 @@
-import { type Note, useNoteMutations, useNotes } from '@client/api/notes';
+import { type Note, useNoteBacklinks, useNoteMutations, useNotes } from '@client/api/notes';
+import { useDialog } from '@client/components/Dialog/DialogProvider';
+import { isNoteAttachment } from '@fumblevtt/shared';
+import { OrphanAttachmentsDialog } from './OrphanAttachmentsDialog';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { showToast } from '@client/components/Toast/toast.service';
-import { useNotesState, useNotesStore } from '@client/features/notes/stores/notes';
+import { isSelected, useNotesState, useNotesStore } from '@client/features/notes/stores/notes';
+import { folderKey, openFoldersOf } from '@client/components/Explorer/paths';
 import { getActiveTab, useTabs, useTabsStore } from '@client/stores/tabs';
 import {
   Button,
@@ -23,6 +27,7 @@ import {
   FolderAddRegular,
   FolderOpenRegular,
   FolderRegular,
+  ImageRegular,
   OpenRegular,
   TextBulletListTreeRegular,
 } from '@fluentui/react-icons';
@@ -62,26 +67,38 @@ export function NoteItem({ item, onReveal }: NoteItemProps) {
   const notesStore = useNotesStore();
   const { data: notes } = useNotes(roomId);
   const { rename, remove } = useNoteMutations(roomId, {
-    onRelocated: (from, to) => notesStore.getState().followPath(from, to),
+    onRelocated: (playerId, from, to) => notesStore.getState().followPath(playerId, from, to),
   });
-  const open = useNotesState((state) => state.openFolders.includes(item.path));
+  const { playerId } = item;
+  const { openDialog } = useDialog();
+  const isAttachment = !item.isFolder && isNoteAttachment(item.path);
+  const fileName = isAttachment ? item.path.slice(item.path.lastIndexOf('/') + 1) : item.name;
+  const open = useNotesState((state) => state.openFolders.includes(folderKey(playerId, item.path)));
   const tabs = useTabsStore();
   const current = useTabs((state) => {
     const active = getActiveTab(state);
     return active?.kind === 'note' && active.id === item.id;
   });
-  const selected = useNotesState((state) => state.selectedPath === item.path);
+  const selected = useNotesState((state) => isSelected(state, playerId, item.path));
   const guideLevel = useNotesState((state) =>
-    activeGuideLevel(item.path, state.selectedPath, state.openFolders),
+    state.selected?.playerId === playerId
+      ? activeGuideLevel(item.path, state.selected.path, openFoldersOf(state.openFolders, playerId))
+      : undefined,
   );
   const dropTarget = useNotesState((state) =>
-    state.dropFolder ? isInFolder(item.path, state.dropFolder) : false,
+    state.dropTarget?.playerId === playerId && state.dropTarget.folder
+      ? isInFolder(item.path, state.dropTarget.folder)
+      : false,
   );
 
   const [isRenaming, setIsRenaming] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuPosition | null>(null);
   const treeItemRef = useRef<HTMLDivElement>(null);
+
+  const { data: embeddedBy = [] } = useNoteBacklinks(roomId, item.id ?? '', {
+    enabled: isAttachment && deleteDialogOpen && !!item.id,
+  });
 
   const showError = (title: string) => (error: Error) =>
     showToast({ intent: 'error', title, text: error.message });
@@ -92,7 +109,7 @@ export function NoteItem({ item, onReveal }: NoteItemProps) {
     const name = value.trim();
     if (!name || name === item.name) return;
     rename.mutate(
-      { path: item.path, name },
+      { playerId, path: item.path, name },
       {
         onError: showError(
           item.isFolder ? t('notes.errors.rename.folder') : t('notes.errors.rename.note'),
@@ -101,18 +118,35 @@ export function NoteItem({ item, onReveal }: NoteItemProps) {
     );
   };
 
+  const closeTabsWithin = (path: string) => {
+    const ids = new Set(
+      (notes ?? [])
+        .filter((note) => note.id && note.playerId === playerId && isInFolder(note.path, path))
+        .map((note) => note.id),
+    );
+    tabs.getState().close((tab) => tab.kind === 'note' && ids.has(tab.id));
+  };
+
+  const deleteOrphans = async (orphans: readonly Note[]) => {
+    const names = orphans.map((orphan) => orphan.path.slice(orphan.path.lastIndexOf('/') + 1));
+    const confirmed = await openDialog(OrphanAttachmentsDialog, { names });
+    if (!confirmed) return;
+    for (const orphan of orphans) {
+      await remove
+        .mutateAsync({ playerId, path: orphan.path })
+        .then(() => closeTabsWithin(orphan.path))
+        .catch(showError(t('notes.attachments.errors.delete')));
+    }
+  };
+
   const deleteItem = () => {
     remove.mutate(
-      { path: item.path },
+      { playerId, path: item.path },
       {
-        onSuccess: () => {
+        onSuccess: (orphans) => {
           setDeleteDialogOpen(false);
-          const ids = new Set(
-            (notes ?? [])
-              .filter((note) => note.id && isInFolder(note.path, item.path))
-              .map((note) => note.id),
-          );
-          tabs.getState().close((tab) => tab.kind === 'note' && ids.has(tab.id));
+          closeTabsWithin(item.path);
+          if (orphans.length) void deleteOrphans(orphans);
         },
         onError: showError(
           item.isFolder ? t('notes.errors.delete.folder') : t('notes.errors.delete.note'),
@@ -130,13 +164,13 @@ export function NoteItem({ item, onReveal }: NoteItemProps) {
       onReveal();
       return;
     }
-    notesStore.getState().select(item.path);
+    notesStore.getState().select({ playerId, path: item.path });
     if (!item.isFolder) openNote(true);
   };
 
   const handleContextMenu = (event: React.MouseEvent) => {
     event.preventDefault();
-    notesStore.getState().select(item.path);
+    notesStore.getState().select({ playerId, path: item.path });
     setContextMenu({ x: event.clientX, y: event.clientY });
   };
 
@@ -168,7 +202,9 @@ export function NoteItem({ item, onReveal }: NoteItemProps) {
         description={onReveal && folderLabel(item.parentPath)}
         open={open}
         current={current}
-        icon={item.isFolder ? folderIcon : <DocumentTextRegular />}
+        icon={
+          item.isFolder ? folderIcon : isAttachment ? <ImageRegular /> : <DocumentTextRegular />
+        }
         selected={selected}
         dropTarget={dropTarget}
         rowProps={{ draggable: !isRenaming && !onReveal }}
@@ -200,7 +236,7 @@ export function NoteItem({ item, onReveal }: NoteItemProps) {
             }}
           />
         ) : (
-          <span className={classes.name}>{item.name}</span>
+          <span className={classes.name}>{fileName}</span>
         )}
       </TreeRow>
 
@@ -212,13 +248,21 @@ export function NoteItem({ item, onReveal }: NoteItemProps) {
           <>
             <MenuItem
               icon={<DocumentAddRegular />}
-              onClick={() => notesStore.getState().beginCreate('note', item.path)}
+              onClick={() =>
+                notesStore
+                  .getState()
+                  .beginCreate({ itemType: 'note', parentPath: item.path, playerId })
+              }
             >
               {t('notes.actions.newNote')}
             </MenuItem>
             <MenuItem
               icon={<FolderAddRegular />}
-              onClick={() => notesStore.getState().beginCreate('folder', item.path)}
+              onClick={() =>
+                notesStore
+                  .getState()
+                  .beginCreate({ itemType: 'folder', parentPath: item.path, playerId })
+              }
             >
               {t('notes.actions.newFolder')}
             </MenuItem>
@@ -278,13 +322,27 @@ export function NoteItem({ item, onReveal }: NoteItemProps) {
           <DialogTitle>
             {item.isFolder
               ? t('notes.item.deleteDialog.title.folder')
-              : t('notes.item.deleteDialog.title.note')}
+              : isAttachment
+                ? t('notes.item.deleteDialog.title.attachment')
+                : t('notes.item.deleteDialog.title.note')}
           </DialogTitle>
           <DialogBody>
             <DialogContent>
               {item.isFolder
                 ? t('notes.item.deleteDialog.body.folder', { name: item.name })
-                : t('notes.item.deleteDialog.body.note', { name: item.name })}
+                : isAttachment
+                  ? t('notes.item.deleteDialog.body.attachment', { name: fileName })
+                  : t('notes.item.deleteDialog.body.note', { name: item.name })}
+              {isAttachment && embeddedBy.length > 0 && (
+                <>
+                  <p>{t('notes.item.deleteDialog.embeddedBy', { count: embeddedBy.length })}</p>
+                  <ul>
+                    {embeddedBy.map((source) => (
+                      <li key={source.id}>{source.name}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </DialogContent>
             <DialogActions>
               <Button

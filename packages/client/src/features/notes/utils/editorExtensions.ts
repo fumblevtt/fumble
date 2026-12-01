@@ -40,6 +40,7 @@ import {
 } from '@codemirror/view';
 import { tokens } from '@fluentui/react-components';
 import { tags } from '@lezer/highlight';
+import { livePreview } from './livePreview';
 
 export interface EditorCallbacks {
   onChange: (content: string, remote: boolean) => void;
@@ -454,6 +455,7 @@ export function createEditorExtensions(callbacks: EditorCallbacks): Extension[] 
     codeBlockLines,
     // Enter continues lists and quotes, Backspace removes their markup, as in Obsidian.
     wikilinkMarks,
+    livePreview,
     modifierClass,
     theme,
     translatedPhrases(),

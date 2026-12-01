@@ -86,6 +86,9 @@ export function useBoardLinks({
       }),
       editor.links.registerScheme('https', { open: (link) => openWebLink(link) }),
       editor.links.registerScheme('http', { open: (link) => openWebLink(link) }),
+      editor.links.registerScheme('obsidian', {
+        open: (link) => window.open(link, '_blank', 'noopener,noreferrer'),
+      }),
     ];
     return () => {
       for (const off of offs) off();
