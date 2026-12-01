@@ -3,7 +3,7 @@ import { playerClient } from '@client/api/clients/player';
 import { useRoomSocket } from '@client/api/socket/RoomSocketProvider';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { showToast } from '@client/components/Toast/toast.service';
-import { getActiveTab, useTabsStore } from '@client/stores/tabs';
+import { getActiveTab, isStandaloneWindow, useTabsStore } from '@client/stores/tabs';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
@@ -34,7 +34,10 @@ export function useSceneTabs() {
       navigate.mutate(sceneId);
       return;
     }
-    void routerNavigate({ to: '/room/$id/scene/$sceneId', params: { id: roomId, sceneId } });
+    void routerNavigate({
+      to: isStandaloneWindow() ? '/room/$id/popout/scene/$sceneId' : '/room/$id/scene/$sceneId',
+      params: { id: roomId, sceneId },
+    });
   };
 
   const openScene = (sceneId: string, options?: { preview?: boolean }) => {

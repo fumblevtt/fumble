@@ -72,7 +72,7 @@ const useStyles = makeStyles({
   },
 });
 
-export function BoardWorkspace() {
+export function BoardWorkspace({ standalone }: { standalone: boolean }) {
   const { socket, sceneId: joinedSceneId } = useRoomSocket();
   const roomId = useRoomId();
   const classes = useStyles();
@@ -200,10 +200,12 @@ export function BoardWorkspace() {
   };
   return (
     <>
-      <SideDrawer
-        side="left"
-        board={board}
-      />
+      {!standalone && (
+        <SideDrawer
+          side="left"
+          board={board}
+        />
+      )}
 
       <div
         className={classes.scene}
@@ -295,11 +297,15 @@ export function BoardWorkspace() {
           <ConnectionBanner />
         </div>
       </div>
-      <SideDrawer
-        side="right"
-        board={board}
-      />
-      <DrawerPanelSidebar side="right" />
+      {!standalone && (
+        <>
+          <SideDrawer
+            side="right"
+            board={board}
+          />
+          <DrawerPanelSidebar side="right" />
+        </>
+      )}
     </>
   );
 }

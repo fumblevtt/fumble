@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { requirePlayerProfile } from './-profile';
 import { StandalonePage } from './-standalone';
 
-export const Route = createFileRoute('/room/$id/note/$noteId')({
+export const Route = createFileRoute('/room/$id/popout/note/$noteId')({
   beforeLoad: async ({ params }) => {
     await requirePlayerProfile(params.id);
   },

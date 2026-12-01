@@ -14,14 +14,23 @@ const useStyles = makeStyles({
   },
 });
 
-export function App() {
-  const classes = useStyles();
+function RoomAudio() {
   useRoomAudio();
+  return null;
+}
+
+export function App({ standalone = false }: { standalone?: boolean }) {
+  const classes = useStyles();
 
   return (
     <div className={classes.container}>
-      <BoardSidebar />
-      <BoardWorkspace />
+      {!standalone && (
+        <>
+          <RoomAudio />
+          <BoardSidebar />
+        </>
+      )}
+      <BoardWorkspace standalone={standalone} />
       <UserSettingsHost />
     </div>
   );

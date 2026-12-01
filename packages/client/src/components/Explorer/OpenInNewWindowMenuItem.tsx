@@ -17,11 +17,11 @@ export function OpenInNewWindowMenuItem({
   const open = () => {
     const { href } = router.buildLocation(
       kind === 'scene'
-        ? { to: '/room/$id/scene/$sceneId', params: { id: roomId, sceneId: id } }
+        ? { to: '/room/$id/popout/scene/$sceneId', params: { id: roomId, sceneId: id } }
         : kind === 'note'
-          ? { to: '/room/$id/note/$noteId', params: { id: roomId, noteId: id } }
+          ? { to: '/room/$id/popout/note/$noteId', params: { id: roomId, noteId: id } }
           : {
-              to: '/room/$id/character/$characterId',
+              to: '/room/$id/popout/character/$characterId',
               params: { id: roomId, characterId: id },
             },
     );

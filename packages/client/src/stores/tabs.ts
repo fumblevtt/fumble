@@ -54,6 +54,8 @@ const windowStorage: StateStorage = {
   },
 };
 
+export const isStandaloneWindow = () => window.location.pathname.includes('/popout/');
+
 export function createTabsStore(roomId: string): StoreApi<TabsState> {
   return createStore<TabsState>()(
     persist(
@@ -169,7 +171,7 @@ export function createTabsStore(roomId: string): StoreApi<TabsState> {
       }),
       {
         name: `TABS:${roomId}`,
-        storage: createJSONStorage(() => windowStorage),
+        storage: createJSONStorage(() => (isStandaloneWindow() ? sessionStorage : windowStorage)),
         partialize: (state) => ({ tabs: state.tabs, activeKey: state.activeKey }),
       },
     ),
