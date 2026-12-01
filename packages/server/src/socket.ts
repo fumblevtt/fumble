@@ -205,9 +205,12 @@ export function registerSocketHandlers(server: SocketServer): void {
         server.to(roomId).except(socket.id).emit(WebsocketEvents.ROOM_JOIN, userId);
 
         const requested = parseHandshake(socket)?.sceneId;
+        if (requested === null) {
+          socket.data.follows = false;
+          return callback?.(null);
+        }
         const ownScene = isAdmin() && requested !== undefined;
         socket.data.follows = !ownScene;
-        if (ownScene && requested === null) return callback?.(null);
 
         const sceneId =
           (ownScene && requested && sceneExists({ roomId, sceneId: requested }) && requested) ||
