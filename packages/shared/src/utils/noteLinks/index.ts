@@ -1,3 +1,7 @@
+import { isNoteMarkdown } from './files';
+
+export * from './files';
+
 export type NoteLinkSyntax = 'wiki' | 'markdown' | 'app';
 export type NoteLinkKind = 'link' | 'embed';
 
@@ -90,8 +94,6 @@ export function parseNoteLinks(content: string): NoteLink[] {
 }
 
 export const NOTE_ASSETS_FOLDER = '_assets';
-
-export const isNoteAttachment = (path: string) => !/\.md$/i.test(path);
 
 const lower = (value: string) => value.toLowerCase();
 const folderOf = (path: string) => path.slice(0, path.lastIndexOf('/'));
@@ -201,7 +203,7 @@ export function formatNoteLink<T extends LinkableEntry>(
   sourcePath: string,
 ): string {
   if (syntax === 'app') return `fumble://note/${target.id ?? ''}`;
-  if (isNoteAttachment(target.path)) {
+  if (!isNoteMarkdown(target.path)) {
     return syntax === 'markdown'
       ? target.path.split('/').map(encodeURIComponent).join('/')
       : target.path;
