@@ -51,3 +51,5 @@ export const imageFormat = (head: Uint8Array) => IMAGE_FORMATS.find(({ matches }
 
 export const imageTypeOf = (file: string) =>
   IMAGE_FORMATS.find((format) => file.endsWith(`.${format.extension}`))?.type;
+
+export const imageExtensions = IMAGE_FORMATS.map(({ extension }) => extension);

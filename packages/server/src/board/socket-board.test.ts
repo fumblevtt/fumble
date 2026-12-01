@@ -36,7 +36,10 @@ import {
 } from '@server/test/helpers';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import Elysia from 'elysia';
+import { existsSync } from 'node:fs';
+import { crc32, deflateSync } from 'node:zlib';
 import { io as ioClient, type Socket } from 'socket.io-client';
+import { BoardAssets } from './assets';
 import { BoardAssetsController } from './index';
 import { SceneHosts } from './scene-host';
 
@@ -45,6 +48,35 @@ const api = treaty(new Elysia().use(BoardAssetsController));
 const PNG = new Uint8Array([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4, 5, 6, 7, 8,
 ]);
+
+const pngChunk = (type: string, data: Uint8Array) => {
+  const chunk = Buffer.alloc(12 + data.length);
+  chunk.writeUInt32BE(data.length, 0);
+  chunk.write(type, 4, 'ascii');
+  chunk.set(data, 8);
+  chunk.writeUInt32BE(crc32(chunk.subarray(4, 8 + data.length)), 8 + data.length);
+  return chunk;
+};
+
+const gradientPng = (size: number) => {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(size, 0);
+  header.writeUInt32BE(size, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  const stride = 1 + size * 3;
+  const rows = Buffer.alloc(size * stride);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      rows.set([(x * 4) % 256, (y * 4) % 256, (x * y) % 256], y * stride + 1 + x * 3);
+    }
+  }
+  return Buffer.concat([
+    PNG.subarray(0, 8),
+    pngChunk('IHDR', header),
+    pngChunk('IDAT', deflateSync(rows)),
+    pngChunk('IEND', new Uint8Array()),
+  ]);
+};
 
 let server: TestSocketServer;
 let roomId: string;
@@ -326,13 +358,18 @@ describe('presence, previews and pings', () => {
 });
 
 describe('board assets', () => {
-  const upload = (token: string) =>
+  const upload = (token: string, bytes: Uint8Array = PNG) =>
     api
       .rooms({ id: roomId })
       ['board-assets'].post(
-        { file: new File([PNG], 'map.png', { type: 'image/png' }) },
+        { file: new File([bytes], 'map.png', { type: 'image/png' }) },
         { headers: { cookie: playerCookie(token) } },
       );
+  const fetchFile = (token: string, file: string) =>
+    api
+      .rooms({ id: roomId })
+      ['board-assets']({ file })
+      .get({ headers: { cookie: playerCookie(token) } });
 
   test('only admins upload, and only images', async () => {
     const gm = await join(Permission.Gamemaster, gmId);
@@ -375,5 +412,52 @@ describe('board assets', () => {
     expect((await fetchAs(player.token)).status).toBe(404);
     await send(gm, [patch('map', { layerId: BoardLayer.Background })]);
     expect((await fetchAs(player.token)).status).toBe(200);
+  });
+
+  test('serves a webp rendition beside the stored png', async () => {
+    const gm = await join(Permission.Gamemaster, gmId);
+    const png = gradientPng(64);
+    const { data } = await upload(gm.token, png);
+    const hash = data?.hash ?? '';
+    expect(data?.src.endsWith(`${hash}.png`)).toBe(true);
+
+    const webp = await fetchFile(gm.token, `${hash}.webp`);
+    expect(webp.status).toBe(200);
+    expect(webp.response.headers.get('content-type')).toStartWith('image/webp');
+    expect(existsSync(BoardAssets.path(roomId, `${hash}.png`))).toBe(true);
+    expect(existsSync(BoardAssets.path(roomId, `${hash}.webp`))).toBe(true);
+
+    const original = await fetchFile(gm.token, `${hash}.png`);
+    expect(original.response.headers.get('content-type')).toStartWith('image/png');
+  });
+
+  test('falls back to the original when no webp can be made', async () => {
+    const gm = await join(Permission.Gamemaster, gmId);
+    const { data } = await upload(gm.token);
+    const hash = data?.hash ?? '';
+    const webp = await fetchFile(gm.token, `${hash}.webp`);
+    expect(webp.status).toBe(200);
+    expect(webp.response.headers.get('content-type')).toStartWith('image/png');
+    expect(existsSync(BoardAssets.path(roomId, `${hash}.webp`))).toBe(false);
+  });
+
+  test('players read the webp rendition of a visible asset', async () => {
+    const gm = await join(Permission.Gamemaster, gmId);
+    const player = await join(Permission.Player);
+    const { data } = await upload(gm.token, gradientPng(48));
+    const src = data?.src ?? '';
+    const webp = `${data?.hash ?? ''}.webp`;
+    const asset = asAssetId('webp-asset');
+    await send(gm, [
+      { op: 'put', record: { kind: 'asset', id: asset, type: 'image', status: 'ready', src } },
+      put('webp-map', {
+        type: 'core.image',
+        layerId: BoardLayer.GM,
+        props: { assetId: asset, naturalWidth: 48, naturalHeight: 48 },
+      }),
+    ]);
+    expect((await fetchFile(player.token, webp)).status).toBe(404);
+    await send(gm, [patch('webp-map', { layerId: BoardLayer.Background })]);
+    expect((await fetchFile(player.token, webp)).status).toBe(200);
   });
 });

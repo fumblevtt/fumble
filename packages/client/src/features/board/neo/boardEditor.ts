@@ -20,6 +20,10 @@ export type BoardEditor = Editor<typeof boardElements>;
 
 const MOVE_TOOLS: ReadonlySet<string> = new Set(['core.select', 'core.hand', 'core.laser']);
 const ADMIN_TOOLS: ReadonlySet<string> = new Set(['core.image']);
+const BOARD_ASSET_SRC = /(\/board-assets\/[a-f0-9]{64})\.[a-z]{3,4}$/;
+
+const boardAssetDisplaySrc = (src: string) => src.replace(BOARD_ASSET_SRC, '$1.webp');
+
 const LAYER_SHORTCUTS = [
   ['Mod+1', BoardLayer.Token],
   ['Mod+2', BoardLayer.GM],
@@ -32,6 +36,11 @@ export function createBoardEditor(roomId: string, document: DocumentSnapshot): B
   editor.permissions.setResolver(fumblePermissionResolver);
   editor.transactions.onBeforeCommit(fumbleCommitRules);
   editor.assets.configure({
+    resolver: {
+      resolve: ({ src = '' }, { purpose }) => ({
+        url: purpose === 'display' ? boardAssetDisplaySrc(src) : src,
+      }),
+    },
     uploader: {
       async upload(file, { signal, mime }) {
         const bytes = await file.arrayBuffer();
