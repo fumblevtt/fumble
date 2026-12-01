@@ -31,10 +31,10 @@ export function formatDate(at: number, dateFormat: DateFormat): string {
     .replace('yyyy', String(date.getFullYear()));
 }
 
-export const formatTime = (at: number, timeFormat: TimeFormat): string =>
+export const formatTime = (at: number, timeFormat: TimeFormat, seconds = true): string =>
   new Date(at).toLocaleTimeString([], {
     hour: '2-digit',
     minute: '2-digit',
-    second: '2-digit',
+    ...(seconds && { second: '2-digit' }),
     hour12: timeFormat === '12h',
   });

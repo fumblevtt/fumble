@@ -1,6 +1,7 @@
 import type { ChatMessage, ChatRollProps, Roll } from '@fumblevtt/sdk';
 import { useRoomModules } from '@client/api/modules';
 import { usePlayerProfile } from '@client/api/player/useProfile';
+import { useRoomUsers } from '@client/api/room/useRoomUsers';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { useCharacter, useCharacterTrees } from '@client/features/characters/api/characters';
 import { useCharacterActions } from '@client/features/characters/hooks/useCharacterActions';
@@ -8,22 +9,92 @@ import { useOpenCharacter } from '@client/features/characters/hooks/useOpenChara
 import { useSheetModule } from '@client/hooks/useSheetModule';
 import { createLocalize, type LoadedSheetModule } from '@client/lib/sheetModule';
 import { formatDate, formatTime, useDateTimeFormatStore } from '@client/stores/dateTimeFormat';
+import { userCssColor } from '@client/utils/userAppearance';
 import {
   Caption1,
   Link,
   makeStyles,
-  Persona,
-  Text,
+  mergeClasses,
   tokens,
   Tooltip,
 } from '@fluentui/react-components';
+import { LockClosedRegular } from '@fluentui/react-icons';
 import { type ComponentType, Fragment, memo, useMemo } from 'react';
+import { audienceLabel } from '../utils/audience';
 import { renderChatMarkdown } from '../utils/markdown';
 import { useTranslation } from 'react-i18next';
 
-// Without an avatar, only the "below" layout stacks the two lines; it centers them otherwise.
 const useStyles = makeStyles({
-  persona: { justifyItems: 'start' },
+  article: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 },
+  // One line: name, time and audience, wrapping only when narrow.
+  header: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    columnGap: tokens.spacingHorizontalS,
+    minWidth: 0,
+  },
+  name: {
+    fontSize: tokens.fontSizeBase300,
+    fontWeight: tokens.fontWeightSemibold,
+    lineHeight: tokens.lineHeightBase300,
+    overflowWrap: 'anywhere',
+  },
+  muted: { color: tokens.colorNeutralForeground3 },
+  audience: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '2px',
+    color: tokens.colorPaletteBerryForeground1,
+  },
+  rollCard: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalXXS,
+    marginTop: '2px',
+    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
+    borderRadius: tokens.borderRadiusLarge,
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    backgroundColor: tokens.colorNeutralBackground1,
+  },
+  rollTitle: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    columnGap: tokens.spacingHorizontalS,
+    fontWeight: tokens.fontWeightSemibold,
+  },
+  rollResult: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalXS,
+  },
+  die: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: '24px',
+    height: '24px',
+    padding: '0 4px',
+    boxSizing: 'border-box',
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: tokens.colorNeutralBackground3,
+    fontVariantNumeric: 'tabular-nums',
+    fontWeight: tokens.fontWeightSemibold,
+  },
+  dropped: { opacity: 0.45, textDecorationLine: 'line-through' },
+  explodedDie: {
+    color: tokens.colorPaletteMarigoldForeground2,
+    backgroundColor: tokens.colorPaletteMarigoldBackground1,
+  },
+  total: {
+    marginLeft: 'auto',
+    fontSize: tokens.fontSizeHero700,
+    lineHeight: tokens.lineHeightHero700,
+    fontWeight: tokens.fontWeightBold,
+    fontVariantNumeric: 'tabular-nums',
+  },
   exploded: {
     color: tokens.colorPaletteMarigoldForeground2,
     fontWeight: tokens.fontWeightSemibold,
@@ -73,9 +144,11 @@ function TextBody({ text, editedAt }: { text: string; editedAt?: number }) {
 
 function ChatHeader({ message }: { message: ChatMessage }) {
   const classes = useStyles();
+  const { t } = useTranslation();
   const roomId = useRoomId();
   // The tree lists exactly the characters this user may open.
   const { data: trees } = useCharacterTrees(roomId);
+  const { data: users } = useRoomUsers(roomId);
   const openCharacter = useOpenCharacter();
   const character = useMemo(
     () =>
@@ -84,33 +157,48 @@ function ChatHeader({ message }: { message: ChatMessage }) {
         : undefined,
     [trees, message.characterId],
   );
+  const sender = users?.find((user) => user.id === message.playerId);
   const timeFormat = useDateTimeFormatStore((state) => state.timeFormat);
   const dateFormat = useDateTimeFormatStore((state) => state.dateFormat);
   const name = message.characterName ?? message.playerName;
+  const label = audienceLabel(message, t);
+  // A player who left the room keeps a neutral name.
+  const style = sender ? { color: userCssColor(sender) } : undefined;
 
   return (
-    <header className="flex items-start justify-between gap-2">
-      <Persona
-        className={classes.persona}
-        avatar={null}
-        textPosition="below"
-        name={name}
-        primaryText={
-          character ? <Link onClick={() => openCharacter(character)}>{name}</Link> : undefined
-        }
-        // Who sent it: a gamemaster may roll for another player's character.
-        secondaryText={message.characterName ? message.playerName : undefined}
-      />
+    <header className={classes.header}>
+      {character ? (
+        <Link
+          className={classes.name}
+          style={style}
+          onClick={() => openCharacter(character)}
+        >
+          {name}
+        </Link>
+      ) : (
+        <span
+          className={classes.name}
+          style={style}
+        >
+          {name}
+        </span>
+      )}
       <Tooltip
         content={`${formatDate(message.at, dateFormat)} ${formatTime(message.at, timeFormat)}`}
         relationship="description"
       >
-        <Caption1>
+        <Caption1 className={classes.muted}>
           <time dateTime={new Date(message.at).toISOString()}>
-            {formatTime(message.at, timeFormat)}
+            {formatTime(message.at, timeFormat, false)}
           </time>
         </Caption1>
       </Tooltip>
+      {label !== null && (
+        <Caption1 className={classes.audience}>
+          <LockClosedRegular aria-hidden />
+          {label}
+        </Caption1>
+      )}
     </header>
   );
 }
@@ -147,10 +235,51 @@ function RollBody({ roll, newest }: { roll: Roll; newest: boolean }) {
       <ChatRoll {...props} />
     );
   }
+  return <RollCard roll={roll} />;
+}
+
+/** The host's own look for rolls no module renders. */
+function RollCard({ roll }: { roll: Roll }) {
+  const classes = useStyles();
+  const { t } = useTranslation();
   return (
-    <Text>
-      {roll.label}: <DiceTotal roll={roll} />
-    </Text>
+    <div className={classes.rollCard}>
+      <div className={classes.rollTitle}>
+        <span>{roll.label}</span>
+        {roll.label !== roll.formula && (
+          <Caption1 className={classes.muted}>{roll.formula}</Caption1>
+        )}
+      </div>
+      <div className={classes.rollResult}>
+        {roll.dice.map((die, index) => {
+          const exploded = roll.exploded?.includes(index);
+          const chip = (
+            <span
+              key={index}
+              className={mergeClasses(
+                classes.die,
+                roll.dropped?.includes(index) && classes.dropped,
+                exploded && classes.explodedDie,
+              )}
+            >
+              {die}
+            </span>
+          );
+          return exploded ? (
+            <Tooltip
+              key={index}
+              content={t('chat.exploded')}
+              relationship="description"
+            >
+              {chip}
+            </Tooltip>
+          ) : (
+            chip
+          );
+        })}
+        <span className={classes.total}>{roll.total}</span>
+      </div>
+    </div>
   );
 }
 
@@ -214,8 +343,9 @@ export const ChatMessageView = memo(function ChatMessageView({
   /** Follows a message of the same sender, whose header it shares. */
   grouped?: boolean;
 }) {
+  const classes = useStyles();
   return (
-    <article className="flex flex-col">
+    <article className={classes.article}>
       {!grouped && <ChatHeader message={message} />}
       {message.kind === 'text' ? (
         <TextBody

@@ -9,11 +9,12 @@ import { IconAction } from '@client/components/IconAction';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { showToast } from '@client/components/Toast/toast.service';
 import { formatDate, formatTime, useDateTimeFormatStore } from '@client/stores/dateTimeFormat';
-import { roomUsersQueryOptions } from '@client/api/room/useRoomUsers';
+import { roomUsersQueryOptions, useRoomUsers } from '@client/api/room/useRoomUsers';
 import { queryClient } from '@client/lib/queryClient';
 import { userAvatarProps } from '@client/utils/userAppearance';
 import {
   Avatar,
+  Body1,
   Button,
   Caption1,
   Dialog,
@@ -22,28 +23,27 @@ import {
   DialogContent,
   DialogSurface,
   DialogTitle,
-  Divider,
   makeStyles,
   MenuItem,
   mergeClasses,
   Spinner,
   tokens,
+  Tooltip,
 } from '@fluentui/react-components';
 import {
-  ArrowDownloadRegular,
   ArrowDownRegular,
   ArrowUploadRegular,
-  ArrowUpRegular,
   BroomRegular,
+  ChatRegular,
   DeleteRegular,
   EditRegular,
 } from '@fluentui/react-icons';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { type TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { isLocal, isOwnText, useChat, useChatDeletion, useLocalChat } from '../api/chat';
 import { useUnreadChat } from '../stores/unread';
+import { audience, audienceLabel } from '../utils/audience';
 import { mentions } from '../utils/markdown';
 import { CHAT_INPUT_ID, ChatComposer } from './ChatComposer';
 import { ChatMessageView } from './ChatMessageView';
@@ -52,15 +52,32 @@ const STICK_DISTANCE = 32;
 const DIVIDER_MARGIN = 12;
 const NO_MESSAGES: ChatMessage[] = [];
 const GROUP_MS = 5 * 60_000;
+const DAY_MS = 86_400_000;
+const AVATAR_SIZE = 28;
+const ENTER_ANIMATION: Keyframe[] = [
+  { opacity: 0, transform: 'translateY(6px)' },
+  { opacity: 1, transform: 'none' },
+];
 
 const useStyles = makeStyles({
+  // Holds the scroll area and the "new messages" button floating over it.
+  viewport: {
+    position: 'relative',
+    display: 'flex',
+    flexDirection: 'column',
+    flex: 1,
+    minHeight: 0,
+  },
   messages: {
     display: 'flex',
     flexDirection: 'column',
     flex: 1,
     minHeight: 0,
     overflowX: 'hidden',
-    overflowY: 'scroll',
+    overflowY: 'auto',
+    scrollbarWidth: 'thin',
+    // Rows keep their width whether or not the scrollbar shows.
+    scrollbarGutter: 'stable',
   },
   // margin-top auto keeps a short history at the bottom, next to the input.
   list: {
@@ -78,11 +95,65 @@ const useStyles = makeStyles({
     left: 0,
     width: '100%',
     boxSizing: 'border-box',
-    paddingLeft: tokens.spacingHorizontalM,
-    paddingRight: tokens.spacingHorizontalM,
+    paddingLeft: tokens.spacingHorizontalXS,
+    paddingRight: tokens.spacingHorizontalXS,
     overflowWrap: 'anywhere',
   },
-  divider: { marginTop: `${DIVIDER_MARGIN}px`, marginBottom: `${DIVIDER_MARGIN}px` },
+  spaced: { paddingTop: tokens.spacingVerticalS },
+  // An avatar beside the first message of a group; grouped ones show their time there on hover.
+  row: {
+    position: 'relative',
+    display: 'grid',
+    gridTemplateColumns: `${AVATAR_SIZE}px minmax(0, 1fr)`,
+    columnGap: tokens.spacingHorizontalS,
+    padding: `2px ${tokens.spacingHorizontalS}`,
+    borderRadius: tokens.borderRadiusMedium,
+    ':hover': { backgroundColor: tokens.colorSubtleBackgroundHover },
+    '&:hover .chat-row-actions, &:focus-within .chat-row-actions': { opacity: 1 },
+    '&:hover .chat-row-time': { opacity: 1 },
+  },
+  avatar: { marginTop: '2px' },
+  gutterTime: {
+    alignSelf: 'start',
+    paddingTop: '3px',
+    color: tokens.colorNeutralForeground3,
+    fontSize: tokens.fontSizeBase100,
+    lineHeight: tokens.lineHeightBase100,
+    textAlign: 'center',
+    whiteSpace: 'nowrap',
+    opacity: 0,
+  },
+  actions: {
+    position: 'absolute',
+    top: '-2px',
+    right: tokens.spacingHorizontalXS,
+    display: 'flex',
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: tokens.colorNeutralBackground1,
+    boxShadow: tokens.shadow4,
+    opacity: 0,
+  },
+  private: { boxShadow: `inset 2px 0 0 ${tokens.colorPaletteBerryBorderActive}` },
+  mentioned: {
+    backgroundColor: tokens.colorBrandBackground2,
+    boxShadow: `inset 3px 0 0 ${tokens.colorBrandStroke1}`,
+    ':hover': { backgroundColor: tokens.colorBrandBackground2Hover },
+  },
+  dayDivider: {
+    display: 'flex',
+    justifyContent: 'center',
+    marginTop: `${DIVIDER_MARGIN}px`,
+    marginBottom: `${DIVIDER_MARGIN}px`,
+  },
+  dayPill: {
+    padding: `2px ${tokens.spacingHorizontalMNudge}`,
+    borderRadius: tokens.borderRadiusCircular,
+    backgroundColor: tokens.colorNeutralBackground3,
+    color: tokens.colorNeutralForeground2,
+    fontSize: tokens.fontSizeBase200,
+    fontWeight: tokens.fontWeightSemibold,
+    lineHeight: tokens.lineHeightBase200,
+  },
   // Like the explorer's sticky folders: zero height, so it overlays the messages.
   stickyDay: {
     position: 'sticky',
@@ -99,23 +170,28 @@ const useStyles = makeStyles({
     left: 0,
     paddingTop: `${DIVIDER_MARGIN}px`,
     paddingBottom: `${DIVIDER_MARGIN}px`,
-    paddingLeft: tokens.spacingHorizontalM,
-    paddingRight: tokens.spacingHorizontalM,
-    backgroundColor: tokens.colorNeutralBackground2,
-    boxShadow: `0 4px 6px -6px ${tokens.colorNeutralShadowKey}`,
   },
-  spaced: { paddingTop: '12px' },
-  grouped: { paddingTop: '2px' },
-  private: {
-    paddingLeft: tokens.spacingHorizontalS,
-    borderLeft: `3px solid ${tokens.colorPaletteBerryBorderActive}`,
-    backgroundColor: tokens.colorPaletteBerryBackground1,
+  stickyPill: { boxShadow: tokens.shadow4 },
+  jump: {
+    position: 'absolute',
+    bottom: tokens.spacingVerticalS,
+    left: '50%',
+    zIndex: 2,
+    transform: 'translateX(-50%)',
+    boxShadow: tokens.shadow8,
   },
-  mentioned: {
-    paddingLeft: tokens.spacingHorizontalS,
-    borderLeft: `3px solid ${tokens.colorBrandStroke1}`,
-    backgroundColor: tokens.colorBrandBackground2,
+  empty: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: tokens.spacingVerticalXS,
+    flex: 1,
+    padding: tokens.spacingHorizontalL,
+    color: tokens.colorNeutralForeground3,
+    textAlign: 'center',
   },
+  emptyIcon: { fontSize: '32px' },
   srOnly: {
     position: 'absolute',
     width: '1px',
@@ -131,30 +207,25 @@ const isVisible = (element: HTMLElement) => element.offsetWidth > 0 && element.o
 const isSameDay = (a: number, b: number) =>
   new Date(a).toDateString() === new Date(b).toDateString();
 
-// Grouped messages share a header, so they must share who may read them.
-const audience = (message: ChatMessage) =>
-  message.recipients
-    ? message.recipients.map((recipient) => recipient.id).join() || 'self'
-    : message.whisper
-      ? 'gm'
-      : '';
+const startOfDay = (at: number) => new Date(at).setHours(0, 0, 0, 0);
 
-const audienceLabel = (message: ChatMessage, t: TFunction) => {
-  if (message.recipients) {
-    return message.recipients.length
-      ? t('chat.whisperTo', { names: message.recipients.map((r) => r.name).join(', ') })
-      : t('chat.onlyYou');
-  }
-  return message.whisper ? t('chat.whispered') : null;
-};
+function DayDivider({ label, className }: { label: string; className?: string }) {
+  const classes = useStyles();
+  return (
+    <div className={classes.dayDivider}>
+      <span className={mergeClasses(classes.dayPill, className)}>{label}</span>
+    </div>
+  );
+}
 
 const MESSAGE_SOUND = '/sounds/chat-message.ogg';
 const TOAST_TIMEOUT = 6000;
 
 export function ChatSidebar() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const classes = useStyles();
   const roomId = useRoomId();
+  const { data: users } = useRoomUsers(roomId);
   const canChat = useCan(roomId)(RolePermission.Chat);
   const { data: me } = usePlayerProfile(roomId);
   const isAdmin = !!me && isRoomAdmin(me.permission);
@@ -168,6 +239,9 @@ export function ChatSidebar() {
   const myName = me ? me.alias || me.name : '';
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickToEnd = useRef(true);
+  // How many messages there were when the reader scrolled up; null while at the end.
+  const [awayAt, setAwayAt] = useState<number | null>(null);
+  const animated = useRef(new Set<string>());
   const items = useMemo(() => {
     const stored = messages.data ?? NO_MESSAGES;
     return localMessages.length
@@ -175,6 +249,7 @@ export function ChatSidebar() {
       : stored;
   }, [messages.data, localMessages]);
   const dateFormat = useDateTimeFormatStore((state) => state.dateFormat);
+  const timeFormat = useDateTimeFormatStore((state) => state.timeFormat);
 
   const last = items.at(-1);
   const startsDay = (index: number) => {
@@ -206,8 +281,23 @@ export function ChatSidebar() {
   });
   // shortcut: "Today" is the day the chat mounted, so it stays until a reload after midnight.
   const [mountedAt] = useState(Date.now);
-  const dayLabel = (at: number) =>
-    isSameDay(at, mountedAt) ? t('chat.today') : formatDate(at, dateFormat);
+  const dayLabel = (at: number) => {
+    // Rounded, as a day around a daylight saving change is an hour short or long.
+    const days = Math.round((startOfDay(mountedAt) - startOfDay(at)) / DAY_MS);
+    if (days === 0) return t('chat.today');
+    if (days === 1) return t('chat.yesterday');
+    if (days > 1 && days < 7) {
+      return new Date(at).toLocaleDateString(i18n.resolvedLanguage, { weekday: 'long' });
+    }
+    return formatDate(at, dateFormat);
+  };
+  // Only messages that arrive while the chat is open slide in, and each only once.
+  const enter = (message: ChatMessage) => (element: HTMLDivElement | null) => {
+    if (!element || message.at <= mountedAt || animated.current.has(message.id)) return;
+    animated.current.add(message.id);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    element.animate(ENTER_ANIMATION, { duration: 180, easing: 'ease-out' });
+  };
   const scrollOffset = virtualizer.scrollOffset ?? 0;
   // Laid out like a row's divider, so it takes over exactly as the row reaches the top.
   const topRow = virtualizer.getVirtualItems().findLast((row) => row.start < scrollOffset);
@@ -305,6 +395,18 @@ export function ChatSidebar() {
     };
   }, [socket, myId, roomId, t]);
 
+  const scrollToEnd = () => {
+    stickToEnd.current = true;
+    virtualizer.scrollToIndex(items.length - 1, { align: 'end' });
+  };
+  const canDelete = (message: ChatMessage) =>
+    isAdmin || isOwnText(message, me?.id) || isLocal(message);
+  const startEdit = (message: ChatMessage) => {
+    if (message.kind === 'text') setEditing(message);
+    // After a menu has closed and handed back the focus.
+    requestAnimationFrame(() => document.getElementById(CHAT_INPUT_ID)?.focus());
+  };
+
   const deleteMessage = (message: ChatMessage) => {
     if (isLocal(message)) {
       useLocalChat.getState().remove(message.id);
@@ -327,11 +429,6 @@ export function ChatSidebar() {
               icon={<ArrowUploadRegular />}
               onClick={() => virtualizer.scrollToIndex(0, { align: 'start' })}
             />
-            <IconAction
-              label={t('chat.toBottom')}
-              icon={<ArrowDownloadRegular />}
-              onClick={() => virtualizer.scrollToIndex(items.length - 1, { align: 'end' })}
-            />
             {isAdmin && (
               <IconAction
                 label={t('chat.clear')}
@@ -342,85 +439,154 @@ export function ChatSidebar() {
           </>
         }
       />
-      <div
-        ref={scrollRef}
-        className={classes.messages}
-        data-selectable
-        onScroll={(event) => {
-          const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
-          stickToEnd.current = scrollHeight - scrollTop - clientHeight < STICK_DISTANCE;
-        }}
-      >
-        {messages.isPending && (
-          <Spinner
-            className="p-3"
-            size="small"
-          />
-        )}
-        {messages.isError && <Caption1 className="p-3">{messages.error.message}</Caption1>}
-        {stickyMessage && (
-          <div
-            className={classes.stickyDay}
-            aria-hidden
-          >
-            <div className={classes.stickyDivider}>
-              <Divider>{dayLabel(stickyMessage.at)}</Divider>
-            </div>
-          </div>
-        )}
-        <ol
-          className={classes.list}
-          style={{ height: totalSize }}
+      <div className={classes.viewport}>
+        <div
+          ref={scrollRef}
+          className={classes.messages}
+          data-selectable
+          onScroll={(event) => {
+            const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
+            const atEnd = scrollHeight - scrollTop - clientHeight < STICK_DISTANCE;
+            stickToEnd.current = atEnd;
+            setAwayAt((current) => (atEnd ? null : (current ?? items.length)));
+          }}
         >
-          {virtualizer.getVirtualItems().map((row) => {
-            const message = items[row.index];
-            if (!message) return null;
-            const grouped = continues(row.index);
-            const label = audienceLabel(message, t);
-            const mentioned =
-              !!myName &&
-              message.kind === 'text' &&
-              message.playerId !== me?.id &&
-              mentions(message.text, myName);
-            return (
-              <li
-                key={row.key}
-                ref={virtualizer.measureElement}
-                data-index={row.index}
-                aria-posinset={row.index + 1}
-                aria-setsize={items.length}
-                className={mergeClasses(
-                  classes.item,
-                  row.index > 0 && (grouped ? classes.grouped : classes.spaced),
-                )}
-                style={{ transform: `translateY(${row.start}px)` }}
-                onContextMenu={(event) => {
-                  if (!isAdmin && !isOwnText(message, me?.id) && !isLocal(message)) return;
-                  event.preventDefault();
-                  setMenu({ x: event.clientX, y: event.clientY, message });
-                }}
-              >
-                {/* The first message of each day carries its day's divider, so the virtualizer measures both. */}
-                {startsDay(row.index) && (
-                  <Divider className={classes.divider}>{dayLabel(message.at)}</Divider>
-                )}
-                <div
+          {messages.isPending && (
+            <Spinner
+              className="p-3"
+              size="small"
+            />
+          )}
+          {messages.isError && <Caption1 className="p-3">{messages.error.message}</Caption1>}
+          {messages.isSuccess && items.length === 0 && (
+            <div className={classes.empty}>
+              <ChatRegular
+                className={classes.emptyIcon}
+                aria-hidden
+              />
+              <Body1>{t('chat.empty')}</Body1>
+              <Caption1>{t('chat.emptyHint')}</Caption1>
+            </div>
+          )}
+          {stickyMessage && (
+            <div
+              className={classes.stickyDay}
+              aria-hidden
+            >
+              <div className={classes.stickyDivider}>
+                <DayDivider
+                  label={dayLabel(stickyMessage.at)}
+                  className={classes.stickyPill}
+                />
+              </div>
+            </div>
+          )}
+          <ol
+            className={classes.list}
+            style={{ height: totalSize }}
+          >
+            {virtualizer.getVirtualItems().map((row) => {
+              const message = items[row.index];
+              if (!message) return null;
+              const grouped = continues(row.index);
+              const mentioned =
+                !!myName &&
+                message.kind === 'text' &&
+                message.playerId !== me?.id &&
+                mentions(message.text, myName);
+              const sender = users?.find((user) => user.id === message.playerId);
+              const editable = isOwnText(message, me?.id) && message.kind === 'text';
+              const deletable = canDelete(message);
+              return (
+                <li
+                  key={row.key}
+                  ref={virtualizer.measureElement}
+                  data-index={row.index}
+                  aria-posinset={row.index + 1}
+                  aria-setsize={items.length}
                   className={mergeClasses(
-                    label !== null && classes.private,
-                    mentioned && classes.mentioned,
+                    classes.item,
+                    row.index > 0 && !grouped && classes.spaced,
                   )}
+                  style={{ transform: `translateY(${row.start}px)` }}
+                  onContextMenu={(event) => {
+                    if (!deletable) return;
+                    event.preventDefault();
+                    setMenu({ x: event.clientX, y: event.clientY, message });
+                  }}
                 >
-                  {label !== null && !grouped && <Caption1 italic>{label}</Caption1>}
-                  <ChatMessageView
-                    message={message}
-                    newest={newestRolls.has(message.id)}
-                    grouped={grouped}
-                  />
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+                  {/* The first message of each day carries its day's divider, so the virtualizer measures both. */}
+                  {startsDay(row.index) && <DayDivider label={dayLabel(message.at)} />}
+                  <div
+                    ref={enter(message)}
+                    className={mergeClasses(
+                      classes.row,
+                      audienceLabel(message, t) !== null && classes.private,
+                      mentioned && classes.mentioned,
+                    )}
+                  >
+                    {grouped ? (
+                      <time
+                        className={mergeClasses(classes.gutterTime, 'chat-row-time')}
+                        dateTime={new Date(message.at).toISOString()}
+                        aria-hidden
+                      >
+                        {formatTime(message.at, timeFormat, false)}
+                      </time>
+                    ) : (
+                      // Who sent it, also when a gamemaster rolls for another player's character.
+                      <Tooltip
+                        content={message.playerName}
+                        relationship="label"
+                      >
+                        <Avatar
+                          className={classes.avatar}
+                          size={AVATAR_SIZE}
+                          {...(sender ? userAvatarProps(sender) : { name: message.playerName })}
+                        />
+                      </Tooltip>
+                    )}
+                    <ChatMessageView
+                      message={message}
+                      newest={newestRolls.has(message.id)}
+                      grouped={grouped}
+                    />
+                    {(editable || deletable) && (
+                      <div className={mergeClasses(classes.actions, 'chat-row-actions')}>
+                        {editable && (
+                          <IconAction
+                            label={t('chat.edit')}
+                            icon={<EditRegular />}
+                            onClick={() => startEdit(message)}
+                          />
+                        )}
+                        {deletable && (
+                          <IconAction
+                            label={t('chat.delete')}
+                            icon={<DeleteRegular />}
+                            onClick={() => deleteMessage(message)}
+                          />
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+        {awayAt !== null && items.length > 0 && (
+          <Button
+            className={classes.jump}
+            appearance={items.length > awayAt ? 'primary' : 'secondary'}
+            shape="circular"
+            size="small"
+            icon={<ArrowDownRegular />}
+            onClick={scrollToEnd}
+          >
+            {items.length > awayAt ? t('chat.newMessages') : t('chat.toBottom')}
+          </Button>
+        )}
       </div>
       {/* Rows come and go while scrolling, so only the newest message is announced. */}
       <div
@@ -436,11 +602,7 @@ export function ChatSidebar() {
         {menu && isOwnText(menu.message, me?.id) && menu.message.kind === 'text' && (
           <MenuItem
             icon={<EditRegular />}
-            onClick={() => {
-              if (menu.message.kind === 'text') setEditing(menu.message);
-              // After the menu has closed and handed back the focus.
-              requestAnimationFrame(() => document.getElementById(CHAT_INPUT_ID)?.focus());
-            }}
+            onClick={() => startEdit(menu.message)}
           >
             {t('chat.edit')}
           </MenuItem>

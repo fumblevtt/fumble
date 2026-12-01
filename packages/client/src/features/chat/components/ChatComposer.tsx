@@ -57,6 +57,8 @@ const useStyles = makeStyles({
     position: 'absolute',
     right: tokens.spacingHorizontalXS,
     bottom: tokens.spacingVerticalXS,
+    transitionProperty: 'background-color, color',
+    transitionDuration: tokens.durationFaster,
   },
   editing: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
   listbox: {
@@ -286,7 +288,6 @@ export function ChatComposer() {
         )}
         <Field
           className={classes.field}
-          label={t('chat.message')}
           validationState={error ? 'error' : 'none'}
           validationMessage={error?.message}
         >
@@ -301,6 +302,7 @@ export function ChatComposer() {
                 style: { height: inputHeight },
               }}
               role="combobox"
+              aria-label={t('chat.message')}
               aria-expanded={open}
               aria-controls={open ? LISTBOX_ID : undefined}
               aria-activedescendant={open ? `${LISTBOX_ID}-${activeIndex}` : undefined}
@@ -317,7 +319,7 @@ export function ChatComposer() {
             />
             <Button
               className={classes.send}
-              appearance="transparent"
+              appearance={text.trim() ? 'primary' : 'transparent'}
               size="small"
               icon={<SendRegular />}
               aria-label={editing ? t('chat.saveEdit') : t('chat.send')}
