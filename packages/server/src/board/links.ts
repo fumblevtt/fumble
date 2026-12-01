@@ -1,12 +1,13 @@
 import {
   type BoardActor,
   BoardLayer,
+  boardLayerOf,
   isRoomAdmin,
   parseAppLink,
   parseElementLink,
   RolePermission,
 } from '@fumblevtt/shared';
-import { asElementId, type ProjectionTransform } from '@drawback/core';
+import { asElementId, asLayerId, type ProjectionTransform } from '@drawback/core';
 import { CharacterService } from '@server/modules/character/service';
 import { PermissionService } from '@server/modules/permission/service';
 import { SceneHosts } from './scene-host';
@@ -18,7 +19,10 @@ function canSeeElementLink(
   const host = SceneHosts.loaded(roomId, target.sceneId);
   if (target.roomId !== roomId || !host) return true;
   const element = host.editor.elements.get(asElementId(target.elementId));
-  return !!element && element.layerId !== BoardLayer.GM;
+  if (!element) return false;
+  const lookup = (kind: string, id: string) =>
+    kind === 'layer' ? host.editor.layers.get(asLayerId(id)) : undefined;
+  return boardLayerOf(element.layerId, lookup) !== BoardLayer.GM;
 }
 
 export function canSeeLink(link: string, roomId: string, actor: BoardActor): boolean {

@@ -177,3 +177,40 @@ describe('fumblePermissionResolver', () => {
     expect(editor.permissions.canAs(boardActorJson(gm), 'core.manage-grid')).toBe(true);
   });
 });
+
+describe('sublayers', () => {
+  test('admins nest layers in the fixed layers but not at the root', () => {
+    const { editor } = board();
+    const nested = editor.layers.create({ name: 'Trees', parentId: BoardLayer.Background });
+    expect(editor.layers.get(nested)?.parentId).toBe(BoardLayer.Background);
+    editor.layers.rename(nested, 'Forest');
+    expect(editor.layers.get(nested)?.name).toBe('Forest');
+    expect(() => editor.layers.create({ name: 'Loose' })).toThrow();
+    expect(() => editor.layers.move(nested, { parentId: null })).toThrow();
+    expect(() => editor.layers.rename(BoardLayer.GM, 'Secret')).toThrow();
+    expect(() => editor.layers.move(BoardLayer.GM, { parentId: BoardLayer.Token })).toThrow();
+    editor.layers.delete(nested, { elements: 'delete' });
+    expect(editor.layers.get(nested)).toBeUndefined();
+  });
+
+  test('a layer inside the GM layer stays hidden from everyone else', () => {
+    const { editor, rect, create } = board();
+    const notes = editor.layers.create({ name: 'Notes', parentId: BoardLayer.GM });
+    const deeper = editor.layers.create({ name: 'Deeper', parentId: notes });
+    const secret = rect(deeper);
+    expect(editor.permissions.canAs(boardActorJson(player), 'core.view', secret)).toBe(false);
+    expect(editor.permissions.canAs(boardActorJson(player), 'core.view', { layer: notes })).toBe(
+      false,
+    );
+    expect(create(player, deeper)).toBe('rejected');
+  });
+
+  test('players draw on layers inside the token layer', () => {
+    const { editor, create } = board();
+    const party = editor.layers.create({ name: 'Party', parentId: BoardLayer.Token });
+    expect(create(player, party)).toBe('applied');
+    expect(
+      editor.permissions.canAs(boardActorJson(player), 'core.manage-layers', { layer: party }),
+    ).toBe(false);
+  });
+});

@@ -4,6 +4,7 @@ import {
   createEditor,
   type DocumentSnapshot,
   type LayerId,
+  type RecordLookup,
 } from '@drawback/core';
 import { boardElements } from './elements';
 
@@ -18,6 +19,20 @@ export const BOARD_LAYERS: readonly { id: LayerId; name: string }[] = [
   { id: BoardLayer.GM, name: 'GM' },
   { id: BoardLayer.Token, name: 'Token' },
 ];
+
+export const BOARD_LAYER_IDS: ReadonlySet<string> = new Set(BOARD_LAYERS.map((layer) => layer.id));
+
+export function boardLayerOf(layerId: LayerId, get: RecordLookup): LayerId | undefined {
+  const seen = new Set<LayerId>();
+  let current: LayerId | undefined = layerId;
+  while (current !== undefined && !seen.has(current)) {
+    if (BOARD_LAYER_IDS.has(current)) return current;
+    seen.add(current);
+    const record = get('layer', current);
+    current = record?.kind === 'layer' ? record.parentId : undefined;
+  }
+  return undefined;
+}
 
 export const GRID_SIZE = 50;
 
