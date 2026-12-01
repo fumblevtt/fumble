@@ -25,7 +25,7 @@ export async function fetchSheetModule(
   roomId: string,
   moduleId: string,
 ): Promise<LoadedSheetModule | null> {
-  const modules = await queryClient.ensureQueryData(roomModulesQuery(roomId));
+  const modules = await queryClient.query({ ...roomModulesQuery(roomId), staleTime: 'static' });
   const module = modules.find((candidate) => candidate.moduleId === moduleId);
   return module ? queryClient.fetchQuery(sheetModuleQuery(module)) : null;
 }
