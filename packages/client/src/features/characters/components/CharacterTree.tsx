@@ -9,7 +9,6 @@ import {
 } from '@client/components/Explorer/tree';
 import { useExplorerDrag } from '@client/components/Explorer/useExplorerDrag';
 import { useRoomId } from '@client/components/Room/RoomContext';
-import { fetchSheetModule } from '@client/hooks/useSheetModule';
 import { MenuItem } from '@fluentui/react-components';
 import { ArrowUploadRegular, ClipboardPasteRegular, FolderAddRegular } from '@fluentui/react-icons';
 import { Fragment, useRef } from 'react';
@@ -30,18 +29,16 @@ import {
 } from '../stores/characterTree';
 import { CharacterItem } from './CharacterItem';
 import { CharacterItemCreate } from './CharacterItemCreate';
-import { NewCharacterMenuItems, useCanManageCharacters, useCharacterModules } from './NewCharacter';
+import { ModuleMenuItems, NewCharacterMenuItems, useCanManageCharacters } from './NewCharacter';
 
 export function useCharacterImport(playerId: string) {
   const roomId = useRoomId();
-  const importCharacter = useImportCharacter(roomId, (moduleId) =>
-    fetchSheetModule(roomId, moduleId),
-  );
+  const importCharacter = useImportCharacter(roomId);
   const input = useRef<HTMLInputElement>(null);
-  const parentPath = useRef<string | null>(null);
+  const target = useRef({ parentPath: null as string | null, moduleId: '' });
 
-  const choose = (folder: string | null) => {
-    parentPath.current = folder;
+  const choose = (parentPath: string | null, moduleId: string) => {
+    target.current = { parentPath, moduleId };
     input.current?.click();
   };
 
@@ -54,7 +51,7 @@ export function useCharacterImport(playerId: string) {
       hidden
       onChange={(event) => {
         for (const file of event.currentTarget.files ?? []) {
-          importCharacter.mutate({ file, parentPath: parentPath.current, playerId });
+          importCharacter.mutate({ file, ...target.current, playerId });
         }
         event.currentTarget.value = '';
       }}
@@ -100,12 +97,11 @@ export function CharacterRootMenuItems({
   onImport,
 }: {
   playerId: string;
-  onImport: () => void;
+  onImport: (moduleId: string) => void;
 }) {
   const { t } = useTranslation();
   const store = useCharacterTreeStore();
   const { canPaste, paste } = usePaste(useRoomId());
-  const canCreate = useCharacterModules().length > 0;
   useCharacterTree((state) => state.clipboard);
   const root = { playerId, folder: null };
 
@@ -126,14 +122,12 @@ export function CharacterRootMenuItems({
       >
         {t('characters.newFolder')}
       </MenuItem>
-      {canCreate && (
-        <MenuItem
-          icon={<ArrowUploadRegular />}
-          onClick={onImport}
-        >
-          {t('characters.importMenu')}
-        </MenuItem>
-      )}
+      <ModuleMenuItems
+        icon={<ArrowUploadRegular />}
+        label={t('characters.importMenu')}
+        labelOf={(module) => t('characters.importMenuOf', { module })}
+        onPick={onImport}
+      />
       {canPaste(root) && (
         <MenuItem
           icon={<ClipboardPasteRegular />}
@@ -159,7 +153,7 @@ export function CharacterTree({
   entries: readonly CharacterEntry[];
   label: string;
   emptyText?: string;
-  onImport: () => void;
+  onImport: (moduleId: string) => void;
 }) {
   const roomId = useRoomId();
   const store = useCharacterTreeStore();
@@ -222,9 +216,9 @@ export function CharacterTree({
         canManage && (
           <CharacterRootMenuItems
             playerId={playerId}
-            onImport={() => {
+            onImport={(moduleId) => {
               store.getState().select(null);
-              onImport();
+              onImport(moduleId);
             }}
           />
         )

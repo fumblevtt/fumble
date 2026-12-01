@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { type CharacterEntry, useCharacterTrees } from '../api/characters';
 import { useCharacterTree, useCharacterTreeStore } from '../stores/characterTree';
 import { CharacterTree, useCharacterImport, useCharacterTreeDrag } from './CharacterTree';
-import { NewCharacterAction, useCanManageCharacters, useCharacterModules } from './NewCharacter';
+import { ModuleAction, NewCharacterAction, useCanManageCharacters } from './NewCharacter';
 import { OtherPlayerCharacters } from './OtherPlayerCharacters';
 
 const NO_ENTRIES: CharacterEntry[] = [];
@@ -24,7 +24,6 @@ export function CharactersDrawer() {
   const { data: me } = usePlayerProfile(roomId);
   const trees = useCharacterTrees(roomId);
   const canManage = useCanManageCharacters();
-  const canCreate = useCharacterModules().length > 0;
   const own = trees.data?.find((tree) => tree.playerId === me?.id);
   const ownId = own?.playerId ?? me?.id ?? '';
   const others = trees.data?.filter((tree) => tree.playerId !== me?.id) ?? [];
@@ -63,13 +62,12 @@ export function CharactersDrawer() {
               onClick={() => beginCreate('folder')}
             />
           )}
-          {canCreate && (
-            <IconAction
-              label={t('characters.importCharacters')}
-              icon={<ArrowUploadRegular />}
-              onClick={() => choose(selectedFolder())}
-            />
-          )}
+          <ModuleAction
+            icon={<ArrowUploadRegular />}
+            label={t('characters.importCharacters')}
+            labelOf={(module) => t('characters.importCharactersOf', { module })}
+            onPick={(moduleId) => choose(selectedFolder(), moduleId)}
+          />
           {fileInput}
           <IconAction
             label={t('characters.collapseFolders')}
@@ -92,7 +90,7 @@ export function CharactersDrawer() {
         playerId={ownId}
         entries={entries}
         label={t('characters.title')}
-        onImport={() => choose(null)}
+        onImport={(moduleId) => choose(null, moduleId)}
       />
     </Explorer>
   );

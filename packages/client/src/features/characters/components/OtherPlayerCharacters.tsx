@@ -35,7 +35,7 @@ export function OtherPlayerCharacters({
         menu={
           <CharacterRootMenuItems
             playerId={playerId}
-            onImport={() => choose(null)}
+            onImport={(moduleId) => choose(null, moduleId)}
           />
         }
       >
@@ -45,7 +45,7 @@ export function OtherPlayerCharacters({
           ownerName={playerName}
           entries={entries}
           label={t('characters.ownerTree', { name: playerName })}
-          onImport={() => choose(null)}
+          onImport={(moduleId) => choose(null, moduleId)}
         />
       </ExplorerSection>
     </div>

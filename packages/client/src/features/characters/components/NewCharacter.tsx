@@ -13,6 +13,7 @@ import {
   Tooltip,
 } from '@fluentui/react-components';
 import { PersonAddRegular } from '@fluentui/react-icons';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export function useCanManageCharacters() {
@@ -28,33 +29,36 @@ export function useCharacterModules() {
   return canManage ? modules : [];
 }
 
-export function NewCharacterMenuItems({ onCreate }: { onCreate: (moduleId: string) => void }) {
-  const { t } = useTranslation();
+type ModulePickerProps = {
+  icon: ReactElement;
+  label: string;
+  labelOf: (module: string) => string;
+  onPick: (moduleId: string) => void;
+};
+
+export function ModuleMenuItems({ icon, label, labelOf, onPick }: ModulePickerProps) {
   const modules = useCharacterModules();
   return modules.map((module) => (
     <MenuItem
       key={module.moduleId}
-      icon={<PersonAddRegular />}
-      onClick={() => onCreate(module.moduleId)}
+      icon={icon}
+      onClick={() => onPick(module.moduleId)}
     >
-      {modules.length === 1
-        ? t('characters.newCharacter')
-        : t('characters.newCharacterOf', { module: module.title })}
+      {modules.length === 1 ? label : labelOf(module.title)}
     </MenuItem>
   ));
 }
 
-export function NewCharacterAction({ onCreate }: { onCreate: (moduleId: string) => void }) {
-  const { t } = useTranslation();
+export function ModuleAction(props: ModulePickerProps) {
   const modules = useCharacterModules();
   const [only] = modules;
   if (!only) return null;
   if (modules.length === 1) {
     return (
       <IconAction
-        label={t('characters.newCharacter')}
-        icon={<PersonAddRegular />}
-        onClick={() => onCreate(only.moduleId)}
+        label={props.label}
+        icon={props.icon}
+        onClick={() => props.onPick(only.moduleId)}
       />
     );
   }
@@ -62,21 +66,45 @@ export function NewCharacterAction({ onCreate }: { onCreate: (moduleId: string) 
     <Menu>
       <MenuTrigger disableButtonEnhancement>
         <Tooltip
-          content={t('characters.newCharacter')}
+          content={props.label}
           relationship="label"
         >
           <Button
             appearance="subtle"
             size="small"
-            icon={<PersonAddRegular />}
+            icon={props.icon}
           />
         </Tooltip>
       </MenuTrigger>
       <MenuPopover>
         <MenuList>
-          <NewCharacterMenuItems onCreate={onCreate} />
+          <ModuleMenuItems {...props} />
         </MenuList>
       </MenuPopover>
     </Menu>
+  );
+}
+
+export function NewCharacterMenuItems({ onCreate }: { onCreate: (moduleId: string) => void }) {
+  const { t } = useTranslation();
+  return (
+    <ModuleMenuItems
+      icon={<PersonAddRegular />}
+      label={t('characters.newCharacter')}
+      labelOf={(module) => t('characters.newCharacterOf', { module })}
+      onPick={onCreate}
+    />
+  );
+}
+
+export function NewCharacterAction({ onCreate }: { onCreate: (moduleId: string) => void }) {
+  const { t } = useTranslation();
+  return (
+    <ModuleAction
+      icon={<PersonAddRegular />}
+      label={t('characters.newCharacter')}
+      labelOf={(module) => t('characters.newCharacterOf', { module })}
+      onPick={onCreate}
+    />
   );
 }

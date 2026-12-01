@@ -1,4 +1,4 @@
-import type { SheetModule } from '@fumblevtt/sdk';
+import { characterFileModule } from '@fumblevtt/sdk';
 import {
   applyMergePatch,
   type CharacterUpdate,
@@ -12,6 +12,7 @@ import { queryKeys } from '@client/api/queryKeys';
 import { apiError, responseData } from '@client/api/response';
 import { useRoomSocket } from '@client/api/socket/RoomSocketProvider';
 import { showToast } from '@client/components/Toast/toast.service';
+import { fetchSheetModule } from '@client/hooks/useSheetModule';
 import i18n from '@client/lib/i18n';
 import { queryClient } from '@client/lib/queryClient';
 import { useTabsStore } from '@client/stores/tabs';
@@ -168,27 +169,28 @@ export function useCharacterEvents(roomId: string) {
   }, [roomId, socket]);
 }
 
-type CharacterFile = { module: string; data: Record<string, unknown> };
-
-const isCharacterFile = (value: unknown): value is CharacterFile =>
-  isJsonObject(value) && typeof value.module === 'string' && isJsonObject(value.data);
+async function loadModule(roomId: string, moduleId: string) {
+  const sheetModule = await fetchSheetModule(roomId, moduleId);
+  if (!sheetModule) throw new Error(i18n.t('characters.error.moduleMissing', { module: moduleId }));
+  return sheetModule;
+}
 
 export function useExportCharacter(roomId: string) {
   return useMutation({
     mutationFn: async (characterId: string) => {
       const character = await queryClient.fetchQuery(characterQueryOptions(roomId, characterId));
       if (!character.moduleId) throw new Error(i18n.t('characters.error.unreadableFile'));
-      const file: CharacterFile = { module: character.moduleId, data: character.data };
-      downloadJson(`${character.name}.json`, file);
+      const sheetModule = await loadModule(roomId, character.moduleId);
+      downloadJson(
+        `${character.name}.json`,
+        sheetModule.exportCharacter(character.moduleId, character.data),
+      );
     },
     onError: (error) => showError(i18n.t('characters.error.export'), error),
   });
 }
 
-export function useImportCharacter(
-  roomId: string,
-  loadModule: (moduleId: string) => Promise<SheetModule | null>,
-) {
+export function useImportCharacter(roomId: string) {
   const { create } = useCharacterMutations(roomId);
   const tabs = useTabsStore();
   return useMutation({
@@ -196,21 +198,22 @@ export function useImportCharacter(
       file,
       parentPath,
       playerId,
+      moduleId: picked,
     }: {
       file: File;
       parentPath: string | null;
       playerId: string;
+      moduleId: string;
     }) => {
       const content = await readJsonFile(file);
-      if (!isCharacterFile(content)) throw new Error(i18n.t('characters.error.unreadableFile'));
-      const sheetModule = await loadModule(content.module);
-      if (!sheetModule) {
-        throw new Error(i18n.t('characters.error.moduleMissing', { module: content.module }));
-      }
-      const data = sheetModule.parse(content.data);
+      const moduleId = characterFileModule(content) ?? picked;
+      const sheetModule = await loadModule(roomId, moduleId);
+      const raw = sheetModule.importCharacter(content);
+      if (raw == null) throw new Error(i18n.t('characters.error.unknownFormat'));
+      const data = sheetModule.parse(raw);
       if (!isJsonObject(data)) throw new Error(i18n.t('characters.error.unreadableFile'));
       const name = sheetModule.getName(data).trim() || file.name.replace(/\.json$/i, '');
-      return create.mutateAsync({ name, parentPath, moduleId: content.module, data, playerId });
+      return create.mutateAsync({ name, parentPath, moduleId, data, playerId });
     },
     onSuccess: (entry, { playerId }) => {
       getCharacterTreeStore(roomId).getState().select({ playerId, path: entry.path });
