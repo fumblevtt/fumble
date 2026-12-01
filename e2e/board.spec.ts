@@ -1,102 +1,15 @@
-import { type Browser, expect, type Page, test } from '@playwright/test';
-
-type Session = { page: Page; roomId: string; userId: string };
-
-async function api(page: Page, method: string, path: string, body?: unknown) {
-  return page.evaluate(
-    async ([method, path, body]) => {
-      const init: RequestInit =
-        body === undefined
-          ? { method }
-          : { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
-      const response = await fetch(path, init);
-      const text = await response.text();
-      return { status: response.status, text };
-    },
-    [method, path, body] as const,
-  );
-}
-
-async function openBoard(page: Page, roomId: string) {
-  await page.goto(`/room/${roomId}`);
-  await page.waitForFunction(() => Reflect.get(window, '__fumbleBoard') !== undefined);
-  await page.locator('.fumble-board canvas').first().waitFor();
-}
-
-async function gamemaster(browser: Browser): Promise<Session> {
-  const page = await (await browser.newContext()).newPage();
-  await page.goto('/login');
-  expect(
-    (await api(page, 'POST', '/api/auth/login', { email: 'admin@example.com', password: 'admin' }))
-      .status,
-  ).toBe(204);
-  const name = `Pilot ${crypto.randomUUID()}`;
-  expect((await api(page, 'POST', '/api/account/rooms', { name })).status).toBe(201);
-  const rooms: { id: string; name: string; ownerId: string }[] = JSON.parse(
-    (await api(page, 'GET', '/api/account/rooms')).text,
-  );
-  const room = rooms.find((candidate) => candidate.name === name);
-  if (!room) throw new Error('room missing');
-  expect((await api(page, 'POST', `/api/rooms/${room.id}/join`, { id: room.ownerId })).status).toBe(
-    204,
-  );
-  await openBoard(page, room.id);
-  return { page, roomId: room.id, userId: room.ownerId };
-}
-
-async function player(browser: Browser, gm: Session, name: string): Promise<Session> {
-  expect(
-    (await api(gm.page, 'POST', `/api/rooms/${gm.roomId}/users`, { name, permission: 'Player' }))
-      .status,
-  ).toBe(204);
-  const users: { id: string; name: string }[] = JSON.parse(
-    (await api(gm.page, 'GET', `/api/rooms/${gm.roomId}/users`)).text,
-  );
-  const userId = users.find((user) => user.name === name)?.id ?? '';
-  const link = (await api(gm.page, 'GET', `/api/rooms/${gm.roomId}/invite`)).text;
-  const page = await (await browser.newContext()).newPage();
-  await page.goto('/login');
-  expect((await api(page, 'POST', `/api${link}`)).status).toBe(200);
-  expect((await api(page, 'POST', `/api/rooms/${gm.roomId}/join`, { id: userId })).status).toBe(
-    204,
-  );
-  await openBoard(page, gm.roomId);
-  return { page, roomId: gm.roomId, userId };
-}
-
-type BoardElement = { id: string; x: number; y: number; w: number; h: number; props?: unknown };
-type BoardHandle = {
-  elements: {
-    query(options?: { includeHidden?: boolean }): BoardElement[];
-    get(id: string): BoardElement | undefined;
-    create(input: unknown): string;
-    update(id: string, patch: unknown): void;
-  };
-  layers: {
-    setActive(id: string): void;
-    moveElements(ids: readonly string[], layerId: string): void;
-  };
-  images: { insert(input: { file: Blob; x: number; y: number }): Promise<string> };
-  assets: { flush(): Promise<void>; get(id: string): { src?: string } | undefined };
-  viewport: {
-    worldToScreen(point: { x: number; y: number }): { x: number; y: number };
-    visibleBounds(): { minX: number; minY: number; maxX: number; maxY: number };
-  };
-  interactions: { remotePreviews(): unknown[] };
-  presence: { list(): { state: { cursor?: unknown } }[] };
-  overlays: { list(filter: { kind: string }): unknown[] };
-  links: { set(id: string, url: string): void };
-  snapping: { gridActive(): boolean };
-};
-type BoardWindow = Window & { __fumbleBoard: BoardHandle };
-
-const elementIds = (page: Page) =>
-  page.evaluate(() =>
-    (window as unknown as BoardWindow).__fumbleBoard.elements
-      .query({ includeHidden: true })
-      .map((element) => element.id)
-      .sort((left: string, right: string) => left.localeCompare(right)),
-  );
+import {
+  api,
+  boardElementIds as elementIds,
+  type BoardWindow,
+  expect,
+  gamemaster,
+  openRoom as openBoard,
+  type Page,
+  player,
+  type Session,
+  test,
+} from './fixtures';
 
 async function createToken(gm: Session, owner: string, layerId: string) {
   return gm.page.evaluate(

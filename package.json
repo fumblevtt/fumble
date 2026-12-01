@@ -23,7 +23,8 @@
     "start": "bun --filter @fumblevtt/server start",
     "test": "bun --workspaces run test",
     "test:e2e": "playwright test -c e2e/playwright.config.ts",
-    "typecheck": "bun --workspaces typecheck"
+    "typecheck": "bun --workspaces typecheck && bun run typecheck:e2e",
+    "typecheck:e2e": "tsc -p e2e/tsconfig.json"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",

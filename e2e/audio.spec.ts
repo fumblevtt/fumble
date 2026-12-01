@@ -1,0 +1,94 @@
+import {
+  expect,
+  explorer,
+  gamemasterOn,
+  openPanel,
+  type Page,
+  type Session,
+  test,
+  uploadFile,
+} from './fixtures';
+
+const MP3 = [0x49, 0x44, 0x33, 0x04, 0, 0, 0, 0, 0, 0, 0xff, 0xfb, 0x90, 0x64, 0, 0, 7, 7, 7, 7];
+
+const audio = (page: Page) => explorer(page, 'Audio');
+
+async function uploadTrack(gm: Session, fileName: string) {
+  const { status } = await uploadFile(
+    gm.page,
+    `/api/rooms/${gm.roomId}/audio`,
+    {},
+    { name: fileName, type: 'audio/mpeg', bytes: MP3 },
+  );
+  expect(status).toBe(200);
+}
+
+async function openAudio(page: Page, ...tracks: string[]) {
+  const gm = await gamemasterOn(page, 'Audio');
+  for (const track of tracks) await uploadTrack(gm, track);
+  await page.reload();
+  await page.locator('.fumble-board canvas').first().waitFor();
+  await openPanel(page, 'Audio');
+  return gm;
+}
+
+test('audio explorer: create folder, cut and paste a track, delete and undo', async ({ page }) => {
+  await openAudio(page, 'Night.mp3');
+  const { createInline, names, row, tree, confirmDelete } = audio(page);
+  await createInline('New folder', 'Taverns');
+  await expect(row('Night')).toBeVisible();
+  expect(await names()).toEqual(['Taverns', 'Night']);
+
+  await row('Night').click();
+  await row('Night').press('ControlOrMeta+x');
+  await row('Taverns').click();
+  await row('Taverns').press('ControlOrMeta+v');
+  await expect(row('Taverns')).toHaveAttribute('aria-expanded', 'true');
+  await expect(row('Night')).toHaveAttribute('aria-level', '2');
+
+  await row('Taverns').press('ControlOrMeta+z');
+  await expect(row('Night')).toHaveAttribute('aria-level', '1');
+
+  await row('Night').click();
+  await row('Night').press('Delete');
+  await confirmDelete();
+  await expect(row('Night')).toHaveCount(0);
+  await tree.getByRole('treeitem').first().press('ControlOrMeta+z');
+  await expect(row('Night')).toBeVisible();
+});
+
+test('audio offers no copy, only cut', async ({ page }) => {
+  await openAudio(page, 'Rain.mp3');
+  await audio(page).row('Rain').click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: 'Cut' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Copy', exact: true })).toHaveCount(0);
+});
+
+test('playing a track for everyone lists it under now playing', async ({ page }) => {
+  await openAudio(page, 'Battle.mp3');
+  await audio(page).row('Battle').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Play for everyone' }).click();
+  await expect(page.getByRole('region', { name: /^Now playing/ })).toContainText('Battle');
+  await page
+    .getByRole('region', { name: /^Now playing/ })
+    .getByRole('button', { name: /Stop/ })
+    .first()
+    .click();
+  await expect(page.getByRole('region', { name: /^Now playing/ })).not.toContainText('Battle');
+});
+
+test('a track dropped from the computer uploads into the folder under the pointer', async ({
+  page,
+}) => {
+  await openAudio(page);
+  const { createInline, row } = audio(page);
+  await createInline('New folder', 'Ambience');
+  const transfer = await page.evaluateHandle((bytes) => {
+    const data = new DataTransfer();
+    data.items.add(new File([new Uint8Array(bytes)], 'Wind.mp3', { type: 'audio/mpeg' }));
+    return data;
+  }, MP3);
+  await row('Ambience').dispatchEvent('dragover', { dataTransfer: transfer });
+  await row('Ambience').dispatchEvent('drop', { dataTransfer: transfer });
+  await expect(row('Wind')).toHaveAttribute('aria-level', '2');
+});
