@@ -2,7 +2,7 @@ import { mutationKeys } from '@client/api/mutationKeys';
 import { apiError, responseData } from '@client/api/response';
 import i18n from '@client/lib/i18n';
 import { analyzeAudio } from '@client/utils/audioAnalysis';
-import { type AudioTrack, MAX_AUDIO_FILE_SIZE } from '@fumblevtt/shared';
+import { type AudioLibraryEntry, type AudioTrack, MAX_AUDIO_FILE_SIZE } from '@fumblevtt/shared';
 import { queryClient } from '@client/lib/queryClient';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { playerClient, refreshPlayerSession } from './clients/player';
@@ -20,6 +20,39 @@ export async function fetchAudioResponse(roomId: string, trackId: string) {
     response = await fetch(url, { credentials: 'include' });
   }
   return response;
+}
+
+function postWithProgress(url: string, body: FormData, onProgress: (fraction: number) => void) {
+  return new Promise<{ status: number; value: unknown }>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('POST', url);
+    request.withCredentials = true;
+    request.responseType = 'json';
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(event.loaded / event.total);
+    };
+    request.onload = () => resolve({ status: request.status, value: request.response });
+    request.onerror = () => reject(new Error(i18n.t('api.requestFailed', { status: 0 })));
+    request.send(body);
+  });
+}
+
+async function uploadTrack(
+  roomId: string,
+  { file, name, parentPath }: { file: File; name: string; parentPath: string | null },
+  onProgress: (fraction: number) => void,
+) {
+  const url = `/api/rooms/${encodeURIComponent(roomId)}/audio`;
+  const body = new FormData();
+  body.append('file', file);
+  body.append('name', name);
+  if (parentPath) body.append('parentPath', parentPath);
+  let response = await postWithProgress(url, body, onProgress);
+  if (response.status === 401 && (await refreshPlayerSession(roomId).catch(() => false))) {
+    response = await postWithProgress(url, body, onProgress);
+  }
+  if (response.status >= 400 || !response.value) throw apiError(response);
+  return response.value as AudioLibraryEntry;
 }
 
 export function useAudioLibrary(roomId: string) {
@@ -60,10 +93,12 @@ export function useAudioMutations(roomId: string) {
       file,
       name,
       parentPath,
+      onProgress = () => {},
     }: {
       file: File;
       name: string;
       parentPath: string | null;
+      onProgress?: (fraction: number) => void;
     }) => {
       if (file.size > MAX_AUDIO_FILE_SIZE) {
         throw new Error(
@@ -73,9 +108,7 @@ export function useAudioMutations(roomId: string) {
           }),
         );
       }
-      const entry = responseData(
-        await audioApi(roomId).post({ file, name, ...(parentPath && { parentPath }) }),
-      );
+      const entry = await uploadTrack(roomId, { file, name, parentPath }, onProgress);
       const analysis = entry.id ? await analyzeAudio(await file.arrayBuffer()) : null;
       if (!entry.id || !analysis) return entry;
       return responseData(await audioApi(roomId)({ trackId: entry.id }).patch(analysis));

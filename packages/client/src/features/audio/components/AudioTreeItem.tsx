@@ -40,6 +40,7 @@ import type { AudioTrackStatus } from '../utils/audioEngine';
 
 const ACTION_DISPLAY = '--audio-item-action';
 
+import { UploadProgressRing } from './AudioUploadRow';
 const useStyles = makeStyles({
   row: {
     [ACTION_DISPLAY]: 'none',
@@ -68,6 +69,7 @@ const useStyles = makeStyles({
 export type AudioTreeItemProps = {
   item: AudioLibraryEntry & TreeItemPosition;
   status: AudioTrackStatus | undefined;
+  uploadProgress?: number;
   onControl: (action: AudioAction) => void;
   onRename: (item: AudioLibraryEntry, name: string) => void;
   onDelete: (item: AudioLibraryEntry) => void;
@@ -78,6 +80,7 @@ export type AudioTreeItemProps = {
 export function AudioTreeItem({
   item,
   status,
+  uploadProgress,
   onControl,
   onRename,
   onDelete,
@@ -124,7 +127,12 @@ export function AudioTreeItem({
 
   const folderIcon = open ? <FolderOpenRegular /> : <FolderRegular />;
   const trackIcon =
-    !track || status?.failed ? (
+    uploadProgress !== undefined ? (
+      <UploadProgressRing
+        name={item.name}
+        progress={uploadProgress}
+      />
+    ) : !track || status?.failed ? (
       <ErrorCircleRegular
         aria-label={t(status?.failed ? 'audio.errors.playback' : 'audio.errors.track')}
       />

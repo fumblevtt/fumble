@@ -38,6 +38,7 @@ import { AudioDeleteDialog } from './AudioDeleteDialog';
 import { AudioFolderCreate } from './AudioFolderCreate';
 import { AudioTreeItem } from './AudioTreeItem';
 import { PlaybackSection } from './PlaybackSection';
+import { type AudioUpload, AudioUploadRow } from './AudioUploadRow';
 
 const AUDIO_ITEM_ATTRIBUTE = 'data-audio-item';
 
@@ -62,11 +63,38 @@ export function AudioDrawer() {
   const isRootDropTarget = useAudioTreeState((state) => state.dropFolder === null);
   const search = useAudioTreeState((state) => state.search);
   const searching = isSearching(search);
-  const results = searchTreeItems(entries, search);
   const treeRef = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const uploadFolder = useRef<string | null>(null);
   const [deleting, setDeleting] = useState<AudioLibraryEntry | null>(null);
+  const [uploads, setUploads] = useState<AudioUpload[]>([]);
+  const treeItems: (AudioLibraryEntry & { upload?: AudioUpload })[] = [
+    ...entries,
+    ...uploads
+      .filter(
+        (item) =>
+          !entries.some(
+            (entry) => entry.parentPath === item.parentPath && entry.name === item.name,
+          ),
+      )
+      .map((item) => ({
+        id: null,
+        path: `upload:${item.id}`,
+        parentPath: item.parentPath,
+        name: item.name,
+        isFolder: false,
+        updatedAt: 0,
+        track: null,
+        upload: item,
+      })),
+  ];
+  const results = searchTreeItems(treeItems, search);
+  const updateUpload = (id: string, change: Partial<AudioUpload> | null) =>
+    setUploads((current) =>
+      change
+        ? current.map((item) => (item.id === id ? { ...item, ...change } : item))
+        : current.filter((item) => item.id !== id),
+    );
 
   const showError = (error: Error) =>
     showToast({ intent: 'error', title: t('audio.errors.save'), text: error.message });
@@ -83,13 +111,26 @@ export function AudioDrawer() {
       .filter((entry) => entry.parentPath === parentPath)
       .map((entry) => entry.name);
     if (parentPath) audioTree.getState().openFolder(parentPath);
-    for (const file of files) {
+    const queued = files.map((file) => {
       const name = uniqueName(
         fileSafeName(file.name.replace(/\.[^.]*$/, ''), t('audio.untitled')),
         taken,
       );
       taken.push(name);
-      await upload.mutateAsync({ file, name, parentPath }).catch(showError);
+      return { file, upload: { id: crypto.randomUUID(), name, parentPath, progress: 0 } };
+    });
+    setUploads((current) => [...current, ...queued.map((item) => item.upload)]);
+    for (const { file, upload: queuedUpload } of queued) {
+      const { id, name } = queuedUpload;
+      await upload
+        .mutateAsync({
+          file,
+          name,
+          parentPath,
+          onProgress: (progress) => updateUpload(id, { progress }),
+        })
+        .catch(showError);
+      updateUpload(id, null);
     }
   };
 
@@ -152,6 +193,11 @@ export function AudioDrawer() {
     onDelete: setDeleting,
     onUpload: chooseFiles,
   };
+
+  const uploadOf = (entry: AudioLibraryEntry) =>
+    entry.isFolder
+      ? undefined
+      : uploads.find((item) => item.parentPath === entry.parentPath && item.name === entry.name);
 
   const deleteEntry = (entry: AudioLibraryEntry) =>
     remove.mutate(entry.path, {
@@ -261,25 +307,44 @@ export function AudioDrawer() {
         }
       >
         {searching ? (
-          results.map((item) => (
-            <AudioTreeItem
-              key={item.path}
-              item={item}
-              status={item.id ? statuses[item.id] : undefined}
-              {...itemActions}
-              onReveal={() => reveal(item)}
-            />
-          ))
+          results.map((item) =>
+            item.upload ? (
+              <AudioUploadRow
+                key={item.path}
+                item={item}
+                upload={item.upload}
+                searching
+              />
+            ) : (
+              <AudioTreeItem
+                key={item.path}
+                item={item}
+                status={item.id ? statuses[item.id] : undefined}
+                uploadProgress={uploadOf(item)?.progress}
+                {...itemActions}
+                onReveal={() => reveal(item)}
+              />
+            ),
+          )
         ) : (
           <>
             {pendingFolder?.parentPath === null && <AudioFolderCreate parentPath={null} />}
-            {getVisibleTreeItems(entries, new Set(openFolders)).map((item) => (
+            {getVisibleTreeItems(treeItems, new Set(openFolders)).map((item) => (
               <Fragment key={item.path}>
-                <AudioTreeItem
-                  item={item}
-                  status={item.id ? statuses[item.id] : undefined}
-                  {...itemActions}
-                />
+                {item.upload ? (
+                  <AudioUploadRow
+                    item={item}
+                    upload={item.upload}
+                    searching={false}
+                  />
+                ) : (
+                  <AudioTreeItem
+                    item={item}
+                    status={item.id ? statuses[item.id] : undefined}
+                    uploadProgress={uploadOf(item)?.progress}
+                    {...itemActions}
+                  />
+                )}
                 {pendingFolder?.parentPath === item.path && (
                   <AudioFolderCreate parentPath={item.path} />
                 )}
@@ -289,10 +354,6 @@ export function AudioDrawer() {
         )}
       </ExplorerTree>
       {isError && <ExplorerMessage>{t('audio.errors.load')}</ExplorerMessage>}
-      {upload.isPending && <ExplorerMessage>{t('audio.uploading')}</ExplorerMessage>}
-      {isSuccess && !entries.length && !pendingFolder && !upload.isPending && (
-        <ExplorerMessage>{t('audio.empty')}</ExplorerMessage>
-      )}
 
       <AudioDeleteDialog
         entry={deleting}
