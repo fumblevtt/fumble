@@ -1,6 +1,11 @@
 # HTTPS in front of fumblevtt. FUMBLEVTT_HOST is the address players open: a LAN IP such as
-# 192.168.0.157 gets a certificate from Caddy's own local CA; a public domain gets one from
+# 192.168.0.201 gets a certificate from Caddy's own local CA; a public domain gets one from
 # Let's Encrypt instead (remove `tls internal` for that).
+{
+	# Browsers send no server name (SNI) for IP addresses; without this, Caddy finds no certificate.
+	default_sni {$FUMBLEVTT_HOST}
+}
+
 {$FUMBLEVTT_HOST} {
 	tls internal
 	reverse_proxy fumblevtt:30000
