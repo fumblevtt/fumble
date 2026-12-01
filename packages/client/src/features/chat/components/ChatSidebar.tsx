@@ -9,7 +9,7 @@ import { IconAction } from '@client/components/IconAction';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { showToast } from '@client/components/Toast/toast.service';
 import { formatDate, formatTime, useDateTimeFormatStore } from '@client/stores/dateTimeFormat';
-import { roomUsersQueryOptions, useRoomUsers } from '@client/api/room/useRoomUsers';
+import { roomUsersQueryOptions } from '@client/api/room/useRoomUsers';
 import { queryClient } from '@client/lib/queryClient';
 import { userAvatarProps } from '@client/utils/userAppearance';
 import {
@@ -53,7 +53,8 @@ const DIVIDER_MARGIN = 12;
 const NO_MESSAGES: ChatMessage[] = [];
 const GROUP_MS = 5 * 60_000;
 const DAY_MS = 86_400_000;
-const AVATAR_SIZE = 28;
+// Wide enough for the time in the gutter: "21:46" or "12:35 PM".
+const GUTTER = { '24h': 36, '12h': 54 } as const;
 const ENTER_ANIMATION: Keyframe[] = [
   { opacity: 0, transform: 'translateY(6px)' },
   { opacity: 1, transform: 'none' },
@@ -99,12 +100,11 @@ const useStyles = makeStyles({
     paddingRight: tokens.spacingHorizontalXS,
     overflowWrap: 'anywhere',
   },
-  spaced: { paddingTop: tokens.spacingVerticalS },
-  // An avatar beside the first message of a group; grouped ones show their time there on hover.
+  spaced: { paddingTop: tokens.spacingVerticalSNudge },
+  // Like Discord's compact mode: the time in a gutter, shown on hover for a group's later messages.
   row: {
     position: 'relative',
     display: 'grid',
-    gridTemplateColumns: `${AVATAR_SIZE}px minmax(0, 1fr)`,
     columnGap: tokens.spacingHorizontalS,
     padding: `2px ${tokens.spacingHorizontalS}`,
     borderRadius: tokens.borderRadiusMedium,
@@ -112,17 +112,16 @@ const useStyles = makeStyles({
     '&:hover .chat-row-actions, &:focus-within .chat-row-actions': { opacity: 1 },
     '&:hover .chat-row-time': { opacity: 1 },
   },
-  avatar: { marginTop: '2px' },
+  // As tall as the message's first line, so both share a baseline.
   gutterTime: {
     alignSelf: 'start',
-    paddingTop: '3px',
     color: tokens.colorNeutralForeground3,
     fontSize: tokens.fontSizeBase100,
-    lineHeight: tokens.lineHeightBase100,
-    textAlign: 'center',
+    lineHeight: tokens.lineHeightBase300,
+    textAlign: 'right',
     whiteSpace: 'nowrap',
-    opacity: 0,
   },
+  hiddenTime: { opacity: 0 },
   actions: {
     position: 'absolute',
     top: '-2px',
@@ -139,20 +138,31 @@ const useStyles = makeStyles({
     boxShadow: `inset 3px 0 0 ${tokens.colorBrandStroke1}`,
     ':hover': { backgroundColor: tokens.colorBrandBackground2Hover },
   },
+  // A thin line with the day in its middle.
   dayDivider: {
     display: 'flex',
-    justifyContent: 'center',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalS,
     marginTop: `${DIVIDER_MARGIN}px`,
     marginBottom: `${DIVIDER_MARGIN}px`,
-  },
-  dayPill: {
-    padding: `2px ${tokens.spacingHorizontalMNudge}`,
-    borderRadius: tokens.borderRadiusCircular,
-    backgroundColor: tokens.colorNeutralBackground3,
-    color: tokens.colorNeutralForeground2,
+    paddingLeft: tokens.spacingHorizontalS,
+    paddingRight: tokens.spacingHorizontalS,
+    color: tokens.colorNeutralForeground3,
     fontSize: tokens.fontSizeBase200,
     fontWeight: tokens.fontWeightSemibold,
     lineHeight: tokens.lineHeightBase200,
+    '::before': {
+      content: '""',
+      flex: 1,
+      height: '1px',
+      backgroundColor: tokens.colorNeutralStroke2,
+    },
+    '::after': {
+      content: '""',
+      flex: 1,
+      height: '1px',
+      backgroundColor: tokens.colorNeutralStroke2,
+    },
   },
   // Like the explorer's sticky folders: zero height, so it overlays the messages.
   stickyDay: {
@@ -168,10 +178,11 @@ const useStyles = makeStyles({
     top: 0,
     right: 0,
     left: 0,
-    paddingTop: `${DIVIDER_MARGIN}px`,
-    paddingBottom: `${DIVIDER_MARGIN}px`,
+    paddingLeft: tokens.spacingHorizontalXS,
+    paddingRight: tokens.spacingHorizontalXS,
+    backgroundColor: tokens.colorNeutralBackground2,
+    boxShadow: `0 4px 6px -6px ${tokens.colorNeutralShadowKey}`,
   },
-  stickyPill: { boxShadow: tokens.shadow4 },
   jump: {
     position: 'absolute',
     bottom: tokens.spacingVerticalS,
@@ -209,13 +220,9 @@ const isSameDay = (a: number, b: number) =>
 
 const startOfDay = (at: number) => new Date(at).setHours(0, 0, 0, 0);
 
-function DayDivider({ label, className }: { label: string; className?: string }) {
+function DayDivider({ label }: { label: string }) {
   const classes = useStyles();
-  return (
-    <div className={classes.dayDivider}>
-      <span className={mergeClasses(classes.dayPill, className)}>{label}</span>
-    </div>
-  );
+  return <div className={classes.dayDivider}>{label}</div>;
 }
 
 const MESSAGE_SOUND = '/sounds/chat-message.ogg';
@@ -225,7 +232,6 @@ export function ChatSidebar() {
   const { t, i18n } = useTranslation();
   const classes = useStyles();
   const roomId = useRoomId();
-  const { data: users } = useRoomUsers(roomId);
   const canChat = useCan(roomId)(RolePermission.Chat);
   const { data: me } = usePlayerProfile(roomId);
   const isAdmin = !!me && isRoomAdmin(me.permission);
@@ -474,10 +480,7 @@ export function ChatSidebar() {
               aria-hidden
             >
               <div className={classes.stickyDivider}>
-                <DayDivider
-                  label={dayLabel(stickyMessage.at)}
-                  className={classes.stickyPill}
-                />
+                <DayDivider label={dayLabel(stickyMessage.at)} />
               </div>
             </div>
           )}
@@ -494,7 +497,6 @@ export function ChatSidebar() {
                 message.kind === 'text' &&
                 message.playerId !== me?.id &&
                 mentions(message.text, myName);
-              const sender = users?.find((user) => user.id === message.playerId);
               const editable = isOwnText(message, me?.id) && message.kind === 'text';
               const deletable = canDelete(message);
               return (
@@ -519,33 +521,28 @@ export function ChatSidebar() {
                   {startsDay(row.index) && <DayDivider label={dayLabel(message.at)} />}
                   <div
                     ref={enter(message)}
+                    style={{ gridTemplateColumns: `${GUTTER[timeFormat]}px minmax(0, 1fr)` }}
                     className={mergeClasses(
                       classes.row,
                       audienceLabel(message, t) !== null && classes.private,
                       mentioned && classes.mentioned,
                     )}
                   >
-                    {grouped ? (
+                    <Tooltip
+                      content={`${formatDate(message.at, dateFormat)} ${formatTime(message.at, timeFormat)}`}
+                      relationship="description"
+                    >
                       <time
-                        className={mergeClasses(classes.gutterTime, 'chat-row-time')}
+                        className={mergeClasses(
+                          classes.gutterTime,
+                          grouped && classes.hiddenTime,
+                          grouped && 'chat-row-time',
+                        )}
                         dateTime={new Date(message.at).toISOString()}
-                        aria-hidden
                       >
                         {formatTime(message.at, timeFormat, false)}
                       </time>
-                    ) : (
-                      // Who sent it, also when a gamemaster rolls for another player's character.
-                      <Tooltip
-                        content={message.playerName}
-                        relationship="label"
-                      >
-                        <Avatar
-                          className={classes.avatar}
-                          size={AVATAR_SIZE}
-                          {...(sender ? userAvatarProps(sender) : { name: message.playerName })}
-                        />
-                      </Tooltip>
-                    )}
+                    </Tooltip>
                     <ChatMessageView
                       message={message}
                       newest={newestRolls.has(message.id)}

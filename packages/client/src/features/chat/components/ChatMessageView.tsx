@@ -8,7 +8,6 @@ import { useCharacterActions } from '@client/features/characters/hooks/useCharac
 import { useOpenCharacter } from '@client/features/characters/hooks/useOpenCharacter';
 import { useSheetModule } from '@client/hooks/useSheetModule';
 import { createLocalize, type LoadedSheetModule } from '@client/lib/sheetModule';
-import { formatDate, formatTime, useDateTimeFormatStore } from '@client/stores/dateTimeFormat';
 import { userCssColor } from '@client/utils/userAppearance';
 import {
   Caption1,
@@ -25,15 +24,9 @@ import { renderChatMarkdown } from '../utils/markdown';
 import { useTranslation } from 'react-i18next';
 
 const useStyles = makeStyles({
-  article: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 },
-  // One line: name, time and audience, wrapping only when narrow.
-  header: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'baseline',
-    columnGap: tokens.spacingHorizontalS,
-    minWidth: 0,
-  },
+  article: { minWidth: 0 },
+  // Like Discord's compact mode: the name runs inline with the message's first line.
+  header: { display: 'inline', marginRight: tokens.spacingHorizontalS },
   name: {
     fontSize: tokens.fontSizeBase300,
     fontWeight: tokens.fontWeightSemibold,
@@ -45,8 +38,11 @@ const useStyles = makeStyles({
     display: 'inline-flex',
     alignItems: 'center',
     gap: '2px',
+    marginLeft: tokens.spacingHorizontalS,
     color: tokens.colorPaletteBerryForeground1,
+    verticalAlign: 'baseline',
   },
+  edited: { marginLeft: tokens.spacingHorizontalXS, color: tokens.colorNeutralForeground3 },
   rollCard: {
     display: 'flex',
     flexDirection: 'column',
@@ -99,7 +95,10 @@ const useStyles = makeStyles({
     color: tokens.colorPaletteMarigoldForeground2,
     fontWeight: tokens.fontWeightSemibold,
   },
+  // Inline, so its first paragraph continues the name's line; later blocks start their own.
   text: {
+    display: 'inline',
+    '& > p:first-child': { display: 'inline' },
     fontSize: tokens.fontSizeBase300,
     lineHeight: tokens.lineHeightBase300,
     '& p, & ul, & ol, & pre, & blockquote': { margin: 0 },
@@ -137,7 +136,14 @@ function TextBody({ text, editedAt }: { text: string; editedAt?: number }) {
         // Sanitized: only formatting tags and links survive.
         dangerouslySetInnerHTML={{ __html: html }}
       />
-      {editedAt && <Caption1 italic>{t('chat.edited')}</Caption1>}
+      {editedAt && (
+        <Caption1
+          italic
+          className={classes.edited}
+        >
+          {t('chat.edited')}
+        </Caption1>
+      )}
     </>
   );
 }
@@ -158,41 +164,41 @@ function ChatHeader({ message }: { message: ChatMessage }) {
     [trees, message.characterId],
   );
   const sender = users?.find((user) => user.id === message.playerId);
-  const timeFormat = useDateTimeFormatStore((state) => state.timeFormat);
-  const dateFormat = useDateTimeFormatStore((state) => state.dateFormat);
   const name = message.characterName ?? message.playerName;
   const label = audienceLabel(message, t);
   // A player who left the room keeps a neutral name.
   const style = sender ? { color: userCssColor(sender) } : undefined;
 
+  const nameElement = character ? (
+    <Link
+      className={classes.name}
+      style={style}
+      onClick={() => openCharacter(character)}
+    >
+      {name}
+    </Link>
+  ) : (
+    <span
+      className={classes.name}
+      style={style}
+    >
+      {name}
+    </span>
+  );
+
   return (
     <header className={classes.header}>
-      {character ? (
-        <Link
-          className={classes.name}
-          style={style}
-          onClick={() => openCharacter(character)}
+      {message.characterName ? (
+        // Who sent it: a gamemaster may roll for another player's character.
+        <Tooltip
+          content={message.playerName}
+          relationship="description"
         >
-          {name}
-        </Link>
+          {nameElement}
+        </Tooltip>
       ) : (
-        <span
-          className={classes.name}
-          style={style}
-        >
-          {name}
-        </span>
+        nameElement
       )}
-      <Tooltip
-        content={`${formatDate(message.at, dateFormat)} ${formatTime(message.at, timeFormat)}`}
-        relationship="description"
-      >
-        <Caption1 className={classes.muted}>
-          <time dateTime={new Date(message.at).toISOString()}>
-            {formatTime(message.at, timeFormat, false)}
-          </time>
-        </Caption1>
-      </Tooltip>
       {label !== null && (
         <Caption1 className={classes.audience}>
           <LockClosedRegular aria-hidden />
