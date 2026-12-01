@@ -238,6 +238,7 @@ export function AudioDrawer() {
           statuses={statuses}
           onControl={control}
           onUpdate={(change) => update.mutate(change, { onError: showError })}
+          onReveal={reveal}
         />
       }
       actions={

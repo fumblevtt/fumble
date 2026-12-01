@@ -1,10 +1,15 @@
 import { useTrackWaveform } from '@client/api/audio';
+import { ContextMenu, type ContextMenuPosition } from '@client/components/Explorer/ContextMenu';
+import { CopyLinkMenuItem } from '@client/components/Explorer/CopyLinkMenuItem';
 import { ExplorerMessage, ExplorerSection } from '@client/components/Explorer/Explorer';
+import { IconAction } from '@client/components/IconAction';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { type AudioAction, type AudioLibraryEntry, debounce } from '@fumblevtt/shared';
 import {
   Button,
   makeStyles,
+  MenuDivider,
+  MenuItem,
   mergeClasses,
   Slider,
   ToggleButton,
@@ -21,6 +26,7 @@ import {
   Speaker2Regular,
   SpeakerMuteRegular,
   StopRegular,
+  TextBulletListTreeRegular,
 } from '@fluentui/react-icons';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -41,6 +47,7 @@ const useStyles = makeStyles({
     paddingLeft: '12px',
     paddingRight: tokens.spacingHorizontalS,
     borderBottom: `1px solid ${tokens.colorNeutralStroke3}`,
+    ':last-child': { borderBottom: 'none' },
   },
   line: { display: 'flex', alignItems: 'center', gap: '2px', minWidth: 0 },
   name: {
@@ -63,13 +70,6 @@ const useStyles = makeStyles({
     color: tokens.colorNeutralForeground3,
   },
   slider: { flex: 1, minWidth: 0 },
-  footer: {
-    display: 'flex',
-    justifyContent: 'flex-end',
-    paddingTop: tokens.spacingVerticalXXS,
-    paddingRight: tokens.spacingHorizontalS,
-    paddingBottom: tokens.spacingVerticalXXS,
-  },
 });
 
 function TrackVolume({
@@ -135,6 +135,7 @@ export function PlaybackItem({
   onControl,
   onUpdate,
   onRemove,
+  onReveal,
 }: {
   trackId: string;
   entry: AudioLibraryEntry | undefined;
@@ -142,6 +143,7 @@ export function PlaybackItem({
   onControl: (action: AudioAction) => void;
   onUpdate: (change: { id: string; volume?: number; loop?: boolean }) => void;
   onRemove?: () => void;
+  onReveal?: (entry: AudioLibraryEntry) => void;
 }) {
   const classes = useStyles();
   const { t } = useTranslation();
@@ -161,8 +163,18 @@ export function PlaybackItem({
     <PlayRegular />
   );
 
+  const [contextMenu, setContextMenu] = useState<ContextMenuPosition | null>(null);
+
   return (
-    <li className={classes.item}>
+    <li
+      className={classes.item}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        const { left, top } = event.currentTarget.getBoundingClientRect();
+        const fromKeyboard = event.clientX === 0 && event.clientY === 0;
+        setContextMenu(fromKeyboard ? { x: left, y: top } : { x: event.clientX, y: event.clientY });
+      }}
+    >
       <div className={classes.line}>
         <Tooltip
           content={playControlLabel}
@@ -234,6 +246,52 @@ export function PlaybackItem({
           onCommit={(volume) => onUpdate({ id: trackId, volume })}
         />
       )}
+      <ContextMenu
+        position={contextMenu}
+        onClose={() => setContextMenu(null)}
+      >
+        <MenuItem
+          icon={playControlIcon}
+          onClick={() => onControl([isPlaying ? 'pause' : 'play', trackId])}
+        >
+          {playControlLabel}
+        </MenuItem>
+        {track && (
+          <MenuItem
+            icon={status.loop ? <ArrowRepeatAllOffRegular /> : <ArrowRepeatAllRegular />}
+            onClick={() => onUpdate({ id: trackId, loop: !status.loop })}
+          >
+            {status.loop ? t('audio.loopOff') : t('audio.loopOn')}
+          </MenuItem>
+        )}
+        <MenuItem
+          icon={<StopRegular />}
+          onClick={() => onControl(['stop', trackId])}
+        >
+          {t('audio.stop')}
+        </MenuItem>
+        {onRemove && (
+          <MenuItem
+            icon={<DismissRegular />}
+            onClick={onRemove}
+          >
+            {t('audio.scene.remove')}
+          </MenuItem>
+        )}
+        <MenuDivider />
+        <CopyLinkMenuItem
+          kind="audio"
+          id={trackId}
+        />
+        {entry && onReveal && (
+          <MenuItem
+            icon={<TextBulletListTreeRegular />}
+            onClick={() => onReveal(entry)}
+          >
+            {t('explorer.reveal')}
+          </MenuItem>
+        )}
+      </ContextMenu>
     </li>
   );
 }
@@ -243,11 +301,13 @@ export function PlaybackSection({
   statuses,
   onControl,
   onUpdate,
+  onReveal,
 }: {
   entriesById: ReadonlyMap<string, AudioLibraryEntry>;
   statuses: Readonly<Record<string, AudioTrackStatus>>;
   onControl: (action: AudioAction) => void;
   onUpdate: (change: { id: string; volume?: number; loop?: boolean }) => void;
+  onReveal: (entry: AudioLibraryEntry) => void;
 }) {
   const classes = useStyles();
   const { t } = useTranslation();
@@ -261,35 +321,33 @@ export function PlaybackSection({
       open={open}
       onOpenChange={audioTree.getState().setPlaybackOpen}
       placement="top"
+      actions={
+        active.length > 0 && (
+          <IconAction
+            label={t('audio.stopAll')}
+            icon={<StopRegular />}
+            onClick={() => onControl(['stopAll'])}
+          />
+        )
+      }
     >
       {active.length ? (
-        <>
-          <ul
-            className={classes.list}
-            aria-label={t('audio.playback.title', { count: active.length })}
-          >
-            {active.map(([trackId, status]) => (
-              <PlaybackItem
-                key={trackId}
-                trackId={trackId}
-                entry={entriesById.get(trackId)}
-                status={status}
-                onControl={onControl}
-                onUpdate={onUpdate}
-              />
-            ))}
-          </ul>
-          <div className={classes.footer}>
-            <Button
-              appearance="subtle"
-              size="small"
-              icon={<StopRegular />}
-              onClick={() => onControl(['stopAll'])}
-            >
-              {t('audio.stopAll')}
-            </Button>
-          </div>
-        </>
+        <ul
+          className={classes.list}
+          aria-label={t('audio.playback.title', { count: active.length })}
+        >
+          {active.map(([trackId, status]) => (
+            <PlaybackItem
+              key={trackId}
+              trackId={trackId}
+              entry={entriesById.get(trackId)}
+              status={status}
+              onControl={onControl}
+              onUpdate={onUpdate}
+              onReveal={onReveal}
+            />
+          ))}
+        </ul>
       ) : (
         <ExplorerMessage>{t('audio.playback.empty')}</ExplorerMessage>
       )}

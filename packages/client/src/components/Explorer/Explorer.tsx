@@ -99,6 +99,16 @@ const useStyles = makeStyles({
     flex: '1 1 auto',
     minHeight: 0,
     borderTop: `1px solid ${tokens.colorNeutralStroke2}`,
+    [ACTIONS_DISPLAY]: 'none',
+    ':hover': { [ACTIONS_DISPLAY]: 'flex' },
+    ':focus-within': { [ACTIONS_DISPLAY]: 'flex' },
+  },
+  sectionHeaderRow: {
+    display: 'flex',
+    alignItems: 'center',
+    flexShrink: 0,
+    height: '22px',
+    paddingRight: tokens.spacingHorizontalS,
   },
   panes: {
     display: 'flex',
@@ -131,8 +141,8 @@ const useStyles = makeStyles({
     display: 'flex',
     alignItems: 'center',
     gap: '2px',
-    flexShrink: 0,
-    width: '100%',
+    flex: 1,
+    minWidth: 0,
     height: '22px',
     paddingLeft: '2px',
     border: 'none',
@@ -397,6 +407,7 @@ export function ExplorerSection({
   onOpenChange,
   placement = 'bottom',
   menu,
+  actions,
   children,
 }: {
   title: string;
@@ -404,6 +415,7 @@ export function ExplorerSection({
   onOpenChange: (open: boolean) => void;
   placement?: 'top' | 'bottom';
   menu?: ReactNode;
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   const classes = useStyles();
@@ -429,19 +441,29 @@ export function ExplorerSection({
           {menu}
         </ContextMenu>
       )}
-      <button
-        id={headerId}
-        type="button"
-        className={classes.sectionHeader}
-        aria-expanded={open}
-        aria-controls={bodyId}
-        onClick={() => onOpenChange(!open)}
-      >
-        <span className={mergeClasses(classes.chevron, open && classes.chevronOpen)}>
-          <ChevronRightRegular />
-        </span>
-        {title}
-      </button>
+      <div className={classes.sectionHeaderRow}>
+        <button
+          id={headerId}
+          type="button"
+          className={classes.sectionHeader}
+          aria-expanded={open}
+          aria-controls={bodyId}
+          onClick={() => onOpenChange(!open)}
+        >
+          <span className={mergeClasses(classes.chevron, open && classes.chevronOpen)}>
+            <ChevronRightRegular />
+          </span>
+          {title}
+        </button>
+        {actions && (
+          <div
+            className={classes.actions}
+            data-explorer-actions
+          >
+            {actions}
+          </div>
+        )}
+      </div>
       <div
         id={bodyId}
         className={classes.sectionBody}
