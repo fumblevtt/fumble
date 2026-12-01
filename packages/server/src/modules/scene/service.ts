@@ -5,6 +5,7 @@ import { BadRequestError, ResourceNotFoundError, SocketNotReadyError } from '@se
 import { joinScene, socketServerRef } from '@server/socket';
 import type { AppSocket } from '@server/socket-server';
 import { createFileTree } from '@server/storage/file-tree';
+import { TRASH_FOLDER } from '@server/storage/trash';
 import { SceneHosts } from '@server/board/scene-host';
 import { SocketStore } from '@server/store/socket';
 import { RoomService } from '../room/service';
@@ -15,6 +16,32 @@ export const SCENE_EXTENSION = '.board.json';
 
 const toScenePath = (roomId: string, file: string) =>
   `/${relative(STORAGE.getSceneDir(roomId), file).split(sep).join('/')}`;
+
+const LIVE = `filePath NOT LIKE '/${TRASH_FOLDER}/%'`;
+
+const assertNotActive = (roomId: string, ids: readonly string[]) => {
+  if (ids.includes(RoomService.getById(roomId).activeSceneId)) {
+    throw new BadRequestError('Cannot delete the active scene');
+  }
+};
+
+const sendPlayersToActiveScene = (roomId: string, ids: readonly string[]) => {
+  const { activeSceneId } = RoomService.getById(roomId);
+  for (const sceneId of ids) {
+    db.query(
+      `UPDATE player SET scene_id = $activeSceneId WHERE room_id = $roomId AND scene_id = $sceneId`,
+    ).run({ $activeSceneId: activeSceneId, $roomId: roomId, $sceneId: sceneId });
+  }
+};
+
+const scenesWithin = (roomId: string, path: string) =>
+  db
+    .query<{ id: string; filePath: string }, { $roomId: string }>(
+      `SELECT id, filePath FROM scene WHERE room_id = $roomId AND ${LIVE}`,
+    )
+    .all({ $roomId: roomId })
+    .filter((scene) => scene.filePath === path || scene.filePath.startsWith(`${path}/`))
+    .map((scene) => scene.id);
 
 async function moveConnectedPlayers(
   roomId: string,
@@ -64,11 +91,8 @@ const tree = createFileTree({
       ).run({ $name: name, $filePath: toScenePath(roomId, file), $id: id, $roomId: roomId });
     },
     delete: (roomId, ids) => {
-      const { activeSceneId } = RoomService.getById(roomId);
+      sendPlayersToActiveScene(roomId, ids);
       for (const sceneId of ids) {
-        db.query(
-          `UPDATE player SET scene_id = $activeSceneId WHERE room_id = $roomId AND scene_id = $sceneId`,
-        ).run({ $activeSceneId: activeSceneId, $roomId: roomId, $sceneId: sceneId });
         db.query(`DELETE FROM scene WHERE id = $sceneId AND room_id = $roomId`).run({
           $sceneId: sceneId,
           $roomId: roomId,
@@ -80,19 +104,22 @@ const tree = createFileTree({
   beforeCopy: async (roomId, ids) => {
     for (const sceneId of ids) SceneHosts.persist(roomId, sceneId);
   },
-  beforeDelete: (roomId, ids) => {
-    if (ids.includes(RoomService.getById(roomId).activeSceneId)) {
-      throw new BadRequestError('Cannot delete the active scene');
-    }
+  beforeDelete: assertNotActive,
+  beforeTrash: (roomId, ids) => {
+    assertNotActive(roomId, ids);
+    for (const sceneId of ids) SceneHosts.persist(roomId, sceneId);
+    sendPlayersToActiveScene(roomId, ids);
   },
-  afterDelete: async (roomId, ids) => {
-    for (const sceneId of ids) SceneHosts.discard(roomId, sceneId);
-    const deleted = new Set(ids);
-    await moveConnectedPlayers(roomId, RoomService.getById(roomId).activeSceneId, (socket) =>
-      deleted.has(socket.data.sceneId ?? ''),
-    );
-  },
+  afterDelete: (roomId, ids) => leaveScenes(roomId, ids),
 });
+
+async function leaveScenes(roomId: string, ids: readonly string[]) {
+  for (const sceneId of ids) SceneHosts.discard(roomId, sceneId);
+  const deleted = new Set(ids);
+  await moveConnectedPlayers(roomId, RoomService.getById(roomId).activeSceneId, (socket) =>
+    deleted.has(socket.data.sceneId ?? ''),
+  );
+}
 
 export abstract class SceneService {
   static readonly tree = tree;
@@ -100,9 +127,16 @@ export abstract class SceneService {
   static getEntityById({ sceneId, roomId }: { sceneId: string; roomId: string }) {
     return db
       .query<SceneModel.Entity, { $id: string; $roomId: string }>(
-        `SELECT * FROM scene WHERE id = $id AND room_id = $roomId`,
+        `SELECT * FROM scene WHERE id = $id AND room_id = $roomId AND ${LIVE}`,
       )
       .get({ $id: sceneId, $roomId: roomId });
+  }
+
+  static async trash(roomId: string, path: string, owner: string) {
+    const ids = scenesWithin(roomId, path);
+    const trashId = tree.trash(roomId, { path }, owner);
+    await leaveScenes(roomId, ids);
+    return trashId;
   }
 
   static getById({ sceneId, roomId }: { sceneId: string; roomId: string }) {

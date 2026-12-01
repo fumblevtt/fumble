@@ -2,8 +2,10 @@ import type { TreeEntry } from '@fumblevtt/shared';
 import { db } from '@server/db/client';
 import { BadRequestError, ResourceNotFoundError } from '@server/exceptions';
 import { validatePath } from '@server/utils/path';
+import { Trash, TRASH_FOLDER } from './trash';
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   readdirSync,
   renameSync,
@@ -33,10 +35,12 @@ export interface FileTreeOptions<K = string> {
   pruneRows?: boolean;
   beforeCopy?: (key: K, ids: string[]) => Promise<void>;
   beforeDelete?: (key: K, ids: string[]) => void;
+  beforeTrash?: (key: K, ids: string[]) => void;
   afterDelete?: (key: K, ids: string[]) => Promise<void>;
 }
 
 const isHidden = (name: string) => name.startsWith('.');
+const isTrash = (name: string) => name.toLowerCase() === TRASH_FOLDER;
 
 const isWithin = (path: string, folder: string) => path === folder || path.startsWith(folder + sep);
 
@@ -55,6 +59,7 @@ export function createFileTree<K = string>(options: FileTreeOptions<K>) {
   const validateName = (name: string) => {
     const trimmed = name.trim();
     if (!trimmed) throw new BadRequestError('Name cannot be empty');
+    if (isTrash(trimmed)) throw new BadRequestError(`"${TRASH_FOLDER}" is reserved`);
     if (/[/\\]/.test(trimmed) || isHidden(trimmed)) {
       throw new BadRequestError('Name cannot start with "." or contain / or \\');
     }
@@ -66,7 +71,9 @@ export function createFileTree<K = string>(options: FileTreeOptions<K>) {
 
   const resolve = (key: K, path: string) => {
     const segments = validatePath(path);
-    if (segments.some(isHidden)) throw new BadRequestError('Invalid path');
+    if (segments.some(isHidden) || isTrash(segments[0] ?? '')) {
+      throw new BadRequestError('Invalid path');
+    }
     return join(getRoot(key), ...segments);
   };
 
@@ -108,11 +115,38 @@ export function createFileTree<K = string>(options: FileTreeOptions<K>) {
     return file;
   };
 
+  const trashDir = (key: K) => join(options.root(key), TRASH_FOLDER);
+
+  const liveRows = (key: K) =>
+    options.rows.list(key).filter((row) => !isWithin(row.file, trashDir(key)));
+
   const rowsWithin = (key: K, file: string) =>
     options.rows.list(key).filter((row) => isWithin(row.file, file));
 
   const idOf = (key: K, file: string) =>
     options.rows.list(key).find((row) => row.file === file)?.id ?? null;
+
+  const trashed = new Map<string, { root: string; path: string }>();
+
+  const purge = async (key: K, trashId: string) => {
+    trashed.delete(trashId);
+    const folder = join(trashDir(key), trashId);
+    const ids = rowsWithin(key, folder).map((row) => row.id);
+    options.beforeDelete?.(key, ids);
+    db.transaction(() => options.rows.delete(key, ids))();
+    try {
+      await options.afterDelete?.(key, ids);
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  };
+
+  const sweepTrash = async (key: K) => {
+    const folder = trashDir(key);
+    if (!existsSync(folder)) return;
+    const stale = readdirSync(folder).filter((trashId) => !Trash.has(trashId));
+    for (const trashId of stale) await purge(key, trashId);
+  };
 
   /** Ignores case, so names stay distinct on case-insensitive file systems and in links. */
   const isNameTaken = (folder: string, fileName: string, except?: string) => {
@@ -149,7 +183,7 @@ export function createFileTree<K = string>(options: FileTreeOptions<K>) {
   };
 
   const reconcile = (key: K, files: readonly string[]) => {
-    const rows = options.rows.list(key);
+    const rows = liveRows(key);
     const known = new Set(rows.map((row) => row.file));
     const present = new Set(files);
     const missing = files.filter((file) => !known.has(file));
@@ -186,17 +220,19 @@ export function createFileTree<K = string>(options: FileTreeOptions<K>) {
 
     async list(key: K): Promise<TreeEntry[]> {
       const root = getRoot(key);
+      await sweepTrash(key);
       const dirents = await readdir(root, { recursive: true, withFileTypes: true });
       const paths = dirents
         .filter((dirent) => {
           const path = relative(root, join(dirent.parentPath, dirent.name));
-          if (path.split(sep).some(isHidden)) return false;
+          const segments = path.split(sep);
+          if (segments.some(isHidden) || isTrash(segments[0] ?? '')) return false;
           return dirent.isDirectory() || (dirent.isFile() && isTreeFile(dirent.name));
         })
         .map((dirent) => join(dirent.parentPath, dirent.name));
 
       reconcile(key, paths.filter(isTreeFile));
-      const ids = new Map(options.rows.list(key).map((row) => [row.file, row.id]));
+      const ids = new Map(liveRows(key).map((row) => [row.file, row.id]));
       return paths.flatMap((file) => {
         try {
           return [toEntry(key, file, ids.get(file) ?? null)];
@@ -207,7 +243,7 @@ export function createFileTree<K = string>(options: FileTreeOptions<K>) {
     },
 
     findFileById(key: K, id: string): string | null {
-      const row = options.rows.list(key).find((candidate) => candidate.id === id);
+      const row = liveRows(key).find((candidate) => candidate.id === id);
       return row && statSync(row.file, { throwIfNoEntry: false })?.isFile() ? row.file : null;
     },
 
@@ -270,10 +306,19 @@ export function createFileTree<K = string>(options: FileTreeOptions<K>) {
       return toEntry(key, file, id);
     },
 
-    rename(key: K, { path, name }: { path: string; name: string }): TreeEntry {
+    rename(
+      key: K,
+      { path, name, fileExtension }: { path: string; name: string; fileExtension?: string },
+    ): TreeEntry {
       const file = resolveEntry(key, path);
       const isFolder = statSync(file).isDirectory();
-      const target = join(dirname(file), validateName(name) + (isFolder ? '' : extensionOf(file)));
+      if (fileExtension !== undefined && !extensions.includes(fileExtension)) {
+        throw new BadRequestError('Unsupported file type');
+      }
+      const target = join(
+        dirname(file),
+        validateName(name) + (isFolder ? '' : (fileExtension ?? extensionOf(file))),
+      );
       if (target !== file) {
         assertNameIsFree(dirname(file), basename(target), file);
         relocate(key, file, target);
@@ -345,6 +390,42 @@ export function createFileTree<K = string>(options: FileTreeOptions<K>) {
         cpSync(file, target, { recursive: true, errorOnExist: true, force: false });
       })();
       return toEntry(toKey, target, idOf(toKey, target));
+    },
+
+    trash(key: K, { path }: { path: string }, owner: string): string {
+      const file = resolveEntry(key, path);
+      options.beforeTrash?.(
+        key,
+        rowsWithin(key, file).map((row) => row.id),
+      );
+      const trashId = crypto.randomUUID();
+      const folder = join(trashDir(key), trashId);
+      mkdirSync(folder, { recursive: true });
+      relocate(key, file, join(folder, basename(file)));
+      trashed.set(trashId, { root: options.root(key), path });
+      Trash.add(trashId, { owner, purge: () => purge(key, trashId) });
+      return trashId;
+    },
+
+    restore(key: K, trashId: string): TreeEntry {
+      const item = trashed.get(trashId);
+      if (!item || item.root !== options.root(key) || !Trash.take(trashId)) {
+        throw new ResourceNotFoundError(`No deleted ${kind} to restore`);
+      }
+      trashed.delete(trashId);
+      const folder = join(trashDir(key), trashId);
+      const [name = ''] = readdirSync(folder);
+      const source = join(folder, name);
+      const parent = resolve(key, dirname(item.path));
+      mkdirSync(parent, { recursive: true });
+      const fileExtension = statSync(source).isDirectory() ? '' : extensionOf(name);
+      const target = join(
+        parent,
+        copyName(parent, basename(name, fileExtension), fileExtension) + fileExtension,
+      );
+      relocate(key, source, target);
+      rmSync(folder, { recursive: true, force: true });
+      return toEntry(key, target, idOf(key, target));
     },
 
     async delete(key: K, { path }: { path: string }): Promise<void> {

@@ -27,7 +27,12 @@ export namespace AudioModel {
 
   export const move = t.Object({ path, parentPath: path });
 
-  export const remove = t.Object({ path });
+  export const remove = t.Object({
+    path,
+    tabId: t.Optional(t.String({ minLength: 1, maxLength: 64 })),
+  });
+
+  export const restore = t.Object({ trashId: t.String({ format: 'uuid' }) });
 
   export const sceneTracks = t.Object({
     trackIds: t.Array(trackId, { maxItems: 100, uniqueItems: true }),

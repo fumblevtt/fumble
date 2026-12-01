@@ -3,6 +3,7 @@ import {
   DEFAULT_TOKEN,
   displayName,
   type TokenLibraryEntry,
+  type TreeEntry,
   type TokenTemplate,
   userColor,
 } from '@fumblevtt/shared';
@@ -11,9 +12,10 @@ import { db } from '@server/db/client';
 import { ResourceNotFoundError } from '@server/exceptions';
 import { tokenValidator } from '@server/modules/token/model';
 import { createFileTree, type TreeRow } from './file-tree';
+import { TRASH_FOLDER } from './trash';
 import { imageTypeOf } from '@server/utils/image-format';
 import { existsSync, readFileSync } from 'node:fs';
-import { basename, relative, sep } from 'node:path';
+import { basename, join, relative, sep } from 'node:path';
 
 const relativePath = (roomId: string, file: string) =>
   relative(STORAGE.getTokenDir(roomId), file).split(sep).join('/');
@@ -54,6 +56,10 @@ const tree = createFileTree({
   emptyContent: JSON.stringify(DEFAULT_TOKEN),
   rows,
   pruneRows: true,
+  afterDelete: async (roomId) => {
+    const { TokenService } = await import('@server/modules/token/service');
+    await TokenService.refreshInstances(roomId);
+  },
 });
 
 type PlayerRow = {
@@ -91,6 +97,40 @@ export abstract class TokenLibrary {
     const token = this.find(roomId, id);
     if (!token) throw new ResourceNotFoundError('Token not found');
     return token;
+  }
+
+  static isTrashed(roomId: string, id: string): boolean {
+    const trash = join(STORAGE.getTokenDir(roomId), TRASH_FOLDER) + sep;
+    return rows.list(roomId).some((row) => row.id === id && row.file.startsWith(trash));
+  }
+
+  static async copy(
+    roomId: string,
+    body: { path: string; parentPath: string },
+  ): Promise<TokenLibraryEntry> {
+    const copied = await tree.copy(roomId, body);
+    const prefix = `${copied.path}/`;
+    for (const entry of await tree.list(roomId)) {
+      if (!entry.id || (entry.path !== copied.path && !entry.path.startsWith(prefix))) continue;
+      this.unlinkPlayer(roomId, entry.id);
+    }
+    return this.withToken(roomId, copied);
+  }
+
+  static withToken(roomId: string, entry: TreeEntry): TokenLibraryEntry {
+    return { ...entry, token: entry.id ? this.find(roomId, entry.id) : null };
+  }
+
+  private static unlinkPlayer(roomId: string, id: string) {
+    let content: unknown;
+    try {
+      content = JSON.parse(readFileSync(tree.getFileById(roomId, id), 'utf8'));
+    } catch {
+      return;
+    }
+    if (typeof content !== 'object' || content === null || !('playerId' in content)) return;
+    if (content.playerId === null) return;
+    tree.write(roomId, id, JSON.stringify({ ...content, playerId: null }));
   }
 
   static async list(roomId: string): Promise<TokenLibraryEntry[]> {

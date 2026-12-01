@@ -95,7 +95,7 @@ export abstract class TokenService {
     const entry = TokenLibrary.tree.rename(roomId, body);
     await this.refreshInstances(roomId);
     this.notify(roomId);
-    return entry;
+    return TokenLibrary.withToken(roomId, entry);
   }
 
   static playerChanged(roomId: string) {
@@ -108,13 +108,26 @@ export abstract class TokenService {
   static move(roomId: string, body: { path: string; parentPath: string }) {
     const entry = TokenLibrary.tree.move(roomId, body);
     this.notify(roomId);
+    return TokenLibrary.withToken(roomId, entry);
+  }
+
+  static async copy(roomId: string, body: { path: string; parentPath: string }) {
+    const entry = await TokenLibrary.copy(roomId, body);
+    this.notify(roomId);
     return entry;
   }
 
-  static async remove(roomId: string, path: string) {
-    await TokenLibrary.tree.delete(roomId, { path });
-    await this.refreshInstances(roomId);
+  static async remove(roomId: string, path: string, owner?: string) {
+    const trashId = owner ? TokenLibrary.tree.trash(roomId, { path }, owner) : null;
+    if (!owner) await TokenLibrary.tree.delete(roomId, { path });
     this.notify(roomId);
+    return trashId;
+  }
+
+  static restore(roomId: string, trashId: string) {
+    const entry = TokenLibrary.tree.restore(roomId, trashId);
+    this.notify(roomId);
+    return TokenLibrary.withToken(roomId, entry);
   }
 
   private static loadScenes(roomId: string) {
@@ -124,7 +137,7 @@ export abstract class TokenService {
     return Promise.all(rows.map(({ id }) => SceneHosts.load(roomId, id)));
   }
 
-  private static async refreshInstances(roomId: string) {
+  static async refreshInstances(roomId: string) {
     this.reproject(await this.loadScenes(roomId));
   }
 

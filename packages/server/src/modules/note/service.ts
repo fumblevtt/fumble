@@ -1,11 +1,15 @@
 import {
-  isNoteAttachment,
+  isNoteDocument,
+  isNoteImage,
+  isNoteMarkdown,
   NOTE_ASSETS_FOLDER,
+  NOTE_TEXT_EXTENSIONS,
   isRoomAdmin,
   type LinkableEntry,
   type NoteLinkKind,
   parseNoteLinks,
   resolveNoteLink,
+  splitNoteFileName,
   type TreeEntry,
   WebsocketEvents,
 } from '@fumblevtt/shared';
@@ -19,6 +23,7 @@ import {
   UnauthorizedError,
 } from '@server/exceptions';
 import { createFileTree } from '@server/storage/file-tree';
+import { TRASH_FOLDER } from '@server/storage/trash';
 import { imageExtensions, imageFormat } from '@server/utils/image-format';
 import { validatePath } from '@server/utils/path';
 import { NoteStore } from '@server/store/notes';
@@ -39,7 +44,13 @@ const toRelative = (key: NoteTreeKey, file: string) =>
 const tree = createFileTree<NoteTreeKey>({
   kind: 'note',
   root: rootOf,
-  extension: ['.md', ...imageExtensions.map((extension) => `.${extension}`)],
+  extension: [
+    '.md',
+    ...NOTE_TEXT_EXTENSIONS.filter((extension) => extension !== 'md')
+      .toSorted((a, b) => b.length - a.length)
+      .map((extension) => `.${extension}`),
+    ...imageExtensions.map((extension) => `.${extension}`),
+  ],
   emptyContent: '',
   nameRule: {
     // These would break [[links]].
@@ -49,6 +60,16 @@ const tree = createFileTree<NoteTreeKey>({
   // Notes may be deleted outside the app, e.g. in Obsidian.
   pruneRows: true,
   afterDelete: async (key, ids) => NoteStore.forget(key.roomId, ids),
+  beforeCopy: async (key, ids) => {
+    for (const noteId of ids) NoteStore.save({ roomId: key.roomId, noteId });
+  },
+  beforeTrash: (key, ids) => {
+    for (const noteId of ids) NoteStore.save({ roomId: key.roomId, noteId });
+    NoteStore.forget(key.roomId, ids);
+    for (const id of ids) {
+      db.query('DELETE FROM note_link WHERE source_id = $id').run({ $id: id });
+    }
+  },
   rows: {
     list: (key) =>
       db
@@ -69,9 +90,14 @@ const tree = createFileTree<NoteTreeKey>({
     },
     relocate: (key, { id, file }) => {
       db.query(
-        `UPDATE note SET filePath = $filePath, updated_at = unixepoch('subsec')
+        `UPDATE note SET filePath = $filePath, owner_id = $ownerId, updated_at = unixepoch('subsec')
          WHERE id = $id AND room_id = $roomId`,
-      ).run({ $filePath: toRelative(key, file), $id: id, $roomId: key.roomId });
+      ).run({
+        $filePath: toRelative(key, file),
+        $ownerId: key.ownerId,
+        $id: id,
+        $roomId: key.roomId,
+      });
     },
     delete: (key, ids) => {
       for (const id of ids) {
@@ -102,10 +128,12 @@ export function notifyNotesChanged(roomId: string, ownerId: string): void {
   if (ids.length) socketServerRef.current?.to(ids).emit(WebsocketEvents.NOTES_UPDATE);
 }
 
+const LIVE = `filePath NOT LIKE '/${TRASH_FOLDER}/%'`;
+
 const filesOf = ({ roomId, ownerId }: NoteTreeKey): NoteFile[] =>
   db
     .query<{ id: string; filePath: string }, { $roomId: string; $ownerId: string }>(
-      `SELECT id, filePath FROM note WHERE room_id = $roomId AND owner_id = $ownerId`,
+      `SELECT id, filePath FROM note WHERE room_id = $roomId AND owner_id = $ownerId AND ${LIVE}`,
     )
     .all({ $roomId: roomId, $ownerId: ownerId })
     .map((row) => ({ id: row.id, path: row.filePath, isFolder: false }));
@@ -123,14 +151,16 @@ const ownersOf = (roomId: string, noteIds: readonly string[]) =>
 const roomNoteIds = (roomId: string) =>
   new Set(
     db
-      .query<{ id: string }, { $roomId: string }>('SELECT id FROM note WHERE room_id = $roomId')
+      .query<{ id: string }, { $roomId: string }>(
+        `SELECT id FROM note WHERE room_id = $roomId AND ${LIVE}`,
+      )
       .all({ $roomId: roomId })
       .map((row) => row.id),
   );
 
 function readContent(key: NoteTreeKey, noteId: string): string | null {
   const path = filesOf(key).find((file) => file.id === noteId)?.path;
-  if (!path || isNoteAttachment(path)) return null;
+  if (!path || !isNoteMarkdown(path)) return null;
   const live = NoteStore.peek({ roomId: key.roomId, noteId });
   if (live !== null) return live;
   const file = tree.findFileById(key, noteId);
@@ -193,6 +223,20 @@ function ownerOf(roomId: string, noteId: string): string {
   return row.owner_id;
 }
 
+const NUL = 0;
+
+function assertText(file: Uint8Array, name: string) {
+  if (!NOTE_TEXT_EXTENSIONS.some((extension) => name.endsWith(`.${extension}`))) {
+    throw new BadRequestError('Unsupported file type');
+  }
+  if (file.includes(NUL)) throw new BadRequestError('Text files cannot contain NUL bytes');
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(file);
+  } catch {
+    throw new BadRequestError('Text files must be UTF-8');
+  }
+}
+
 export abstract class NoteService {
   static readonly tree = tree;
 
@@ -246,7 +290,7 @@ export abstract class NoteService {
 
   static getById({ roomId, noteId }: { roomId: string; noteId: string }): NoteWithContentDTO {
     const key = { roomId, ownerId: ownerOf(roomId, noteId) };
-    if (isNoteAttachment(tree.getFileById(key, noteId))) {
+    if (!isNoteDocument(tree.getFileById(key, noteId))) {
       throw new BadRequestError('Not a note');
     }
     return {
@@ -260,28 +304,62 @@ export abstract class NoteService {
   static attachmentFile(roomId: string, noteId: string, userId: string) {
     const key = this.access(roomId, noteId, userId, 'view');
     const file = tree.getFileById(key, noteId);
-    if (!isNoteAttachment(file)) throw new BadRequestError('Not an attachment');
+    if (!isNoteImage(file)) throw new BadRequestError('Not an image');
     return file;
   }
 
-  static uploadAttachment(
+  static create(
     key: NoteTreeKey,
-    { file, name }: { file: Uint8Array; name: string },
+    input: { name: string; parentPath?: string | null; isFolder?: boolean; content?: string },
   ): TreeEntry {
+    if (input.isFolder) return tree.create(key, input);
+    const { stem, extension } = splitNoteFileName(input.name.trim());
+    return tree.create(key, { ...input, name: stem, fileExtension: `.${extension}` });
+  }
+
+  static rename(key: NoteTreeKey, { path, name }: { path: string; name: string }): TreeEntry {
+    const trimmed = name.trim();
+    if (!filesOf(key).some((file) => file.path === path)) {
+      return tree.rename(key, { path, name: trimmed });
+    }
+    if (!isNoteDocument(path)) {
+      const extension = path.slice(path.lastIndexOf('.'));
+      const stem = trimmed.toLowerCase().endsWith(extension.toLowerCase())
+        ? trimmed.slice(0, -extension.length)
+        : trimmed;
+      return tree.rename(key, { path, name: stem });
+    }
+    const { stem, extension } = splitNoteFileName(trimmed);
+    return tree.rename(key, { path, name: stem, fileExtension: `.${extension}` });
+  }
+
+  static uploadFile(
+    key: NoteTreeKey,
+    { file, name, parentPath }: { file: Uint8Array; name: string; parentPath?: string | null },
+  ): TreeEntry {
+    const folder = parentPath ?? `/${NOTE_ASSETS_FOLDER}`;
     const format = imageFormat(file.subarray(0, 16));
-    if (!format) throw new BadRequestError('Unsupported image');
-    const fileExtension = `.${format.extension}`;
-    const parentPath = `/${NOTE_ASSETS_FOLDER}`;
-    mkdirSync(join(rootOf(key), NOTE_ASSETS_FOLDER), { recursive: true });
+    const target = format
+      ? { stem: name, extension: format.extension }
+      : splitNoteFileName(name.trim());
+    if (!format) assertText(file, name);
+    if (!parentPath) {
+      mkdirSync(join(rootOf(key), NOTE_ASSETS_FOLDER), { recursive: true });
+    }
+    const fileExtension = `.${target.extension}`;
     return tree.create(key, {
-      name: tree.freeName(key, name, { parentPath, fileExtension }),
-      parentPath,
+      name: tree.freeName(key, target.stem, { parentPath: folder, fileExtension }),
+      parentPath: folder,
       content: file,
       fileExtension,
     });
   }
 
-  static async deleteWithOrphans(key: NoteTreeKey, path: string): Promise<TreeEntry[]> {
+  static async deleteWithOrphans(
+    key: NoteTreeKey,
+    path: string,
+    owner?: string,
+  ): Promise<{ orphanedAttachments: TreeEntry[]; trashId: string | null }> {
     this.ensureRoomIndexed(key.roomId);
     const deleted = new Set(
       filesOf(key)
@@ -298,11 +376,12 @@ export abstract class NoteService {
           .map((row) => row.target_id),
       ),
     );
-    await tree.delete(key, { path });
+    const trashId = owner ? tree.trash(key, { path }, owner) : null;
+    if (!owner) await tree.delete(key, { path });
     const files = new Map(filesOf(key).map((file) => [file.id, file]));
-    return [...embedded].flatMap((id) => {
+    const orphanedAttachments = [...embedded].flatMap((id) => {
       const file = files.get(id);
-      if (!file || deleted.has(id) || !isNoteAttachment(file.path)) return [];
+      if (!file || deleted.has(id) || !isNoteImage(file.path)) return [];
       const used = db
         .query<{ found: number }, { $id: string }>(
           'SELECT 1 AS found FROM note_link WHERE target_id = $id LIMIT 1',
@@ -310,6 +389,7 @@ export abstract class NoteService {
         .get({ $id: id });
       return used ? [] : [tree.getEntryById(key, id)];
     });
+    return { orphanedAttachments, trashId };
   }
 
   static files(key: NoteTreeKey): NoteFile[] {
@@ -396,7 +476,7 @@ export abstract class NoteService {
       `UPDATE note SET updated_at = unixepoch('subsec') WHERE id = $id AND room_id = $roomId`,
     ).run({ $id: noteId, $roomId: roomId });
     const source = filesOf(key).find((file) => file.id === noteId);
-    const changed = source ? indexNote(key, source, content) : [];
+    const changed = source && isNoteMarkdown(source.path) ? indexNote(key, source, content) : [];
     if (changed.length) {
       for (const owner of new Set([key.ownerId, ...ownersOf(roomId, changed)])) {
         notifyNotesChanged(roomId, owner);

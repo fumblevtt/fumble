@@ -7,6 +7,7 @@ import { STORAGE } from '@server/config/storage';
 import { BadRequestError } from '@server/exceptions';
 import { _clearRoomStateForTesting } from '@server/store/rooms';
 import { SocketStore } from '@server/store/socket';
+import { Trash } from '@server/storage/trash';
 import {
   boardElement,
   cleanupTestStorage,
@@ -378,8 +379,8 @@ describe('ScenesController', () => {
       '/Entrance.board.json',
     ]);
 
-    expect((await scenes.delete({ path: '/Entrance.board.json' }, { headers })).status).toBe(204);
-    expect((await scenes.delete({ path: '/Crypt' }, { headers })).status).toBe(204);
+    expect((await scenes.delete({ path: '/Entrance.board.json' }, { headers })).status).toBe(200);
+    expect((await scenes.delete({ path: '/Crypt' }, { headers })).status).toBe(200);
     expect((await scenes.get({ headers })).data?.map((entry) => entry.path).toSorted()).toEqual([
       '/Crypt copy',
       '/Default Scene.board.json',
@@ -425,12 +426,9 @@ describe('ScenesController', () => {
           { headers: gmHeaders },
         ),
       );
-      await updateTree(
-        () => scenes.delete({ path: '/Level.board.json' }, { headers: gmHeaders }),
-        204,
-      );
-      await updateTree(() => scenes.delete({ path: '/Archive' }, { headers: gmHeaders }), 204);
-      await updateTree(() => scenes.delete({ path: '/Archive copy' }, { headers: gmHeaders }), 204);
+      await updateTree(() => scenes.delete({ path: '/Level.board.json' }, { headers: gmHeaders }));
+      await updateTree(() => scenes.delete({ path: '/Archive' }, { headers: gmHeaders }));
+      await updateTree(() => scenes.delete({ path: '/Archive copy' }, { headers: gmHeaders }));
     } finally {
       client.disconnect();
     }
@@ -452,6 +450,40 @@ describe('ScenesController', () => {
       .rooms({ id: roomId })
       .scenes.delete({ path: '/Default Scene.board.json' }, { headers: gmHeaders });
     expect(status).toBe(400);
+    const trashed = await api
+      .rooms({ id: roomId })
+      .scenes.delete({ path: '/Default Scene.board.json', tabId: 'tab' }, { headers: gmHeaders });
+    expect(trashed.status).toBe(400);
+  });
+
+  test('trashes scenes, sends their players to the active scene and restores them', async () => {
+    const scene = SceneService.tree.create(roomId, { name: 'Crypt' });
+    const sceneId = scene.id ?? '';
+    const playerId = crypto.randomUUID();
+    db.query(
+      `INSERT INTO player (id, room_id, scene_id, active_scene_id, name, permission) VALUES (?, ?, ?, ?, ?, ?)`,
+    ).run(playerId, roomId, sceneId, defaultSceneId, 'Player', Permission.Player);
+    const scenes = api.rooms({ id: roomId }).scenes;
+
+    const { data } = await scenes.delete(
+      { path: '/Crypt.board.json', tabId: 'tab' },
+      { headers: gmHeaders },
+    );
+    const trashId = data?.trashId ?? '';
+    expect(SceneService.getEntityById({ roomId, sceneId })).toBeNull();
+    expect(
+      db
+        .query<{ scene_id: string }, [string]>('SELECT scene_id FROM player WHERE id = ?')
+        .get(playerId)?.scene_id,
+    ).toBe(defaultSceneId);
+    expect((await scenes.get({ headers: gmHeaders })).data?.map((entry) => entry.path)).toEqual([
+      '/Default Scene.board.json',
+    ]);
+
+    const restored = await scenes.restore.post({ trashId }, { headers: gmHeaders });
+    expect(restored.data).toMatchObject({ id: sceneId, path: '/Crypt.board.json' });
+    expect(SceneService.getEntityById({ roomId, sceneId })?.id).toBe(sceneId);
+    Trash.clearForTesting();
   });
 
   test('answers 401 without a token and 403 for players', async () => {

@@ -39,11 +39,14 @@ export const AudioController = new Elysia({ prefix: '/rooms/:id/audio' })
   .delete(
     '/',
     async ({ profile, body }) => {
-      await AudioService.remove(profile.roomId, body.path);
-      return status(204);
+      return { trashId: await AudioService.remove(profile.roomId, body.path, body.tabId) };
     },
     { isPlayerAdmin: true, body: AudioModel.remove },
   )
+  .post('/restore', ({ profile, body }) => AudioService.restore(profile.roomId, body.trashId), {
+    isPlayerAdmin: true,
+    body: AudioModel.restore,
+  })
   .patch(
     '/:trackId',
     ({ profile, params, body }) => AudioService.update(profile.roomId, params.trackId, body),

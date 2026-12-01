@@ -4,6 +4,7 @@ import { t } from 'elysia';
 export namespace NoteModel {
   export const content = t.String({ maxLength: 2_000_000 });
   export const playerId = t.Optional(t.String({ minLength: 1, maxLength: 64 }));
+  export const tabId = t.String({ minLength: 1, maxLength: 64 });
 }
 
 export type NoteDTO = TreeEntry;

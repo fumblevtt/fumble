@@ -29,6 +29,7 @@ import { registerChatHandlers } from './modules/chat/socket';
 import { leaveBoard, registerBoardHandlers } from './board/socket';
 import { SceneHosts } from './board/scene-host';
 import { boardActorOf } from './board/actor';
+import { Trash } from './storage/trash';
 
 export { socketServerRef };
 
@@ -135,6 +136,7 @@ const handshakeAuth = TypeCompiler.Compile(
     roomId: t.String({ maxLength: 64 }),
     sceneId: t.Optional(t.Union([t.String({ maxLength: 64 }), t.Null()])),
     viewer: t.Optional(t.Boolean()),
+    tabId: t.Optional(t.String({ minLength: 1, maxLength: 64 })),
   }),
 );
 
@@ -181,6 +183,8 @@ export function registerSocketHandlers(server: SocketServer): void {
     const isAdmin = () => isRoomAdmin(getCurrentRole(profile));
 
     SocketStore.addSocket(profile, socket);
+    const tabId = parseHandshake(socket)?.tabId;
+    if (tabId) Trash.connect(tabId);
     registerChatHandlers(server, socket);
     registerCharacterHandlers(socket);
     registerBoardHandlers(server, socket);
@@ -196,6 +200,7 @@ export function registerSocketHandlers(server: SocketServer): void {
         AudioService.followScenes(roomId);
         await socket.leave(roomId);
         NoteStore.closeAll(roomId, socket.id);
+        if (tabId) Trash.disconnect(tabId);
       }),
     );
 

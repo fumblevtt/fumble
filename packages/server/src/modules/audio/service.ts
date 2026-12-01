@@ -70,15 +70,23 @@ export abstract class AudioService {
     return withTrack(roomId, entry);
   }
 
-  static async remove(roomId: string, path: string) {
+  static async remove(roomId: string, path: string, tabId?: string) {
     const ids = (await tree.list(roomId)).flatMap((entry) =>
       entry.id && isWithin(entry.path, path) ? [entry.id] : [],
     );
-    await tree.delete(roomId, { path });
+    const trashId = tabId ? tree.trash(roomId, { path }, tabId) : null;
+    if (!trashId) await tree.delete(roomId, { path });
 
     const stopped = ids.filter((id) => AudioStore.stop(roomId, id));
     if (stopped.length) this.broadcast(roomId);
     this.notify(roomId);
+    return trashId;
+  }
+
+  static restore(roomId: string, trashId: string) {
+    const entry = tree.restore(roomId, trashId);
+    this.notify(roomId);
+    return withTrack(roomId, entry);
   }
 
   static getFile(roomId: string, trackId: string) {

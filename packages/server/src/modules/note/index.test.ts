@@ -323,7 +323,7 @@ describe('NotesController', () => {
     expect(read.data).toMatchObject({ name: 'Deities', content: 'new', playerId: gmId });
 
     const deleted = await notes.delete({ path: '/Deities.md' }, { headers });
-    expect(deleted.data).toEqual({ orphanedAttachments: [] });
+    expect(deleted.data).toEqual({ orphanedAttachments: [], trashId: null });
     expect((await notes({ noteId }).get({ headers })).status).toBe(404);
   });
 

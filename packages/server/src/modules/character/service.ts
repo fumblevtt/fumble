@@ -30,6 +30,7 @@ import type {
   CharacterFile,
   CharacterRelocateInput,
   CharacterRenameInput,
+  CharacterRestoreInput,
   CharacterTreeDTO,
   CharacterTreeEntry,
 } from './model';
@@ -171,7 +172,9 @@ export abstract class CharacterService {
         'SELECT player_id FROM character WHERE id = $id AND room_id = $roomId',
       )
       .get({ $id: characterId, $roomId: roomId });
-    if (!row) throw new ResourceNotFoundError('Character not found');
+    if (!row || !tree.findFileById({ roomId, playerId: row.player_id }, characterId)) {
+      throw new ResourceNotFoundError('Character not found');
+    }
     if (!playerExists(roomId, userId)) throw new UnauthorizedError();
     if (row.player_id !== userId && !isAdmin(roomId, userId)) throw new ForbiddenError();
     return { roomId, playerId: row.player_id };
@@ -295,11 +298,30 @@ export abstract class CharacterService {
   static async delete(
     roomId: string,
     actorId: string,
-    { playerId = actorId, path }: CharacterDeleteInput,
-  ): Promise<string> {
+    { playerId = actorId, path, tabId }: CharacterDeleteInput,
+  ): Promise<{ ownerId: string; trashId: string | null }> {
     assertMayChange(roomId, actorId, [playerId]);
-    await tree.delete({ roomId, playerId }, { path });
-    return playerId;
+    const key = { roomId, playerId };
+    if (tabId) return { ownerId: playerId, trashId: tree.trash(key, { path }, tabId) };
+    await tree.delete(key, { path });
+    return { ownerId: playerId, trashId: null };
+  }
+
+  static restore(
+    roomId: string,
+    actorId: string,
+    { playerId = actorId, trashId }: CharacterRestoreInput,
+  ): { ownerId: string; entry: CharacterTreeEntry } {
+    assertMayChange(roomId, actorId, [playerId]);
+    const key = { roomId, playerId };
+    const entry = tree.restore(key, trashId);
+    const row = entry.id ? listRows(key).find((candidate) => candidate.id === entry.id) : undefined;
+    const moduleId = row ? moduleOf(key, row) : null;
+    const installed = RoomModuleService.has(roomId, moduleId ?? '');
+    return {
+      ownerId: playerId,
+      entry: { ...entry, moduleId, disabled: !entry.isFolder && (moduleId === null || !installed) },
+    };
   }
 
   static save(

@@ -49,13 +49,32 @@ export const TokensController = new Elysia({ prefix: '/rooms/:id/tokens' })
       body: t.Object({ path, parentPath: path }),
     },
   )
+  .post(
+    '/copy',
+    ({ profile, body }) =>
+      TokenService.enqueue(profile.roomId, () => TokenService.copy(profile.roomId, body)),
+    {
+      isPlayerAdmin: true,
+      body: t.Object({ path, parentPath: path }),
+    },
+  )
+  .post(
+    '/restore',
+    ({ profile, body }) =>
+      TokenService.enqueue(profile.roomId, () =>
+        TokenService.restore(profile.roomId, body.trashId),
+      ),
+    { isPlayerAdmin: true, body: t.Object({ trashId: t.String({ format: 'uuid' }) }) },
+  )
   .delete(
     '/',
-    async ({ profile, body, status }) => {
-      await TokenService.enqueue(profile.roomId, () =>
-        TokenService.remove(profile.roomId, body.path),
-      );
-      return status(204);
+    async ({ profile, body }) => ({
+      trashId: await TokenService.enqueue(profile.roomId, () =>
+        TokenService.remove(profile.roomId, body.path, body.tabId),
+      ),
+    }),
+    {
+      isPlayerAdmin: true,
+      body: t.Object({ path, tabId: t.Optional(t.String({ minLength: 1, maxLength: 64 })) }),
     },
-    { isPlayerAdmin: true, body: t.Object({ path }) },
   );

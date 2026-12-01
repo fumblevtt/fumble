@@ -25,6 +25,8 @@ type TrackRow = {
 const relativePath = (roomId: string, file: string) =>
   relative(STORAGE.getAudioDir(roomId), file).split(sep).join('/');
 
+const LIVE_TRACK = `track.filePath NOT LIKE '\\_trash/%' ESCAPE '\\'`;
+
 const rows = {
   list: (roomId: string): TreeRow[] =>
     db
@@ -119,7 +121,7 @@ export abstract class AudioLibrary {
     return db
       .query<{ id: string }, [string, string]>(
         `SELECT track.id FROM scene_audio JOIN audio_track track ON track.id = scene_audio.track_id
-         WHERE scene_audio.scene_id = ? AND track.room_id = ? ORDER BY scene_audio.rowid`,
+         WHERE scene_audio.scene_id = ? AND track.room_id = ? AND ${LIVE_TRACK} ORDER BY scene_audio.rowid`,
       )
       .all(sceneId, roomId)
       .map((row) => row.id);
@@ -130,7 +132,8 @@ export abstract class AudioLibrary {
     const rows = db
       .query<{ trackId: string; sceneId: string }, [string]>(
         `SELECT scene_audio.track_id AS trackId, scene_audio.scene_id AS sceneId FROM scene_audio
-         JOIN audio_track track ON track.id = scene_audio.track_id WHERE track.room_id = ?`,
+         JOIN audio_track track ON track.id = scene_audio.track_id
+         WHERE track.room_id = ? AND ${LIVE_TRACK}`,
       )
       .all(roomId);
     for (const { trackId, sceneId } of rows)
@@ -149,7 +152,10 @@ export abstract class AudioLibrary {
           .all(sceneId)
           .map((row) => row.trackId),
       );
-      db.query('DELETE FROM scene_audio WHERE scene_id = ?').run(sceneId);
+      db.query(
+        `DELETE FROM scene_audio WHERE scene_id = ? AND track_id IN
+         (SELECT track.id FROM audio_track track WHERE ${LIVE_TRACK})`,
+      ).run(sceneId);
       const insert = db.query(
         'INSERT OR IGNORE INTO scene_audio (scene_id, track_id, held) VALUES (?, ?, ?)',
       );
@@ -162,7 +168,7 @@ export abstract class AudioLibrary {
       db
         .query<{ id: string }, [string, string]>(
           `SELECT track.id FROM scene_audio JOIN audio_track track ON track.id = scene_audio.track_id
-           WHERE scene_audio.scene_id = ? AND track.room_id = ? AND scene_audio.held = 1`,
+           WHERE scene_audio.scene_id = ? AND track.room_id = ? AND ${LIVE_TRACK} AND scene_audio.held = 1`,
         )
         .all(sceneId, roomId)
         .map((row) => row.id),

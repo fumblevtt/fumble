@@ -3,6 +3,7 @@ import { treaty } from '@elysiajs/eden';
 import { type AudioPlayback, Permission, WebsocketEvents } from '@fumblevtt/shared';
 import { PlayerAuthentication } from '@server/auth/player';
 import { STORAGE } from '@server/config/storage';
+import { Trash } from '@server/storage/trash';
 import { _clearAudioStateForTesting, AudioStore } from '@server/store/audio';
 import { _clearRoomStateForTesting } from '@server/store/rooms';
 import { SocketStore } from '@server/store/socket';
@@ -99,6 +100,7 @@ afterEach(() => {
   _clearRoomStateForTesting();
   SceneHosts._clearForTesting();
   _clearAudioStateForTesting();
+  Trash.clearForTesting();
   db.run('DELETE FROM scene_audio');
   db.run('DELETE FROM audio_track');
   db.run('DELETE FROM room');
@@ -150,7 +152,7 @@ describe('audio library', () => {
       '/Taverns/Tavern Night.mp3',
     ]);
 
-    expect((await audio.delete({ path: '/Taverns' }, { headers })).status).toBe(204);
+    expect((await audio.delete({ path: '/Taverns' }, { headers })).status).toBe(200);
     expect((await audio.get({ headers })).data).toEqual([]);
     expect(readdirSync(STORAGE.getAudioDir(roomId))).toEqual([]);
   });
@@ -419,5 +421,102 @@ describe('scene audio', () => {
       { headers },
     );
     expect(unknownScene.status).toBe(404);
+  });
+});
+
+describe('audio trash', () => {
+  const listed = async (headers: { cookie: string }) =>
+    ((await api.rooms({ id: roomId }).audio.get({ headers })).data ?? []).map(
+      (entry) => entry.path,
+    );
+
+  test('deleting with a tab id moves a track to the trash and restoring brings it back with its id', async () => {
+    const { headers } = await member(Permission.Gamemaster, gmId);
+    const audio = api.rooms({ id: roomId }).audio;
+    const folder = (await audio.folders.post({ name: 'Taverns' }, { headers })).data;
+    const track = await upload(headers, { parentPath: folder?.path });
+
+    const { data, status } = await audio.delete({ path: '/Taverns', tabId: 'tab' }, { headers });
+    expect(status).toBe(200);
+    expect(await listed(headers)).toEqual([]);
+    expect(AudioLibrary.find(roomId, track.id)).toBeNull();
+    expect(readdirSync(join(STORAGE.getAudioDir(roomId), '_trash'))).toHaveLength(1);
+
+    const restored = await audio.restore.post({ trashId: data?.trashId ?? '' }, { headers });
+    expect(restored.data).toMatchObject({ path: '/Taverns', isFolder: true });
+    expect(await listed(headers)).toEqual(['/Taverns', '/Taverns/Tavern Night.mp3']);
+    expect(AudioLibrary.find(roomId, track.id)).not.toBeNull();
+
+    const again = await audio.restore.post({ trashId: data?.trashId ?? '' }, { headers });
+    expect(again.status).toBe(404);
+  });
+
+  test('deleting without a tab id still removes permanently', async () => {
+    const { headers } = await member(Permission.Gamemaster, gmId);
+    const track = await upload(headers);
+    const { data } = await api
+      .rooms({ id: roomId })
+      .audio.delete({ path: track.path }, { headers });
+    expect(data).toEqual({ trashId: null });
+    expect(db.query('SELECT id FROM audio_track WHERE id = ?').get(track.id)).toBeNull();
+    expect(readdirSync(STORAGE.getAudioDir(roomId))).toEqual([]);
+  });
+
+  test('a restored name that was taken meanwhile gets a copy suffix', async () => {
+    const { headers } = await member(Permission.Gamemaster, gmId);
+    const audio = api.rooms({ id: roomId }).audio;
+    const track = await upload(headers);
+    const { data } = await audio.delete({ path: track.path, tabId: 'tab' }, { headers });
+    await upload(headers);
+    const restored = await audio.restore.post({ trashId: data?.trashId ?? '' }, { headers });
+    expect(restored.data?.path).toBe('/Tavern Night copy.mp3');
+  });
+
+  test('a trashed playing track stops for everyone and is not started again', async () => {
+    const gm = await member(Permission.Gamemaster, gmId);
+    const audio = api.rooms({ id: roomId }).audio;
+    const track = await upload(gm.headers);
+    AudioService.control(roomId, ['play', track.id]);
+    const playerClient = await connect((await member(Permission.Player)).token);
+
+    const stopped = waitFor<AudioPlayback[]>(playerClient, WebsocketEvents.AUDIO_STATE);
+    const { data } = await audio.delete(
+      { path: track.path, tabId: 'tab' },
+      { headers: gm.headers },
+    );
+    expect(await stopped).toEqual([]);
+
+    AudioService.control(roomId, ['play', track.id]);
+    expect(AudioStore.snapshot(roomId)).toEqual([]);
+
+    await audio.restore.post({ trashId: data?.trashId ?? '' }, { headers: gm.headers });
+    expect(AudioStore.snapshot(roomId)).toEqual([]);
+  });
+
+  test('a trashed scene track leaves the scene, and restoring brings the assignment back', async () => {
+    const { headers } = await member(Permission.Gamemaster, gmId);
+    const audio = api.rooms({ id: roomId }).audio;
+    const gone = await upload(headers);
+    const kept = await upload(headers, { file: mp3('Kept.mp3') });
+    await audio.scenes({ sceneId }).put({ trackIds: [gone.id, kept.id] }, { headers });
+
+    const { data } = await audio.delete({ path: gone.path, tabId: 'tab' }, { headers });
+    expect((await audio.scenes({ sceneId }).get({ headers })).data).toEqual([kept.id]);
+    expect(AudioLibrary.trackScenes(roomId).has(gone.id)).toBe(false);
+
+    await audio.scenes({ sceneId }).put({ trackIds: [kept.id] }, { headers });
+    await audio.restore.post({ trashId: data?.trashId ?? '' }, { headers });
+    const restoredIds = (await audio.scenes({ sceneId }).get({ headers })).data ?? [];
+    expect(restoredIds.toSorted()).toEqual([kept.id, gone.id].toSorted());
+  });
+
+  test('purging the trash removes the track', async () => {
+    const { headers } = await member(Permission.Gamemaster, gmId);
+    const audio = api.rooms({ id: roomId }).audio;
+    const track = await upload(headers);
+    await audio.delete({ path: track.path, tabId: 'tab' }, { headers });
+
+    await Trash.purgeOwner('tab');
+    expect(db.query('SELECT id FROM audio_track WHERE id = ?').get(track.id)).toBeNull();
   });
 });

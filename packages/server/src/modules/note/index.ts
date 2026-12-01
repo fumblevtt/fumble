@@ -21,6 +21,11 @@ function changedTree<T>(roomId: string, ownerId: string, result: T) {
   return result;
 }
 
+function changedTrees<T>(roomId: string, ownerIds: string[], result: T) {
+  for (const ownerId of new Set(ownerIds)) changedTree(roomId, ownerId, result);
+  return result;
+}
+
 function saveContent(roomId: string, noteId: string, content: string) {
   const live = NoteStore.replace({ roomId, noteId }, content);
   if (live) {
@@ -41,7 +46,7 @@ export const NotesController = new Elysia({ prefix: '/rooms/:id' })
     '/notes/',
     ({ body: { playerId, ...body }, profile }) => {
       const key = NoteService.treeOf(profile.roomId, profile.userId, playerId);
-      return changedTree(profile.roomId, key.ownerId, NoteService.tree.create(key, body));
+      return changedTree(profile.roomId, key.ownerId, NoteService.create(key, body));
     },
     {
       isPlayerAuthenticated: true,
@@ -61,7 +66,7 @@ export const NotesController = new Elysia({ prefix: '/rooms/:id' })
       return changedTree(
         profile.roomId,
         key.ownerId,
-        relocateWithLinks(key, () => NoteService.tree.rename(key, body)),
+        relocateWithLinks(key, () => NoteService.rename(key, body)),
       );
     },
     {
@@ -71,29 +76,78 @@ export const NotesController = new Elysia({ prefix: '/rooms/:id' })
   )
   .post(
     '/notes/move',
-    ({ body: { playerId, ...body }, profile }) => {
+    ({ body: { playerId, targetPlayerId, ...body }, profile }) => {
       const key = NoteService.treeOf(profile.roomId, profile.userId, playerId);
-      return changedTree(
+      const target = NoteService.treeOf(
         profile.roomId,
-        key.ownerId,
-        relocateWithLinks(key, () => NoteService.tree.move(key, body, key)),
+        profile.userId,
+        targetPlayerId ?? key.ownerId,
+      );
+      return changedTrees(
+        profile.roomId,
+        [key.ownerId, target.ownerId],
+        relocateWithLinks(key, () => NoteService.tree.move(key, body, target)),
       );
     },
     {
       isPlayerAuthenticated: true,
-      body: t.Object({ path, parentPath: path, playerId: NoteModel.playerId }),
+      body: t.Object({
+        path,
+        parentPath: path,
+        playerId: NoteModel.playerId,
+        targetPlayerId: NoteModel.playerId,
+      }),
+    },
+  )
+  .post(
+    '/notes/copy',
+    async ({ body: { playerId, targetPlayerId, ...body }, profile }) => {
+      const key = NoteService.treeOf(profile.roomId, profile.userId, playerId);
+      const target = NoteService.treeOf(
+        profile.roomId,
+        profile.userId,
+        targetPlayerId ?? key.ownerId,
+      );
+      return changedTree(
+        profile.roomId,
+        target.ownerId,
+        await NoteService.tree.copy(key, body, target),
+      );
+    },
+    {
+      isPlayerAuthenticated: true,
+      body: t.Object({
+        path,
+        parentPath: path,
+        playerId: NoteModel.playerId,
+        targetPlayerId: NoteModel.playerId,
+      }),
+    },
+  )
+  .post(
+    '/notes/restore',
+    ({ body: { playerId, trashId }, profile }) => {
+      const key = NoteService.treeOf(profile.roomId, profile.userId, playerId);
+      return changedTree(profile.roomId, key.ownerId, NoteService.tree.restore(key, trashId));
+    },
+    {
+      isPlayerAuthenticated: true,
+      body: t.Object({ trashId: t.String({ format: 'uuid' }), playerId: NoteModel.playerId }),
     },
   )
   .delete(
     '/notes/',
-    async ({ body: { playerId, path }, profile }) => {
+    async ({ body: { playerId, path, tabId }, profile }) => {
       const key = NoteService.treeOf(profile.roomId, profile.userId, playerId);
-      const orphanedAttachments = await NoteService.deleteWithOrphans(key, path);
-      return changedTree(profile.roomId, key.ownerId, { orphanedAttachments });
+      return changedTree(
+        profile.roomId,
+        key.ownerId,
+        await NoteService.deleteWithOrphans(key, path, tabId),
+      );
     },
     {
       isPlayerAuthenticated: true,
-      body: t.Object({ path, playerId: NoteModel.playerId }),
+      body: t.Object({ path, playerId: NoteModel.playerId, tabId: t.Optional(NoteModel.tabId) }),
     },
   )
   .get(
@@ -108,12 +162,13 @@ export const NotesController = new Elysia({ prefix: '/rooms/:id' })
     { isPlayerAuthenticated: true },
   )
   .post(
-    '/notes/attachments',
-    async ({ body: { playerId, name, file }, profile }) => {
+    '/notes/files',
+    async ({ body: { playerId, name, file, parentPath }, profile }) => {
       const key = NoteService.treeOf(profile.roomId, profile.userId, playerId);
-      const entry = NoteService.uploadAttachment(key, {
+      const entry = NoteService.uploadFile(key, {
         file: new Uint8Array(await file.arrayBuffer()),
         name,
+        parentPath,
       });
       return changedTree(profile.roomId, key.ownerId, entry);
     },
@@ -122,6 +177,7 @@ export const NotesController = new Elysia({ prefix: '/rooms/:id' })
       body: t.Object({
         file: t.File({ maxSize: MAX_BOARD_ASSET_BYTES }),
         name,
+        parentPath: t.Optional(path),
         playerId: NoteModel.playerId,
       }),
     },

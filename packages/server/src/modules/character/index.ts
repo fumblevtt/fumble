@@ -66,12 +66,33 @@ export const CharactersController = new Elysia({ prefix: '/rooms/:id/characters'
   )
   .delete(
     '/',
-    async ({ body, profile, status }) => {
-      const ownerId = await CharacterService.delete(profile.roomId, profile.userId, body);
+    async ({ body, profile }) => {
+      const { ownerId, trashId } = await CharacterService.delete(
+        profile.roomId,
+        profile.userId,
+        body,
+      );
       notifyCharactersChanged(profile.roomId, ownerId);
-      return status(204);
+      return { trashId };
     },
-    { isPlayerAuthenticated: true, body: CharacterModel.deleteModel },
+    {
+      isPlayerAuthenticated: true,
+      body: CharacterModel.deleteModel,
+      response: CharacterModel.deleteResult,
+    },
+  )
+  .post(
+    '/restore',
+    ({ body, profile }) => {
+      const { ownerId, entry } = CharacterService.restore(profile.roomId, profile.userId, body);
+      notifyCharactersChanged(profile.roomId, ownerId);
+      return entry;
+    },
+    {
+      isPlayerAuthenticated: true,
+      body: CharacterModel.restoreModel,
+      response: CharacterModel.treeEntry,
+    },
   )
   .get(
     '/:characterId',

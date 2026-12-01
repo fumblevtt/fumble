@@ -10,6 +10,8 @@ function project(host: SceneHost, token: TokenRecord): Projected {
   const { templateId } = token.props;
   const template = templateId ? TokenLibrary.find(host.roomId, templateId) : null;
   if (!template) {
+    if (templateId && TokenLibrary.isTrashed(host.roomId, templateId))
+      return { props: token.props };
     return { props: templateId ? { ...token.props, templateId: null } : token.props };
   }
   const stored = template.image ? BoardAssets.storeDataUrl(host.roomId, template.image) : null;

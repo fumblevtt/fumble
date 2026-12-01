@@ -64,13 +64,27 @@ export const ScenesController = new Elysia({ prefix: '/rooms/:id' })
   )
   .delete(
     '/scenes/',
-    async ({ body, status, profile }) => {
-      await SceneService.tree.delete(profile.roomId, body);
-      return changedTree(profile.roomId, status(204));
+    async ({ body: { path, tabId }, profile }) => {
+      if (!tabId) {
+        await SceneService.tree.delete(profile.roomId, { path });
+        return changedTree(profile.roomId, { trashId: null });
+      }
+      return changedTree(profile.roomId, {
+        trashId: await SceneService.trash(profile.roomId, path, tabId),
+      });
     },
     {
       isPlayerAdmin: true,
-      body: t.Object({ path }),
+      body: t.Object({ path, tabId: t.Optional(t.String({ minLength: 1, maxLength: 64 })) }),
+    },
+  )
+  .post(
+    '/scenes/restore',
+    ({ body, profile }) =>
+      changedTree(profile.roomId, SceneService.tree.restore(profile.roomId, body.trashId)),
+    {
+      isPlayerAdmin: true,
+      body: t.Object({ trashId: t.String({ format: 'uuid' }) }),
     },
   )
   .post(

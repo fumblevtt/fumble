@@ -43,7 +43,16 @@ export namespace CharacterModel {
     fromPlayerId: t.Optional(playerId),
     toPlayerId: t.Optional(playerId),
   });
-  export const deleteModel = t.Object({ path, playerId: t.Optional(playerId) });
+  export const deleteModel = t.Object({
+    path,
+    playerId: t.Optional(playerId),
+    tabId: t.Optional(t.String({ minLength: 1, maxLength: 64 })),
+  });
+  export const deleteResult = t.Object({ trashId: t.Nullable(t.String()) });
+  export const restoreModel = t.Object({
+    trashId: t.String({ format: 'uuid' }),
+    playerId: t.Optional(playerId),
+  });
 
   export const characterModel = t.Object({
     id: t.String(),
@@ -63,5 +72,6 @@ export type CharacterCreateInput = typeof CharacterModel.createModel.static;
 export type CharacterRenameInput = typeof CharacterModel.renameModel.static;
 export type CharacterRelocateInput = typeof CharacterModel.relocateModel.static;
 export type CharacterDeleteInput = typeof CharacterModel.deleteModel.static;
+export type CharacterRestoreInput = typeof CharacterModel.restoreModel.static;
 
 export type CharacterFile = { module: string; data: CharacterData };

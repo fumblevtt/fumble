@@ -12,12 +12,15 @@ import { PermissionService } from '@server/modules/permission/service';
 import { cleanupTestStorage, createRoomFixture, getTestDatabase } from '@server/test/helpers';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { Trash } from '@server/storage/trash';
+import { canSeeLink } from '@server/board/links';
 import { CharacterService, MAX_CHARACTER_FILE_BYTES, serializeCharacter } from './service';
 
 const db = getTestDatabase();
 const MODULE = 'delta-green';
 
 afterEach(() => {
+  Trash.clearForTesting();
   cleanupTestStorage();
   for (const table of ['character', 'room_module', 'role_permission', 'player', 'account_room']) {
     db.run(`DELETE FROM ${table}`);
@@ -207,5 +210,90 @@ describe('CharacterService', () => {
     expect(() =>
       serializeCharacter({ module: MODULE, data: { text: 'x'.repeat(MAX_CHARACTER_FILE_BYTES) } }),
     ).toThrow(PayloadTooLargeError);
+  });
+});
+
+describe('CharacterService trash', () => {
+  const asPlayer = (userId: string) => ({ userId, role: Permission.Player, canDraw: true });
+  const path = '/Agent Smith.json';
+
+  test('hides a deleted character and restores it with the same id and data', async () => {
+    const { roomId, playerId, id } = setup();
+    const { trashId } = await CharacterService.delete(roomId, playerId, { path, tabId: 'tab' });
+    expect(trashId).toBeString();
+    expect(await charactersOf(roomId, playerId)).toEqual([]);
+
+    const { entry } = CharacterService.restore(roomId, playerId, { trashId: trashId ?? '' });
+    expect(entry).toMatchObject({ id, path, moduleId: MODULE, disabled: false });
+    expect(CharacterService.get(roomId, id, playerId).data).toEqual({ hp: 10 });
+    expect((await charactersOf(roomId, playerId)).map((character) => character.id)).toEqual([id]);
+  });
+
+  test('treats a trashed character as missing for sheets, saves and links', async () => {
+    const { roomId, gamemasterId, playerId, id } = setup();
+    const link = `fumble://character/${id}`;
+    expect(canSeeLink(link, roomId, asPlayer(playerId))).toBe(true);
+
+    const { trashId } = await CharacterService.delete(roomId, playerId, { path, tabId: 'tab' });
+    expect(() => CharacterService.get(roomId, id, playerId)).toThrow(ResourceNotFoundError);
+    expect(() => CharacterService.get(roomId, id, gamemasterId)).toThrow(ResourceNotFoundError);
+    expect(() => CharacterService.save(roomId, id, playerId, { patch: { hp: 1 } })).toThrow(
+      ResourceNotFoundError,
+    );
+    expect(canSeeLink(link, roomId, asPlayer(playerId))).toBe(false);
+
+    CharacterService.restore(roomId, playerId, { trashId: trashId ?? '' });
+    expect(canSeeLink(link, roomId, asPlayer(playerId))).toBe(true);
+  });
+
+  test('keeps the row while trashed and removes it when the trash is purged', async () => {
+    const { roomId, playerId, id } = setup();
+    const { trashId } = await CharacterService.delete(roomId, playerId, { path, tabId: 'tab' });
+    const rows = () => db.query('SELECT id FROM character WHERE id = ?').all(id).length;
+    expect(rows()).toBe(1);
+
+    await Trash.purgeOwner('tab');
+    expect(rows()).toBe(0);
+    expect(() => CharacterService.restore(roomId, playerId, { trashId: trashId ?? '' })).toThrow(
+      ResourceNotFoundError,
+    );
+  });
+
+  test('restores a folder with its characters and uses a copy name when the path is taken', async () => {
+    const { roomId, playerId, id } = setup();
+    CharacterService.create(roomId, playerId, { name: 'Team', isFolder: true });
+    CharacterService.move(roomId, playerId, { path, parentPath: '/Team' });
+    const { trashId } = await CharacterService.delete(roomId, playerId, {
+      path: '/Team',
+      tabId: 'tab',
+    });
+    CharacterService.create(roomId, playerId, { name: 'Team', isFolder: true });
+
+    const { entry } = CharacterService.restore(roomId, playerId, { trashId: trashId ?? '' });
+    expect(entry.path).toBe('/Team copy');
+    expect(CharacterService.get(roomId, id, playerId).path).toBe('/Team copy/Agent Smith.json');
+  });
+
+  test('deletes permanently without a tab id', async () => {
+    const { roomId, playerId, id } = setup();
+    const result = await CharacterService.delete(roomId, playerId, { path });
+    expect(result.trashId).toBeNull();
+    expect(db.query('SELECT id FROM character WHERE id = ?').all(id)).toHaveLength(0);
+  });
+
+  test('only the owner or a gamemaster restores', async () => {
+    const { roomId, gamemasterId, playerId } = setup();
+    const otherId = addPlayer(roomId, 'Other');
+    const { trashId } = await CharacterService.delete(roomId, playerId, { path, tabId: 'tab' });
+    expect(() => CharacterService.restore(roomId, otherId, { trashId: trashId ?? '' })).toThrow(
+      ResourceNotFoundError,
+    );
+    expect(() =>
+      CharacterService.restore(roomId, otherId, { trashId: trashId ?? '', playerId }),
+    ).toThrow(ForbiddenError);
+    expect(
+      CharacterService.restore(roomId, gamemasterId, { trashId: trashId ?? '', playerId }).entry
+        .path,
+    ).toBe(path);
   });
 });
