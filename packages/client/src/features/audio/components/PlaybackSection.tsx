@@ -30,7 +30,7 @@ import {
 } from '@fluentui/react-icons';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAudioTreeState, useAudioTreeStore } from '../stores/audioTree';
+import { usePlaybackState, usePlaybackStore } from '../stores/audio';
 import type { AudioTrackStatus } from '../utils/audioEngine';
 import { Waveform } from './Waveform';
 
@@ -311,15 +311,15 @@ export function PlaybackSection({
 }) {
   const classes = useStyles();
   const { t } = useTranslation();
-  const audioTree = useAudioTreeStore();
-  const open = useAudioTreeState((state) => state.playbackOpen);
+  const playback = usePlaybackStore();
+  const open = usePlaybackState((state) => state.open);
   const active = Object.entries(statuses).filter(([, status]) => !status.ended && !status.scene);
 
   return (
     <ExplorerSection
       title={t('audio.playback.title', { count: active.length })}
       open={open}
-      onOpenChange={audioTree.getState().setPlaybackOpen}
+      onOpenChange={playback.getState().setOpen}
       placement="top"
       actions={
         active.length > 0 && (

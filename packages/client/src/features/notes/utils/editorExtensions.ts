@@ -13,6 +13,7 @@ import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/lang
 import { languages } from '@codemirror/language-data';
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
 import {
+  Compartment,
   EditorSelection,
   EditorState,
   type Extension,
@@ -435,6 +436,55 @@ function wikilinkAt(view: EditorView, pos: number): string | undefined {
   return undefined;
 }
 
+const changeListener = (callbacks: Pick<EditorCallbacks, 'onChange'>) =>
+  EditorView.updateListener.of((update) => {
+    if (!update.docChanged) return;
+    const remote = update.transactions.every(
+      (transaction) => !transaction.docChanged || transaction.annotation(Transaction.remote),
+    );
+    callbacks.onChange(update.state.doc.toString(), remote);
+  });
+
+const baseKeymap = (...extra: KeyBinding[]) =>
+  keymap.of([
+    ...extra,
+    ...closeBracketsKeymap,
+    ...completionKeymap,
+    ...searchKeymap,
+    ...historyKeymap,
+    indentWithTab,
+    ...defaultKeymap,
+  ]);
+
+const textTheme = EditorView.theme({
+  '.cm-scroller': { fontFamily: tokens.fontFamilyMonospace, fontSize: '0.9em' },
+});
+
+export const textLanguage = new Compartment();
+
+export function createTextEditorExtensions(
+  callbacks: Pick<EditorCallbacks, 'onChange'>,
+): Extension[] {
+  return [
+    history(),
+    lineNumbers(),
+    highlightActiveLineGutter(),
+    drawSelection(),
+    dropCursor(),
+    closeBrackets(),
+    highlightSelectionMatches(),
+    EditorView.lineWrapping,
+    textLanguage.of([]),
+    syntaxHighlighting(highlightStyle),
+    modifierClass,
+    theme,
+    textTheme,
+    translatedPhrases(),
+    baseKeymap(),
+    changeListener(callbacks),
+  ];
+}
+
 export function createEditorExtensions(callbacks: EditorCallbacks): Extension[] {
   return [
     history(),
@@ -453,22 +503,13 @@ export function createEditorExtensions(callbacks: EditorCallbacks): Extension[] 
     markdown({ base: markdownLanguage, codeLanguages: languages, addKeymap: true }),
     syntaxHighlighting(highlightStyle),
     codeBlockLines,
-    // Enter continues lists and quotes, Backspace removes their markup, as in Obsidian.
     wikilinkMarks,
     livePreview,
     modifierClass,
     theme,
     translatedPhrases(),
     placeholder(i18n.t('notes.editor.placeholder')),
-    keymap.of([
-      ...formattingKeymap,
-      ...closeBracketsKeymap,
-      ...completionKeymap,
-      ...searchKeymap,
-      ...historyKeymap,
-      indentWithTab,
-      ...defaultKeymap,
-    ]),
+    baseKeymap(...formattingKeymap),
     EditorView.domEventHandlers({
       mousedown: (event, view) => {
         if (!(event.ctrlKey || event.metaKey)) return false;
@@ -480,12 +521,6 @@ export function createEditorExtensions(callbacks: EditorCallbacks): Extension[] 
         return true;
       },
     }),
-    EditorView.updateListener.of((update) => {
-      if (!update.docChanged) return;
-      const remote = update.transactions.every(
-        (transaction) => !transaction.docChanged || transaction.annotation(Transaction.remote),
-      );
-      callbacks.onChange(update.state.doc.toString(), remote);
-    }),
+    changeListener(callbacks),
   ];
 }

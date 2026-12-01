@@ -3,6 +3,7 @@ import type { NoteDTO, NoteTreeDTO } from '@fumblevtt/server';
 import { responseData } from '@client/api/response';
 import { queryClient } from '@client/lib/queryClient';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { TAB_ID } from '@client/utils/tabId';
 import { playerClient } from './clients/player';
 import { queryKeys } from './queryKeys';
 
@@ -43,16 +44,25 @@ export function useNoteBacklinks(roomId: string, noteId: string, { enabled = tru
   });
 }
 
-export interface NoteMutationOptions {
-  onRelocated?: (playerId: string, from: string, to: string) => void;
-}
+type Relocation = {
+  playerId: string;
+  path: string;
+  parentPath: string | null;
+  targetPlayerId: string;
+};
 
-export function useNoteMutations(roomId: string, options: NoteMutationOptions = {}) {
+export function useNoteMutations(roomId: string) {
   const refreshNotes = () =>
     queryClient.invalidateQueries({ queryKey: queryKeys.room(roomId).notes });
   const asNote =
     (playerId: string) =>
     (note: NoteDTO): Note => ({ ...note, playerId });
+  const relocation = ({ playerId, path, parentPath, targetPlayerId }: Relocation) => ({
+    path,
+    parentPath: parentPath ?? '/',
+    playerId,
+    targetPlayerId,
+  });
 
   const create = useMutation({
     mutationKey: mutationKeys.room(roomId).notes.create,
@@ -81,53 +91,67 @@ export function useNoteMutations(roomId: string, options: NoteMutationOptions = 
       name: string;
     }) =>
       asNote(playerId)(responseData(await notesApi(roomId).rename.post({ path, name, playerId }))),
-    onSuccess: (note, { path }) => options.onRelocated?.(note.playerId, path, note.path),
     onSettled: refreshNotes,
   });
 
   const move = useMutation({
     mutationKey: mutationKeys.room(roomId).notes.move,
-    mutationFn: async ({
-      playerId,
-      path,
-      parentPath,
-    }: {
-      playerId: string;
-      path: string;
-      parentPath: string | null;
-    }) =>
-      asNote(playerId)(
-        responseData(
-          await notesApi(roomId).move.post({ path, parentPath: parentPath ?? '/', playerId }),
-        ),
-      ),
-    onSuccess: (note, { path }) => options.onRelocated?.(note.playerId, path, note.path),
+    mutationFn: async (body: Relocation) =>
+      asNote(body.targetPlayerId)(responseData(await notesApi(roomId).move.post(relocation(body)))),
+    onSettled: refreshNotes,
+  });
+
+  const copy = useMutation({
+    mutationKey: mutationKeys.room(roomId).notes.copy,
+    mutationFn: async (body: Relocation) =>
+      asNote(body.targetPlayerId)(responseData(await notesApi(roomId).copy.post(relocation(body)))),
     onSettled: refreshNotes,
   });
 
   const remove = useMutation({
     mutationKey: mutationKeys.room(roomId).notes.remove,
-    mutationFn: async ({ playerId, path }: { playerId: string; path: string }) =>
-      responseData(await notesApi(roomId).delete({ path, playerId })).orphanedAttachments.map(
-        asNote(playerId),
-      ),
+    mutationFn: async ({ playerId, path }: { playerId: string; path: string }) => {
+      const { trashId, orphanedAttachments } = responseData(
+        await notesApi(roomId).delete({ path, playerId, tabId: TAB_ID }),
+      );
+      if (!trashId) throw new Error('Not moved to the trash');
+      return { trashId, orphans: orphanedAttachments.map(asNote(playerId)) };
+    },
+    onSettled: refreshNotes,
+  });
+
+  const restore = useMutation({
+    mutationKey: mutationKeys.room(roomId).notes.restore,
+    mutationFn: async ({ playerId, trashId }: { playerId: string; trashId: string }) =>
+      asNote(playerId)(responseData(await notesApi(roomId).restore.post({ trashId, playerId }))),
     onSettled: refreshNotes,
   });
 
   const upload = useMutation({
     mutationKey: mutationKeys.room(roomId).notes.upload,
-    mutationFn: async ({ playerId, name, file }: { playerId: string; name: string; file: File }) =>
+    mutationFn: async ({
+      playerId,
+      name,
+      file,
+      parentPath,
+    }: {
+      playerId: string;
+      name: string;
+      file: File;
+      parentPath?: string;
+    }) =>
       asNote(playerId)(
         responseData(
-          await notesApi(roomId).attachments.post({
+          await notesApi(roomId).files.post({
             file,
             name,
             playerId,
+            ...(parentPath && { parentPath }),
           }),
         ),
       ),
     onSettled: refreshNotes,
   });
 
-  return { create, rename, move, remove, upload };
+  return { create, rename, move, copy, remove, restore, upload };
 }

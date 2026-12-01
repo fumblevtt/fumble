@@ -2,10 +2,18 @@ import { useNotes } from '@client/api/notes';
 import { revealTreeRow } from '@client/components/Explorer/Explorer';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { useCharacterTrees } from '@client/features/characters/api/characters';
-import { useCharacterTreeStore } from '@client/features/characters/stores/characterTree';
-import { useNotesStore } from '@client/features/notes/stores/notes';
+import {
+  revealCharacter,
+  useCharacterTreeStore,
+} from '@client/features/characters/stores/characterTree';
+import { itemKey } from '@client/components/Explorer/core/logic';
+import { revealNote, useNotesStore } from '@client/features/notes/stores/notes';
 import { useSceneItems } from '@client/features/scenes/api/scenes';
-import { useSceneTreeStore } from '@client/features/scenes/stores/sceneTree';
+import {
+  revealScene,
+  SCENE_TREE,
+  useSceneTreeStore,
+} from '@client/features/scenes/stores/sceneTree';
 import { useDrawerStore } from '@client/stores/drawer';
 import type { Tab } from '@client/stores/tabs';
 
@@ -23,33 +31,27 @@ export function useRevealTab() {
     if (tab.kind === 'scene') {
       const scene = scenes.get(tab.id);
       if (!scene) return;
-      const state = sceneTree.getState();
-      if (scene.parentId) state.openFolder(scene.parentId);
-      state.select(scene.id);
-      state.setSearch('');
+      revealScene(sceneTree, scene);
+      sceneTree.getState().setSearch('');
       show('scenes');
-      revealTreeRow(document.body, 'data-scene-item', scene.id);
+      revealTreeRow(document.body, 'data-explorer-key', itemKey(SCENE_TREE, scene));
     } else if (tab.kind === 'note') {
       const note = notes?.find((candidate) => candidate.id === tab.id);
       if (!note) return;
-      const state = notesTree.getState();
-      if (note.parentPath) state.openFolder(note.playerId, note.parentPath);
-      state.select({ playerId: note.playerId, path: note.path });
-      state.setSearch('');
+      revealNote(notesTree, note);
+      notesTree.getState().setSearch('');
       show('notes');
-      revealTreeRow(document.body, 'data-note-item', note.path);
+      revealTreeRow(document.body, 'data-explorer-key', itemKey(note.playerId, note));
     } else {
       const tree = characterTrees?.find((candidate) =>
         candidate.entries.some((entry) => entry.id === tab.id),
       );
       const entry = tree?.entries.find((candidate) => candidate.id === tab.id);
       if (!tree || !entry) return;
-      const state = characterTree.getState();
-      if (entry.parentPath) state.openFolder(tree.playerId, entry.parentPath);
-      state.select({ playerId: tree.playerId, path: entry.path });
-      state.setSearch('');
+      revealCharacter(characterTree, tree.playerId, entry);
+      characterTree.getState().setSearch('');
       show('characters');
-      revealTreeRow(document.body, 'data-character-item', entry.path);
+      revealTreeRow(document.body, 'data-explorer-key', itemKey(tree.playerId, entry));
     }
   };
 }

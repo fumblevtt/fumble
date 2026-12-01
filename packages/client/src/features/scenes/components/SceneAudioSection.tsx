@@ -8,7 +8,7 @@ import { useRoomSocket } from '@client/api/socket/RoomSocketProvider';
 import { ExplorerMessage, ExplorerSection } from '@client/components/Explorer/Explorer';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { showToast } from '@client/components/Toast/toast.service';
-import { useSceneTree, useSceneTreeStore } from '@client/features/scenes/stores/sceneTree';
+import { useSceneAudioOpen } from '@client/features/scenes/stores/sceneTree';
 import { WebsocketEvents } from '@fumblevtt/shared';
 import { makeStyles } from '@fluentui/react-components';
 import { useTranslation } from 'react-i18next';
@@ -24,8 +24,8 @@ export function SceneAudioSection({ sceneId }: { sceneId: string }) {
   const { t } = useTranslation();
   const roomId = useRoomId();
   const { socket } = useRoomSocket();
-  const sceneTree = useSceneTreeStore();
-  const open = useSceneTree((state) => state.audioOpen);
+  const open = useSceneAudioOpen((state) => state.open);
+  const setOpen = useSceneAudioOpen((state) => state.setOpen);
   const { data: entries = [] } = useAudioLibrary(roomId);
   const { data: trackIds = [] } = useSceneAudio(roomId, sceneId);
   const setScene = useSceneAudioMutation(roomId);
@@ -45,7 +45,7 @@ export function SceneAudioSection({ sceneId }: { sceneId: string }) {
     <ExplorerSection
       title={title}
       open={open}
-      onOpenChange={sceneTree.getState().setAudioOpen}
+      onOpenChange={setOpen}
     >
       {trackIds.length ? (
         <ul

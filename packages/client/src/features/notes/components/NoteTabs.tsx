@@ -1,7 +1,7 @@
 import { type Note, noteFileUrl, useNotes } from '@client/api/notes';
 import { showToast } from '@client/components/Toast/toast.service';
 import { useRoomSocket } from '@client/api/socket/RoomSocketProvider';
-import { isNoteAttachment, type NoteSession, WebsocketEvents } from '@fumblevtt/shared';
+import { isNoteImage, type NoteSession, WebsocketEvents } from '@fumblevtt/shared';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { getActiveTab, useTabs, useTabsStore } from '@client/stores/tabs';
 import { Button, makeStyles, mergeClasses, Spinner, tokens } from '@fluentui/react-components';
@@ -102,7 +102,7 @@ export function NoteView({ noteId, active }: { noteId: string; active: boolean }
       </div>
     );
   }
-  if (isNoteAttachment(note.path)) return <AttachmentView note={{ ...note, id: noteId }} />;
+  if (isNoteImage(note.path)) return <AttachmentView note={{ ...note, id: noteId }} />;
   return (
     <NoteEditorView
       noteId={noteId}

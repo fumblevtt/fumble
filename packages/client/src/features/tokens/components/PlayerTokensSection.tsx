@@ -4,9 +4,10 @@ import {
   useExplorerTreeStyles,
 } from '@client/components/Explorer/Explorer';
 import { matchesSearch } from '@client/components/Explorer/tree';
-import { useTokensState, useTokensStore } from '@client/features/tokens/stores/tokens';
+import { useTokensState } from '@client/features/tokens/stores/tokens';
 import { displayName } from '@fumblevtt/shared';
 import { FlatTree } from '@fluentui/react-components';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PlayerTokenItem } from './PlayerTokenItem';
 import type { TokenPlayer, usePlayerTokens } from '../hooks/usePlayerTokens';
@@ -22,8 +23,7 @@ export function PlayerTokensSection({
 }) {
   const { t } = useTranslation();
   const treeClasses = useExplorerTreeStyles();
-  const tokensStore = useTokensStore();
-  const open = useTokensState((state) => state.playersOpen);
+  const [open, setOpen] = useState(true);
   const search = useTokensState((state) => state.search);
   const { players, tokenOf } = playerTokens;
   const shown = players.filter((player) => matchesSearch(displayName(player), search));
@@ -32,7 +32,7 @@ export function PlayerTokensSection({
     <ExplorerSection
       title={t('tokens.players')}
       open={open}
-      onOpenChange={tokensStore.getState().setPlayersOpen}
+      onOpenChange={setOpen}
     >
       {shown.length ? (
         <FlatTree

@@ -7,18 +7,16 @@ import {
 } from '@fumblevtt/shared';
 import { playerClient } from '@client/api/clients/player';
 import { mutationKeys } from '@client/api/mutationKeys';
-import { usePlayerProfile } from '@client/api/player/useProfile';
 import { queryKeys } from '@client/api/queryKeys';
-import { apiError, responseData } from '@client/api/response';
+import { responseData } from '@client/api/response';
 import { useRoomSocket } from '@client/api/socket/RoomSocketProvider';
 import { showToast } from '@client/components/Toast/toast.service';
 import { fetchSheetModule } from '@client/hooks/useSheetModule';
 import i18n from '@client/lib/i18n';
 import { queryClient } from '@client/lib/queryClient';
-import { useTabsStore } from '@client/stores/tabs';
+import { TAB_ID } from '@client/utils/tabId';
 import { queryOptions, useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { getCharacterTreeStore } from '../stores/characterTree';
 import { downloadJson, readJsonFile } from '../utils/jsonFile';
 
 const charactersApi = (roomId: string) => playerClient.rooms({ id: roomId }).characters;
@@ -52,16 +50,23 @@ export function useCharacter(roomId: string, characterId: string) {
   return useQuery(characterQueryOptions(roomId, characterId));
 }
 
+type Relocation = {
+  playerId: string;
+  path: string;
+  parentPath: string | null;
+  targetPlayerId: string;
+};
+
 export function useCharacterMutations(roomId: string) {
   const keys = mutationKeys.room(roomId).characters;
-  const store = getCharacterTreeStore(roomId);
-  const { data: me } = usePlayerProfile(roomId);
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: queryKeys.room(roomId).characters });
-  const relocated = (playerId: string, from: string, to: string) => {
-    store.getState().followPath(playerId, from, to);
-    store.getState().select({ playerId, path: to });
-  };
+  const relocation = ({ playerId, path, parentPath, targetPlayerId }: Relocation) => ({
+    path,
+    parentPath: parentPath ?? '/',
+    fromPlayerId: playerId,
+    toPlayerId: targetPlayerId,
+  });
 
   const create = useMutation({
     mutationKey: keys.create,
@@ -71,87 +76,52 @@ export function useCharacterMutations(roomId: string) {
       isFolder?: boolean;
       moduleId?: string;
       data?: Record<string, unknown>;
-      playerId?: string;
+      playerId: string;
     }) => responseData(await charactersApi(roomId).post(body)),
-    onError: (error, { isFolder }) =>
-      showError(
-        isFolder
-          ? i18n.t('characters.error.createFolder')
-          : i18n.t('characters.error.createCharacter'),
-        error,
-      ),
     onSettled: refresh,
   });
 
   const rename = useMutation({
     mutationKey: keys.rename,
-    mutationFn: async (body: { path: string; name: string; playerId?: string }) =>
+    mutationFn: async (body: { path: string; name: string; playerId: string }) =>
       responseData(await charactersApi(roomId).rename.post(body)),
-    onSuccess: (entry, { path, playerId = me?.id }) => {
-      if (playerId) relocated(playerId, path, entry.path);
-    },
-    onError: (error) => showError(i18n.t('characters.error.rename'), error),
     onSettled: refresh,
   });
 
   const move = useMutation({
     mutationKey: keys.move,
-    mutationFn: async ({
-      parentPath,
-      ...body
-    }: {
-      path: string;
-      parentPath: string | null;
-      fromPlayerId?: string;
-      toPlayerId?: string;
-    }) =>
-      responseData(
-        await charactersApi(roomId).move.post({ ...body, parentPath: parentPath ?? '/' }),
-      ),
-    onSuccess: (entry, { path, parentPath, fromPlayerId = me?.id, toPlayerId = me?.id }) => {
-      if (!toPlayerId) return;
-      if (parentPath) store.getState().openFolder(toPlayerId, parentPath);
-      if (fromPlayerId === toPlayerId) relocated(toPlayerId, path, entry.path);
-      else store.getState().select({ playerId: toPlayerId, path: entry.path });
-    },
-    onError: (error) => showError(i18n.t('characters.error.move'), error),
+    mutationFn: async (body: Relocation) =>
+      responseData(await charactersApi(roomId).move.post(relocation(body))),
     onSettled: refresh,
   });
 
   const copy = useMutation({
     mutationKey: keys.copy,
-    mutationFn: async ({
-      parentPath,
-      ...body
-    }: {
-      path: string;
-      parentPath: string | null;
-      fromPlayerId?: string;
-      toPlayerId?: string;
-    }) =>
-      responseData(
-        await charactersApi(roomId).copy.post({ ...body, parentPath: parentPath ?? '/' }),
-      ),
-    onSuccess: (entry, { parentPath, toPlayerId = me?.id }) => {
-      if (!toPlayerId) return;
-      if (parentPath) store.getState().openFolder(toPlayerId, parentPath);
-      store.getState().select({ playerId: toPlayerId, path: entry.path });
-    },
-    onError: (error) => showError(i18n.t('characters.error.paste'), error),
+    mutationFn: async (body: Relocation) =>
+      responseData(await charactersApi(roomId).copy.post(relocation(body))),
     onSettled: refresh,
   });
 
   const remove = useMutation({
     mutationKey: keys.remove,
-    mutationFn: async (body: { path: string; playerId?: string }) => {
-      const { error } = await charactersApi(roomId).delete(body);
-      if (error) throw apiError(error);
+    mutationFn: async (body: { path: string; playerId: string }) => {
+      const { trashId } = responseData(
+        await charactersApi(roomId).delete({ ...body, tabId: TAB_ID }),
+      );
+      if (!trashId) throw new Error('Not moved to the trash');
+      return trashId;
     },
-    onError: (error) => showError(i18n.t('characters.error.delete'), error),
     onSettled: refresh,
   });
 
-  return { create, rename, move, copy, remove };
+  const restore = useMutation({
+    mutationKey: keys.restore,
+    mutationFn: async (body: { trashId: string; playerId: string }) =>
+      responseData(await charactersApi(roomId).restore.post(body)),
+    onSettled: refresh,
+  });
+
+  return { create, rename, move, copy, remove, restore };
 }
 
 export function useCharacterEvents(roomId: string) {
@@ -190,35 +160,15 @@ export function useExportCharacter(roomId: string) {
   });
 }
 
-export function useImportCharacter(roomId: string) {
-  const { create } = useCharacterMutations(roomId);
-  const tabs = useTabsStore();
-  return useMutation({
-    mutationFn: async ({
-      file,
-      parentPath,
-      playerId,
-      moduleId: picked,
-    }: {
-      file: File;
-      parentPath: string | null;
-      playerId: string;
-      moduleId: string;
-    }) => {
-      const content = await readJsonFile(file);
-      const moduleId = characterFileModule(content) ?? picked;
-      const sheetModule = await loadModule(roomId, moduleId);
-      const raw = sheetModule.importCharacter(content);
-      if (raw == null) throw new Error(i18n.t('characters.error.unknownFormat'));
-      const data = sheetModule.parse(raw);
-      if (!isJsonObject(data)) throw new Error(i18n.t('characters.error.unreadableFile'));
-      const name = sheetModule.getName(data).trim() || file.name.replace(/\.json$/i, '');
-      return create.mutateAsync({ name, parentPath, moduleId, data, playerId });
-    },
-    onSuccess: (entry, { playerId }) => {
-      getCharacterTreeStore(roomId).getState().select({ playerId, path: entry.path });
-      if (entry.id) tabs.getState().open('character', entry.id, { preview: false });
-    },
-    onError: (error) => showError(i18n.t('characters.error.import'), error),
-  });
+export async function readCharacterFile(roomId: string, file: File, pickedModuleId?: string) {
+  const content = await readJsonFile(file);
+  const moduleId = characterFileModule(content) ?? pickedModuleId;
+  if (!moduleId) throw new Error(i18n.t('characters.error.unknownFormat'));
+  const sheetModule = await loadModule(roomId, moduleId);
+  const raw = sheetModule.importCharacter(content);
+  if (raw == null) throw new Error(i18n.t('characters.error.unknownFormat'));
+  const data = sheetModule.parse(raw);
+  if (!isJsonObject(data)) throw new Error(i18n.t('characters.error.unreadableFile'));
+  const name = sheetModule.getName(data).trim() || file.name.replace(/\.json$/i, '');
+  return { name, moduleId, data };
 }

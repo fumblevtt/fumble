@@ -12,7 +12,7 @@ export function TokenPortrait({ token, size = 24 }: { token: TokenAppearance; si
     return (
       <img
         src={data.dataURL}
-        alt={token.name}
+        alt=""
         width={size}
         height={size}
         draggable={false}
@@ -22,8 +22,7 @@ export function TokenPortrait({ token, size = 24 }: { token: TokenAppearance; si
   const label = isError ? t('tokens.errors.image') : token.name;
   return (
     <span
-      role="img"
-      aria-label={label}
+      aria-hidden
       title={label}
       style={{ width: size, height: size, display: 'inline-block' }}
     />

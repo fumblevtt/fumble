@@ -1,5 +1,3 @@
-import { folderLabel, type TreeItemPosition } from '@client/components/Explorer/tree';
-import { TreeRow } from '@client/components/Explorer/TreeRow';
 import { makeStyles, tokens } from '@fluentui/react-components';
 import { useTranslation } from 'react-i18next';
 
@@ -13,14 +11,6 @@ const useStyles = makeStyles({
     stroke: tokens.colorBrandForeground1,
     transitionProperty: 'stroke-dashoffset',
     transitionDuration: tokens.durationNormal,
-  },
-  name: {
-    flex: 1,
-    minWidth: 0,
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-    color: tokens.colorNeutralForeground3,
   },
 });
 
@@ -59,37 +49,5 @@ export function UploadProgressRing({ name, progress }: { name: string; progress:
         strokeDashoffset={CIRCUMFERENCE * (1 - progress)}
       />
     </svg>
-  );
-}
-
-export function AudioUploadRow({
-  item,
-  upload,
-  searching,
-}: {
-  item: TreeItemPosition & { path: string };
-  upload: AudioUpload;
-  searching: boolean;
-}) {
-  const classes = useStyles();
-
-  return (
-    <TreeRow
-      value={item.path}
-      parentValue={searching ? undefined : (upload.parentPath ?? undefined)}
-      aria-posinset={item.siblingPos}
-      aria-setsize={item.siblingCount}
-      level={item.level}
-      isFolder={false}
-      description={searching ? folderLabel(upload.parentPath) : undefined}
-      icon={
-        <UploadProgressRing
-          name={upload.name}
-          progress={upload.progress}
-        />
-      }
-    >
-      <span className={classes.name}>{upload.name}</span>
-    </TreeRow>
   );
 }

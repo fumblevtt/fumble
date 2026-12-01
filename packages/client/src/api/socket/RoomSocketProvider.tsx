@@ -1,3 +1,4 @@
+import { TAB_ID } from '@client/utils/tabId';
 import { type EmitEventMap, type ListenEventMap, WebsocketEvents } from '@fumblevtt/shared';
 import { queryClient } from '@client/lib/queryClient';
 import { useNavigate } from '@tanstack/react-router';
@@ -55,7 +56,9 @@ export const RoomSocketProvider: React.FC<RoomSocketProviderProps> = ({
   const [joinCount, setJoinCount] = useState(0);
   const [joinedSceneId, setJoinedSceneId] = useState<string | null>(null);
   const handshake = useEffectEvent(() =>
-    sceneId === undefined ? { roomId: id } : { roomId: id, sceneId, viewer },
+    sceneId === undefined
+      ? { roomId: id, tabId: TAB_ID }
+      : { roomId: id, sceneId, viewer, tabId: TAB_ID },
   );
   const sceneChanged = useEffectEvent((next: string | null) => {
     setJoinedSceneId(next);

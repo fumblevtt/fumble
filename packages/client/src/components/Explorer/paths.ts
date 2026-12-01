@@ -24,9 +24,6 @@ export function activeGuideLevel(
   return folderAncestry(folder).length;
 }
 
-export type TreeLocation = { playerId: string; path: string };
-export type DropTarget = { playerId: string; folder: string | null };
-
 export const folderKey = (playerId: string, path: string) => `${playerId}${path}`;
 
 export const openFoldersOf = (openFolders: readonly string[], playerId: string) =>

@@ -1,8 +1,15 @@
+import { languages } from '@codemirror/language-data';
+import { LanguageDescription } from '@codemirror/language';
 import { EditorState, type Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { makeStyles } from '@fluentui/react-components';
 import { useEffect, useEffectEvent, useRef } from 'react';
-import { createEditorExtensions, type EditorCallbacks } from '../utils/editorExtensions';
+import {
+  createEditorExtensions,
+  createTextEditorExtensions,
+  type EditorCallbacks,
+  textLanguage,
+} from '../utils/editorExtensions';
 
 const useStyles = makeStyles({
   root: {
@@ -16,11 +23,14 @@ export interface MarkdownEditorProps extends EditorCallbacks {
   initialValue: string;
   /** Read once, like the initial value. */
   extensions?: Extension;
+  /** Opens a plain text file, highlighted by its name, instead of a note. */
+  textFileName?: string;
 }
 
 export function MarkdownEditor({
   initialValue,
   extensions = [],
+  textFileName,
   ...callbacks
 }: MarkdownEditorProps) {
   const classes = useStyles();
@@ -33,23 +43,37 @@ export function MarkdownEditor({
 
   const initialValueRef = useRef(initialValue);
   const extensionsRef = useRef(extensions);
+  const textFileNameRef = useRef(textFileName);
   useEffect(() => {
     if (!containerRef.current) return;
+    const fileName = textFileNameRef.current;
+    const editorCallbacks = {
+      onChange: (content: string, remote: boolean) => onChange(content, remote),
+      getNoteNames: () => getNoteNames(),
+      onOpenLink: (target: string) => onOpenLink(target),
+    };
     const view = new EditorView({
       parent: containerRef.current,
       state: EditorState.create({
         doc: initialValueRef.current,
         extensions: [
-          createEditorExtensions({
-            onChange: (content, remote) => onChange(content, remote),
-            getNoteNames: () => getNoteNames(),
-            onOpenLink: (target) => onOpenLink(target),
-          }),
+          fileName === undefined
+            ? createEditorExtensions(editorCallbacks)
+            : createTextEditorExtensions(editorCallbacks),
           extensionsRef.current,
         ],
       }),
     });
-    return () => view.destroy();
+    const description =
+      fileName === undefined ? null : LanguageDescription.matchFilename(languages, fileName);
+    let open = true;
+    void description?.load().then((support) => {
+      if (open) view.dispatch({ effects: textLanguage.reconfigure(support) });
+    });
+    return () => {
+      open = false;
+      view.destroy();
+    };
   }, []);
 
   return (

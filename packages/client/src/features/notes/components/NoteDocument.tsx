@@ -4,13 +4,14 @@ import { useRoomSocket } from '@client/api/socket/RoomSocketProvider';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { showToast } from '@client/components/Toast/toast.service';
 import { useNoteViewStore } from '@client/stores/drawer';
-import { useNotesStore } from '@client/features/notes/stores/notes';
+import { revealNote, useNotesStore } from '@client/features/notes/stores/notes';
 import { tabKey, useTabs, useTabsStore } from '@client/stores/tabs';
 import { IconAction } from '@client/components/IconAction';
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import {
   formatNoteLink,
-  isNoteAttachment,
+  isNoteImage,
+  isNoteText,
   type NoteSession,
   resolveNoteLink,
   WebsocketEvents,
@@ -27,7 +28,7 @@ import { useTranslation } from 'react-i18next';
 import { MarkdownEditor } from './MarkdownEditor';
 import { MarkdownPreview } from './MarkdownPreview';
 import { READABLE_LINE_WIDTH } from '../utils/layout';
-import { folderNames } from '../utils/notesTree';
+import { folderNames, noteLabel } from '../utils/notesTree';
 import { noteSync } from '../utils/noteSync';
 import { type EmbedSyntax, embedText, noteAttachments } from '../utils/noteAttachments';
 
@@ -47,7 +48,7 @@ function embedSource(
   target: string,
 ): string | null {
   const found = resolveNoteLink(notes, { syntax, target }, sourcePath);
-  return found?.id && isNoteAttachment(found.path) ? noteFileUrl(roomId, found.id) : null;
+  return found?.id && isNoteImage(found.path) ? noteFileUrl(roomId, found.id) : null;
 }
 
 const useStyles = makeStyles({
@@ -139,7 +140,8 @@ export function NoteDocument({ note, session, active, onResync }: NoteDocumentPr
   const setDefaultMode = useNoteViewStore((state) => state.setMode);
   const readable = useNoteViewStore((state) => state.readableLineLength);
   const setReadable = useNoteViewStore((state) => state.setReadableLineLength);
-  const [mode, setMode] = useState(defaultMode);
+  const isText = isNoteText(note.path);
+  const [mode, setMode] = useState(isText ? 'source' : defaultMode);
   const key = tabKey({ kind: 'note', id: note.id });
   const folders = folderNames(note.path);
 
@@ -203,15 +205,7 @@ export function NoteDocument({ note, session, active, onResync }: NoteDocumentPr
   }, [active]);
 
   const noteNames = useMemo(
-    () => [
-      ...new Set(
-        notes
-          .filter((note) => !note.isFolder)
-          .map((note) =>
-            isNoteAttachment(note.path) ? (note.path.split('/').pop() ?? note.name) : note.name,
-          ),
-      ),
-    ],
+    () => [...new Set(notes.filter((note) => !note.isFolder).map(noteLabel))],
     [notes],
   );
   const linkExists = useCallback(
@@ -221,9 +215,7 @@ export function NoteDocument({ note, session, active, onResync }: NoteDocumentPr
 
   const openNote = (target: Note) => {
     if (!target.id) return;
-    const state = notesStore.getState();
-    if (target.parentPath) state.openFolder(target.playerId, target.parentPath);
-    state.select({ playerId: target.playerId, path: target.path });
+    revealNote(notesStore, target);
     tabs.getState().open('note', target.id, { focus: true });
   };
 
@@ -260,6 +252,7 @@ export function NoteDocument({ note, session, active, onResync }: NoteDocumentPr
   }, [active, wantsFocus, tabs, key, focusContent, mode]);
 
   const toggleMode = () => {
+    if (isText) return;
     const next = mode === 'source' ? 'preview' : 'source';
     // Render the target view synchronously, so it can take the focus.
     flushSync(() => setMode(next));
@@ -280,10 +273,10 @@ export function NoteDocument({ note, session, active, onResync }: NoteDocumentPr
       <div className={classes.header}>
         <span
           className={classes.breadcrumb}
-          title={[...folders, note.name].join(' / ')}
+          title={[...folders, noteLabel(note)].join(' / ')}
         >
           {folders.map((folder) => `${folder} › `).join('')}
-          <span className={classes.title}>{note.name}</span>
+          <span className={classes.title}>{noteLabel(note)}</span>
         </span>
         <span
           className={mergeClasses(classes.status, saveStatus === 'error' && classes.statusError)}
@@ -296,11 +289,13 @@ export function NoteDocument({ note, session, active, onResync }: NoteDocumentPr
           icon={readable ? <TextColumnOneWideRegular /> : <TextColumnOneNarrowRegular />}
           onClick={() => setReadable(!readable)}
         />
-        <IconAction
-          label={mode === 'source' ? t('notes.document.readingView') : t('notes.document.edit')}
-          icon={mode === 'source' ? <BookOpenRegular /> : <EditRegular />}
-          onClick={toggleMode}
-        />
+        {!isText && (
+          <IconAction
+            label={mode === 'source' ? t('notes.document.readingView') : t('notes.document.edit')}
+            icon={mode === 'source' ? <BookOpenRegular /> : <EditRegular />}
+            onClick={toggleMode}
+          />
+        )}
       </div>
 
       <div className={classes.body}>
@@ -315,7 +310,8 @@ export function NoteDocument({ note, session, active, onResync }: NoteDocumentPr
         >
           <MarkdownEditor
             initialValue={session.doc}
-            extensions={[sync, attachments]}
+            extensions={isText ? sync : [sync, attachments]}
+            textFileName={isText ? noteLabel(note) : undefined}
             onChange={(value, remote) => {
               setContent(value);
               if (!remote) tabs.getState().keep(key);

@@ -1,4 +1,5 @@
 import type { AudioPlayback } from '@fumblevtt/shared';
+import type { AudioTrackStatus } from './audioEngine';
 
 const isKnown = (duration: number) => Number.isFinite(duration) && duration > 0;
 
@@ -30,3 +31,6 @@ export function formatTime(seconds: number): string {
   const rest = String(total % 60).padStart(2, '0');
   return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
 }
+
+export const isPlaying = (status: AudioTrackStatus | undefined) =>
+  !!status && !status.paused && !status.ended && !status.failed;

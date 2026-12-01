@@ -4,6 +4,7 @@ import i18n from '@client/lib/i18n';
 import { analyzeAudio } from '@client/utils/audioAnalysis';
 import { type AudioLibraryEntry, type AudioTrack, MAX_AUDIO_FILE_SIZE } from '@fumblevtt/shared';
 import { queryClient } from '@client/lib/queryClient';
+import { TAB_ID } from '@client/utils/tabId';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { playerClient, refreshPlayerSession } from './clients/player';
 import { queryKeys } from './queryKeys';
@@ -147,12 +148,19 @@ export function useAudioMutations(roomId: string) {
   const remove = useMutation({
     mutationKey: mutationKeys.room(roomId).audio.remove,
     mutationFn: async (path: string) => {
-      const { error } = await audioApi(roomId).delete({ path });
-      if (error) throw apiError(error);
+      const { trashId } = responseData(await audioApi(roomId).delete({ path, tabId: TAB_ID }));
+      if (!trashId) throw new Error('Not moved to the trash');
+      return trashId;
     },
     onSettled: refresh,
   });
-  return { upload, createFolder, update, rename, move, remove };
+  const restore = useMutation({
+    mutationKey: mutationKeys.room(roomId).audio.restore,
+    mutationFn: async (trashId: string) =>
+      responseData(await audioApi(roomId).restore.post({ trashId })),
+    onSettled: refresh,
+  });
+  return { upload, createFolder, update, rename, move, remove, restore };
 }
 
 export function useTrackWaveform(roomId: string, trackId: string, track: AudioTrack | null) {

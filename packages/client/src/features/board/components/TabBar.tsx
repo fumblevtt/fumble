@@ -27,7 +27,7 @@ import {
   PinRegular,
   TextBulletListTreeRegular,
 } from '@fluentui/react-icons';
-import { isNoteAttachment, isRoomAdmin, RolePermission } from '@fumblevtt/shared';
+import { isNoteImage, isNoteMarkdown, isRoomAdmin, RolePermission } from '@fumblevtt/shared';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSceneTabs } from '@client/hooks/useSceneTabs';
@@ -188,7 +188,7 @@ export function TabBar() {
     if (tab.kind === 'note') {
       const note = notes?.find((candidate) => candidate.id === tab.id);
       if (!note) return t('tabs.untitledNote');
-      return isNoteAttachment(note.path)
+      return !isNoteMarkdown(note.path)
         ? note.path.slice(note.path.lastIndexOf('/') + 1)
         : note.name;
     }
@@ -373,7 +373,7 @@ export function TabBar() {
             <span className={classes.icon}>
               {tab.kind === 'scene' && <ImageRegular />}
               {tab.kind === 'note' &&
-                (isNoteAttachment(notes?.find((note) => note.id === tab.id)?.path ?? '.md') ? (
+                (isNoteImage(notes?.find((note) => note.id === tab.id)?.path ?? '.md') ? (
                   <ImageRegular />
                 ) : (
                   <DocumentTextRegular />

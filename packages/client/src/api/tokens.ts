@@ -1,6 +1,7 @@
 import { mutationKeys } from '@client/api/mutationKeys';
-import { apiError, responseData } from '@client/api/response';
+import { responseData } from '@client/api/response';
 import type { TokenTemplate } from '@fumblevtt/shared';
+import { TAB_ID } from '@client/utils/tabId';
 import { queryClient } from '@client/lib/queryClient';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { playerClient } from './clients/player';
@@ -51,10 +52,25 @@ export function useTokenMutations(roomId: string) {
   const remove = useMutation({
     mutationKey: mutationKeys.room(roomId).tokens.remove,
     mutationFn: async (path: string) => {
-      const { error } = await tokensApi(roomId).delete({ path });
-      if (error) throw apiError(error);
+      const { trashId } = responseData(await tokensApi(roomId).delete({ path, tabId: TAB_ID }));
+      if (!trashId) throw new Error('Not moved to the trash');
+      return trashId;
     },
     onSettled: refresh,
   });
-  return { create, save, rename, move, remove };
+  const copy = useMutation({
+    mutationKey: mutationKeys.room(roomId).tokens.copy,
+    mutationFn: async (body: { path: string; parentPath: string | null }) =>
+      responseData(
+        await tokensApi(roomId).copy.post({ ...body, parentPath: body.parentPath ?? '/' }),
+      ),
+    onSettled: refresh,
+  });
+  const restore = useMutation({
+    mutationKey: mutationKeys.room(roomId).tokens.restore,
+    mutationFn: async (trashId: string) =>
+      responseData(await tokensApi(roomId).restore.post({ trashId })),
+    onSettled: refresh,
+  });
+  return { create, save, rename, move, remove, copy, restore };
 }

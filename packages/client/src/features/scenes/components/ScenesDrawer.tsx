@@ -1,44 +1,26 @@
-import { useIsRoomAdmin } from '@client/api/permissions';
 import { queryKeys } from '@client/api/queryKeys';
-import { createScenesCollection, useSceneItems } from '@client/features/scenes/api/scenes';
-import { Explorer, ExplorerTree, revealTreeRow } from '@client/components/Explorer/Explorer';
+import { useScenes } from '@client/features/scenes/api/scenes';
+import { Explorer, revealTreeRow } from '@client/components/Explorer/Explorer';
 import {
-  isSearching,
-  pendingCreateIndex,
-  searchTreeItems,
-  toggleItem,
-} from '@client/components/Explorer/tree';
-import { isInFolder } from '@client/components/Explorer/paths';
-import { useExplorerDrag } from '@client/components/Explorer/useExplorerDrag';
+  FileExplorerTree,
+  useExplorerDropZone,
+} from '@client/components/Explorer/core/FileExplorerTree';
+import { itemKey } from '@client/components/Explorer/core/logic';
+import { getTargetFolder } from '@client/components/Explorer/tree';
 import { IconAction } from '@client/components/IconAction';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import {
-  canPasteInto,
-  getCreateParentId,
-  useSceneTree,
-  useSceneTreeStore,
-} from '@client/features/scenes/stores/sceneTree';
-import { MenuDivider, MenuItem } from '@fluentui/react-components';
-import {
   ArrowClockwiseRegular,
-  ClipboardPasteRegular,
   FolderAddRegular,
   ImageAddRegular,
   SubtractSquareMultipleRegular,
 } from '@fluentui/react-icons';
-import { useLiveQuery } from '@tanstack/react-db';
 import { queryClient } from '@client/lib/queryClient';
-import { Fragment, useEffect, useMemo, useRef } from 'react';
+import { useEffect } from 'react';
+import { useStore } from 'zustand';
 import { useTranslation } from 'react-i18next';
-import { SceneItem } from './SceneItem';
-import { SceneItemRename } from './SceneItemRename';
-import {
-  canMoveInto,
-  type FlatSceneTreeItem,
-  getTargetFolder,
-  getVisibleSceneItems,
-} from '../utils/scenesTree';
-import { useSceneTreeMutations } from '../hooks/useSceneTreeMutations';
+import { useScenesExplorer } from '../hooks/useScenesExplorer';
+import { revealScene, SCENE_TREE } from '../stores/sceneTree';
 import { SceneAudioSection } from './SceneAudioSection';
 
 export interface ScenesDrawerProps {
@@ -49,90 +31,36 @@ export interface ScenesDrawerProps {
 export function ScenesDrawer({ sceneId, activeSceneId }: ScenesDrawerProps) {
   const { t } = useTranslation();
   const roomId = useRoomId();
-  const canEdit = useIsRoomAdmin(roomId);
-  const sceneTree = useSceneTreeStore();
-  const { move, paste } = useSceneTreeMutations();
-  const scenesCollection = useMemo(() => createScenesCollection(roomId), [roomId]);
-  const { data, isReady } = useLiveQuery((q) => q.from({ scene: scenesCollection }));
-  const items = useSceneItems(roomId);
-  const storedOpenFolders = useSceneTree((state) => state.openFolders);
-  const openFolders = isReady
-    ? storedOpenFolders.filter((id) => items.get(id)?.isFolder)
-    : storedOpenFolders;
-  const pendingCreate = useSceneTree((state) => state.pendingCreate);
-  const isRootDropTarget = useSceneTree((state) => state.dropFolder === null);
-  const canPasteIntoRoot = useSceneTree((state) => canPasteInto(state, items, null));
-  const search = useSceneTree((state) => state.search);
-  const searching = isSearching(search);
-  const results = searchTreeItems(data, search);
-  const treeRef = useRef<HTMLDivElement>(null);
-  const activePath = activeSceneId ? items.get(activeSceneId)?.path : undefined;
-  const isActive = (item: FlatSceneTreeItem) =>
-    item.isFolder
-      ? activePath !== undefined && isInFolder(activePath, item.path)
-      : item.id === activeSceneId;
+  const { adapter, actions } = useScenesExplorer({ sceneId, activeSceneId });
+  const { store } = adapter;
+  const { data: scenes = [] } = useScenes(roomId);
+  const search = useStore(store, (state) => state.search);
+  const drop = useExplorerDropZone(adapter, actions, SCENE_TREE, scenes);
 
-  const visible = getVisibleSceneItems(data, new Set(openFolders));
-  const pendingIndex = pendingCreate
-    ? pendingCreateIndex(
-        visible.map((item) => ({
-          path: item.path,
-          parentPath: item.parentId,
-          isFolder: item.isFolder,
-        })),
-        { isFolder: pendingCreate.itemType === 'folder', parentPath: pendingCreate.parentId },
-      )
-    : -1;
-  const pendingRow = pendingCreate && (
-    <SceneItemRename
-      key={`${pendingCreate.itemType}:${pendingCreate.parentId ?? 'root'}`}
-      pending={pendingCreate}
-    />
-  );
-
-  const beginCreate = (itemType: 'scene' | 'folder') => {
-    const state = sceneTree.getState();
-    state.beginCreate(itemType, getCreateParentId(state, items));
+  const beginCreate = (kind: string) => {
+    const selected = actions.selected();
+    const target = selected.length === 1 ? selected[0]?.item : undefined;
+    store.getState().beginCreate({ tree: SCENE_TREE, kind, parentPath: getTargetFolder(target) });
   };
 
-  const reveal = (item: FlatSceneTreeItem) => {
-    const state = sceneTree.getState();
-    const folder = item.isFolder ? item.id : item.parentId;
-    if (folder) state.openFolder(folder);
-    state.select(item.id);
-    state.setSearch('');
-    revealTreeRow(treeRef.current, 'data-scene-item', item.id);
-  };
-
-  const drag = useExplorerDrag({
-    dataType: 'application/x-fumblevtt-scene-item',
-    attribute: 'data-scene-item',
-    items,
-    enabled: canEdit && !searching,
-    getKey: (item) => item.id,
-    getFolder: getTargetFolder,
-    canMove: canMoveInto,
-    getState: sceneTree.getState,
-    onMove: (item, folderId) => move({ item, folderId }),
-  });
-
-  const sceneParentId = sceneId ? items.get(sceneId)?.parentId : undefined;
+  const current = scenes.find((scene) => scene.id === sceneId);
+  const currentPath = current?.path;
+  const currentParent = current?.parentPath ?? null;
   useEffect(() => {
-    if (!sceneId || sceneParentId === undefined) return;
-    const state = sceneTree.getState();
-    state.select(sceneId);
-    if (sceneParentId) state.openFolder(sceneParentId);
-    return revealTreeRow(treeRef.current, 'data-scene-item', sceneId, false);
-  }, [sceneTree, sceneId, sceneParentId]);
+    if (!sceneId || currentPath === undefined) return;
+    const scene = { id: sceneId, path: currentPath, parentPath: currentParent };
+    revealScene(store, scene);
+    return revealTreeRow(document.body, 'data-explorer-key', itemKey(SCENE_TREE, scene), false);
+  }, [store, sceneId, currentPath, currentParent]);
 
   return (
     <Explorer
-      {...drag}
+      {...drop}
       title={t('scenes.drawer.title')}
       search={search}
-      onSearchChange={sceneTree.getState().setSearch}
+      onSearchChange={store.getState().setSearch}
       footer={
-        canEdit && sceneId ? (
+        !adapter.readOnly && sceneId ? (
           <SceneAudioSection
             key="sceneAudio"
             sceneId={sceneId}
@@ -141,7 +69,7 @@ export function ScenesDrawer({ sceneId, activeSceneId }: ScenesDrawerProps) {
       }
       actions={
         <>
-          {canEdit && (
+          {!adapter.readOnly && (
             <>
               <IconAction
                 label={t('scenes.actions.newScene')}
@@ -165,78 +93,18 @@ export function ScenesDrawer({ sceneId, activeSceneId }: ScenesDrawerProps) {
           <IconAction
             label={t('scenes.actions.collapseFolders')}
             icon={<SubtractSquareMultipleRegular />}
-            onClick={() => sceneTree.getState().setOpenFolders(() => [])}
+            onClick={() => store.getState().setOpenFolders(() => [])}
           />
         </>
       }
     >
-      <ExplorerTree
-        ref={treeRef}
+      <FileExplorerTree
+        adapter={adapter}
+        actions={actions}
+        tree={SCENE_TREE}
+        items={scenes}
         label={t('scenes.drawer.title')}
-        openItems={openFolders}
-        onOpenItemChange={(id, open) =>
-          sceneTree.getState().setOpenFolders((folders) => toggleItem(folders, id, open))
-        }
-        dropTarget={isRootDropTarget}
-        noMatches={searching && !results.length}
-        onDeselect={() => sceneTree.getState().select(null)}
-        rootMenu={
-          canEdit && (
-            <>
-              <MenuItem
-                icon={<ImageAddRegular />}
-                onClick={() => sceneTree.getState().beginCreate('scene', null)}
-              >
-                {t('scenes.actions.newScene')}
-              </MenuItem>
-              <MenuItem
-                icon={<FolderAddRegular />}
-                onClick={() => sceneTree.getState().beginCreate('folder', null)}
-              >
-                {t('scenes.actions.newFolder')}
-              </MenuItem>
-              {canPasteIntoRoot && (
-                <>
-                  <MenuDivider />
-                  <MenuItem
-                    icon={<ClipboardPasteRegular />}
-                    secondaryContent="Ctrl+V"
-                    onClick={() => paste(null)}
-                  >
-                    {t('common.paste')}
-                  </MenuItem>
-                </>
-              )}
-            </>
-          )
-        }
-      >
-        {searching ? (
-          results.map((item) => (
-            <SceneItem
-              key={item.id}
-              item={item}
-              current={item.id === sceneId}
-              isActiveScene={isActive(item)}
-              onReveal={() => reveal(item)}
-            />
-          ))
-        ) : (
-          <>
-            {visible.map((item, index) => (
-              <Fragment key={item.id}>
-                {index === pendingIndex && pendingRow}
-                <SceneItem
-                  item={item}
-                  current={item.id === sceneId}
-                  isActiveScene={isActive(item)}
-                />
-              </Fragment>
-            ))}
-            {pendingIndex === visible.length && pendingRow}
-          </>
-        )}
-      </ExplorerTree>
+      />
     </Explorer>
   );
 }

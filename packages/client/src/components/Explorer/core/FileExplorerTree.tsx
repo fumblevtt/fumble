@@ -1,0 +1,806 @@
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogBody,
+  DialogContent,
+  DialogSurface,
+  DialogTitle,
+  makeStyles,
+  MenuDivider,
+  MenuItem,
+  mergeClasses,
+  tokens,
+} from '@fluentui/react-components';
+import {
+  ClipboardPasteRegular,
+  CopyRegular,
+  CutRegular,
+  DeleteRegular,
+  EditRegular,
+  OpenRegular,
+  TextBulletListTreeRegular,
+} from '@fluentui/react-icons';
+import type { TreeEntry } from '@fumblevtt/shared';
+import { type DragEvent, Fragment, type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { useStore } from 'zustand';
+import { useTranslation } from 'react-i18next';
+import { ContextMenu, type ContextMenuPosition } from '../ContextMenu';
+import { CopyLinkMenuItem } from '../CopyLinkMenuItem';
+import { ExplorerTree } from '../Explorer';
+import { OpenInNewWindowMenuItem } from '../OpenInNewWindowMenuItem';
+import { activeGuideLevel, folderAncestry, folderKey, isInFolder, openFoldersOf } from '../paths';
+import {
+  folderLabel,
+  getTargetFolder,
+  getVisibleTreeItems,
+  isSearching,
+  pendingCreateIndex,
+  searchTreeItems,
+  toggleItem,
+  type TreeItemPosition,
+} from '../tree';
+import { focusAndSelectNameInput, focusNameInput, TreeRow, useRenameInputStyles } from '../TreeRow';
+import {
+  canPaste,
+  canPlaceInto,
+  itemKey,
+  keyOf,
+  type Located,
+  rangeKeys,
+  toggleKey,
+} from './logic';
+import type { ExplorerActions, ExplorerAdapter } from './useExplorerActions';
+
+const DRAG_TYPE = 'application/x-fumblevtt-explorer';
+export const ROW_ACTIONS_DISPLAY = '--explorer-row-actions';
+const EXPAND_DELAY = 500;
+
+const useStyles = makeStyles({
+  dragImage: {
+    position: 'fixed',
+    top: '-1000px',
+    left: '-1000px',
+    paddingLeft: '7px',
+    paddingRight: '7px',
+    borderRadius: '10px',
+    fontFamily: tokens.fontFamilyBase,
+    fontSize: '12px',
+    lineHeight: '18px',
+    whiteSpace: 'nowrap',
+    color: tokens.colorNeutralForegroundOnBrand,
+    backgroundColor: tokens.colorBrandBackground,
+  },
+  row: {
+    [ROW_ACTIONS_DISPLAY]: 'none',
+    ':hover': { [ROW_ACTIONS_DISPLAY]: 'flex' },
+    ':focus-within': { [ROW_ACTIONS_DISPLAY]: 'flex' },
+  },
+  name: {
+    flex: 1,
+    minWidth: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+  emphasized: {
+    fontWeight: tokens.fontWeightBold,
+  },
+});
+
+type Props<T extends TreeEntry> = {
+  adapter: ExplorerAdapter<T>;
+  actions: ExplorerActions<T>;
+  tree: string;
+  items: readonly T[];
+  label: string;
+};
+
+type Positioned<T> = T & TreeItemPosition;
+
+export function FileExplorerTree<T extends TreeEntry>({
+  adapter,
+  actions,
+  tree,
+  items,
+  label,
+}: Props<T>) {
+  const { t } = useTranslation();
+  const { store } = adapter;
+  const treeRef = useRef<HTMLDivElement>(null);
+  const byPath = new Set(items.map((item) => item.path));
+  const openFolders = openFoldersOf(
+    useStore(store, (state) => state.openFolders),
+    tree,
+  ).filter((path) => byPath.has(path));
+  const pending = useStore(store, (state) =>
+    state.pendingCreate?.tree === tree ? state.pendingCreate : null,
+  );
+  const isRootDropTarget = useStore(
+    store,
+    (state) => state.dropTarget?.tree === tree && state.dropTarget.folder === null,
+  );
+  const search = useStore(store, (state) => state.search);
+  const searching = isSearching(search);
+  const [menu, setMenu] = useState<{ position: ContextMenuPosition; items: Located<T>[] } | null>(
+    null,
+  );
+  const [deleting, setDeleting] = useState<Located<T>[] | null>(null);
+
+  const visible: Positioned<T>[] = searching
+    ? searchTreeItems(items, search)
+    : getVisibleTreeItems(items, new Set(openFolders));
+  const visibleKeys = visible.map((item) => itemKey(tree, item));
+  const locate = (item: T): Located<T> => ({ tree, item });
+
+  const focusRow = (key: string) =>
+    treeRef.current
+      ?.querySelector<HTMLElement>(`[data-explorer-key="${CSS.escape(key)}"]`)
+      ?.focus();
+
+  const reveal = (item: T) => {
+    const state = store.getState();
+    const folder = item.isFolder ? item.path : item.parentPath;
+    if (folder) state.openFolder(tree, folder);
+    state.select([itemKey(tree, item)]);
+    state.setSearch('');
+    requestAnimationFrame(() => focusRow(itemKey(tree, item)));
+  };
+
+  const beginCreate = (kind: string, parentPath: string | null) =>
+    store.getState().beginCreate({ tree, parentPath, kind });
+
+  const menuItemsFor = (located: Located<T>[]) => {
+    const single = located.length === 1 ? located[0] : undefined;
+    const folder = single?.item.isFolder ? single.item.path : null;
+    const clipboard = store.getState().clipboard;
+    const pasteTarget = { tree, folder: single ? getTargetFolder(single.item) : null };
+    return (
+      <>
+        {single &&
+          single.item.isFolder &&
+          adapter.createKinds.map((kind) => (
+            <MenuItem
+              key={kind.kind}
+              icon={kind.icon}
+              onClick={() => beginCreate(kind.kind, folder)}
+            >
+              {kind.label}
+            </MenuItem>
+          ))}
+        {single && !single.item.isFolder && adapter.open && (
+          <MenuItem
+            icon={<OpenRegular />}
+            onClick={() => adapter.open?.(single, { preview: false })}
+          >
+            {adapter.openLabel ?? t('explorer.open')}
+          </MenuItem>
+        )}
+        {adapter.menuItems?.(located)}
+        {single && !single.item.isFolder && single.item.id && adapter.linkKind && (
+          <>
+            <MenuDivider />
+            <OpenInNewWindowMenuItem
+              kind={adapter.linkKind}
+              id={single.item.id}
+            />
+            <MenuDivider />
+            <CopyLinkMenuItem
+              kind={adapter.linkKind}
+              id={single.item.id}
+            />
+          </>
+        )}
+        {single && searching && (
+          <MenuItem
+            icon={<TextBulletListTreeRegular />}
+            onClick={() => reveal(single.item)}
+          >
+            {t('explorer.reveal')}
+          </MenuItem>
+        )}
+        {adapter.clipboard.length > 0 && <MenuDivider />}
+        {adapter.clipboard.includes('cut') && (
+          <MenuItem
+            icon={<CutRegular />}
+            secondaryContent="Ctrl+X"
+            onClick={() => actions.setClipboard('cut', located)}
+          >
+            {t('common.cut')}
+          </MenuItem>
+        )}
+        {adapter.clipboard.includes('copy') && (
+          <MenuItem
+            icon={<CopyRegular />}
+            secondaryContent="Ctrl+C"
+            onClick={() => actions.setClipboard('copy', located)}
+          >
+            {t('common.copy')}
+          </MenuItem>
+        )}
+        {adapter.clipboard.length > 0 && (
+          <MenuItem
+            icon={<ClipboardPasteRegular />}
+            secondaryContent="Ctrl+V"
+            disabled={!single || !canPaste(clipboard, pasteTarget)}
+            onClick={() => void actions.paste(pasteTarget)}
+          >
+            {t('common.paste')}
+          </MenuItem>
+        )}
+        <MenuDivider />
+        {single && adapter.canRename?.(single.item) !== false && (
+          <MenuItem
+            icon={<EditRegular />}
+            secondaryContent="F2"
+            onClick={() => store.getState().setRenaming(itemKey(tree, single.item))}
+          >
+            {t('common.rename')}
+          </MenuItem>
+        )}
+        <MenuItem
+          icon={<DeleteRegular />}
+          secondaryContent="Del"
+          onClick={() => setDeleting(located)}
+        >
+          {t('common.delete')}
+        </MenuItem>
+      </>
+    );
+  };
+
+  const rootMenu = (
+    <>
+      {adapter.createKinds.map((kind) => (
+        <MenuItem
+          key={kind.kind}
+          icon={kind.icon}
+          onClick={() => beginCreate(kind.kind, null)}
+        >
+          {kind.label}
+        </MenuItem>
+      ))}
+      {adapter.clipboard.length > 0 && (
+        <MenuItem
+          icon={<ClipboardPasteRegular />}
+          secondaryContent="Ctrl+V"
+          disabled={!canPaste(store.getState().clipboard, { tree, folder: null })}
+          onClick={() => void actions.paste({ tree, folder: null })}
+        >
+          {t('common.paste')}
+        </MenuItem>
+      )}
+    </>
+  );
+
+  const selectionOrRow = (item: T) => {
+    const key = itemKey(tree, item);
+    const selection = store.getState().selection;
+    const visibleSet = new Set(visibleKeys);
+    return selection.includes(key)
+      ? actions
+          .selected()
+          .filter((located) => located.tree === tree && visibleSet.has(keyOf(located)))
+      : [locate(item)];
+  };
+
+  const onRowClick = (event: React.MouseEvent, item: Positioned<T>) => {
+    if (adapter.inert?.(item)) return;
+    const key = itemKey(tree, item);
+    const state = store.getState();
+    if (event.shiftKey) {
+      event.preventDefault();
+      state.select(rangeKeys(visibleKeys, state.anchor, key), state.anchor);
+      return;
+    }
+    if (event.ctrlKey || event.metaKey) {
+      event.preventDefault();
+      state.select(toggleKey(state.selection, key), key);
+      return;
+    }
+    if (searching && item.isFolder) {
+      event.preventDefault();
+      reveal(item);
+      return;
+    }
+    state.select([key]);
+    if (!item.isFolder) adapter.open?.(locate(item), { preview: true });
+  };
+
+  const onRowContextMenu = (event: React.MouseEvent, item: T) => {
+    event.preventDefault();
+    if (adapter.inert?.(item)) return;
+    const located = selectionOrRow(item);
+    if (located.length === 1) store.getState().select([itemKey(tree, item)]);
+    if (!adapter.readOnly) {
+      setMenu({ position: { x: event.clientX, y: event.clientY }, items: located });
+    }
+  };
+
+  const moveFocus = (event: KeyboardEvent, key: string, offset: number) => {
+    const next = visibleKeys[visibleKeys.indexOf(key) + offset];
+    if (!next) return;
+    const state = store.getState();
+    if (event.shiftKey)
+      state.select(rangeKeys(visibleKeys, state.anchor ?? key, next), state.anchor ?? key);
+    else state.select([next]);
+    focusRow(next);
+  };
+
+  const onRowKeyDown = (event: KeyboardEvent<HTMLDivElement>, item: T) => {
+    if (event.target !== event.currentTarget || adapter.inert?.(item)) return;
+    const key = itemKey(tree, item);
+    const mod = event.ctrlKey || event.metaKey;
+    const lower = event.key.toLowerCase();
+    const state = store.getState();
+    const located = selectionOrRow(item);
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      moveFocus(event, key, event.key === 'ArrowDown' ? 1 : -1);
+    } else if (event.key === 'Enter' && !item.isFolder) {
+      adapter.open?.(locate(item), { preview: false });
+    } else if (mod && lower === 'a') {
+      state.select(visibleKeys, key);
+    } else if (adapter.readOnly) {
+      return;
+    } else if (event.key === 'F2') {
+      if (adapter.canRename?.(item) !== false) state.setRenaming(key);
+    } else if (event.key === 'Delete') {
+      setDeleting(located);
+    } else if (event.key === 'Escape' && state.clipboard?.action === 'cut') {
+      state.setClipboard(null);
+    } else if (mod && lower === 'x') {
+      actions.setClipboard('cut', located);
+    } else if (mod && lower === 'c') {
+      actions.setClipboard('copy', located);
+    } else if (mod && lower === 'v') {
+      void actions.paste({ tree, folder: getTargetFolder(item) });
+    } else if (mod && ((lower === 'z' && event.shiftKey) || lower === 'y')) {
+      void actions.redo();
+    } else if (mod && lower === 'z') {
+      void actions.undo();
+    } else {
+      return;
+    }
+    event.preventDefault();
+  };
+
+  const removeAndRefocus = async (located: Located<T>[]) => {
+    const gone = new Set(located.map(({ item }) => itemKey(tree, item)));
+    const first = visibleKeys.findIndex((key) => gone.has(key));
+    const next =
+      visibleKeys.slice(first + 1).find((key) => !gone.has(key)) ??
+      visibleKeys.slice(0, Math.max(first, 0)).findLast((key) => !gone.has(key));
+    await actions.remove(located);
+    if (next) {
+      store.getState().select([next]);
+      requestAnimationFrame(() => focusRow(next));
+    } else {
+      treeRef.current?.parentElement?.focus();
+    }
+  };
+
+  const onTreeKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget || adapter.readOnly) return;
+    const mod = event.ctrlKey || event.metaKey;
+    const lower = event.key.toLowerCase();
+    if (mod && ((lower === 'z' && event.shiftKey) || lower === 'y')) void actions.redo();
+    else if (mod && lower === 'z') void actions.undo();
+    else if (mod && lower === 'v') void actions.paste({ tree, folder: null });
+    else return;
+    event.preventDefault();
+  };
+
+  const visibleWithPending = pending
+    ? pendingCreateIndex(visible, {
+        isFolder: adapter.createKinds.find((kind) => kind.kind === pending.kind)?.isFolder ?? false,
+        parentPath: pending.parentPath,
+      })
+    : -1;
+  const pendingRow = pending && (
+    <CreateRow
+      key={`${pending.kind}:${pending.parentPath ?? 'root'}`}
+      adapter={adapter}
+      actions={actions}
+      tree={tree}
+    />
+  );
+
+  return (
+    <>
+      <ExplorerTree
+        ref={treeRef}
+        onKeyDown={onTreeKeyDown}
+        label={label}
+        openItems={openFolders}
+        onOpenItemChange={(path, open) =>
+          store
+            .getState()
+            .setOpenFolders((folders) => toggleItem(folders, folderKey(tree, path), open))
+        }
+        dropTarget={isRootDropTarget}
+        noMatches={searching && !visible.length}
+        onDeselect={() => store.getState().select([])}
+        rootMenu={adapter.readOnly ? undefined : rootMenu}
+      >
+        {visible.map((item, index) => (
+          <Fragment key={itemKey(tree, item)}>
+            {!searching && index === visibleWithPending && pendingRow}
+            <Row
+              adapter={adapter}
+              actions={actions}
+              tree={tree}
+              item={item}
+              searching={searching}
+              onClick={(event) => onRowClick(event, item)}
+              onContextMenu={(event) => onRowContextMenu(event, item)}
+              onKeyDown={(event) => onRowKeyDown(event, item)}
+              dragItems={() => selectionOrRow(item)}
+            />
+          </Fragment>
+        ))}
+        {!searching && visibleWithPending === visible.length && pendingRow}
+      </ExplorerTree>
+      {menu && (
+        <ContextMenu
+          position={menu.position}
+          onClose={() => setMenu(null)}
+        >
+          {menuItemsFor(menu.items)}
+        </ContextMenu>
+      )}
+      {deleting && (
+        <DeleteDialog
+          adapter={adapter}
+          items={deleting}
+          onClose={(confirmed) => {
+            setDeleting(null);
+            if (confirmed) void removeAndRefocus(deleting);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function Row<T extends TreeEntry>({
+  adapter,
+  actions,
+  tree,
+  item,
+  searching,
+  onClick,
+  onContextMenu,
+  onKeyDown,
+  dragItems,
+}: {
+  adapter: ExplorerAdapter<T>;
+  actions: ExplorerActions<T>;
+  tree: string;
+  item: Positioned<T>;
+  searching: boolean;
+  onClick: (event: React.MouseEvent) => void;
+  onContextMenu: (event: React.MouseEvent) => void;
+  onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
+  dragItems: () => Located<T>[];
+}) {
+  const { t } = useTranslation();
+  const classes = useStyles();
+  const inputClasses = useRenameInputStyles();
+  const { store } = adapter;
+  const key = itemKey(tree, item);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const open = useStore(store, (state) => state.openFolders.includes(folderKey(tree, item.path)));
+  const selected = useStore(store, (state) => state.selection.includes(key));
+  const renaming = useStore(store, (state) => state.renaming === key);
+  const cut = useStore(
+    store,
+    (state) =>
+      state.clipboard?.action === 'cut' &&
+      state.clipboard.items.some(
+        (located) => located.tree === tree && isInFolder(item.path, located.item.path),
+      ),
+  );
+  const guideLevel = useStore(store, (state) => {
+    const last = state.selection.at(-1);
+    const lastItem = last
+      ? adapter.items.find(
+          (located) => located.tree === tree && itemKey(tree, located.item) === last,
+        )
+      : undefined;
+    return lastItem
+      ? activeGuideLevel(item.path, lastItem.item.path, openFoldersOf(state.openFolders, tree))
+      : undefined;
+  });
+  const dropTarget = useStore(store, (state) =>
+    state.dropTarget?.tree === tree && state.dropTarget.folder
+      ? isInFolder(item.path, state.dropTarget.folder)
+      : false,
+  );
+  const name = adapter.label?.(item) ?? item.name;
+  const { RowExtras } = adapter;
+
+  const commitRename = (value: string) => {
+    store.getState().setRenaming(null);
+    void actions.rename({ tree, item }, value.trim());
+  };
+
+  return (
+    <TreeRow
+      ref={rowRef}
+      activeGuideLevel={guideLevel}
+      value={item.path}
+      stickyLabel={item.name}
+      parentValue={searching ? undefined : (item.parentPath ?? undefined)}
+      aria-posinset={item.siblingPos}
+      aria-setsize={item.siblingCount}
+      aria-selected={selected}
+      data-explorer-key={key}
+      data-explorer-item={adapter.id}
+      level={item.level}
+      className={classes.row}
+      isFolder={!searching && item.isFolder}
+      description={searching ? folderLabel(item.parentPath) : undefined}
+      open={open}
+      current={!!item.id && item.id === adapter.currentId}
+      icon={adapter.icon(item, open)}
+      selected={selected}
+      cut={cut}
+      dropTarget={dropTarget}
+      rowProps={{
+        draggable: !renaming && !searching && !adapter.readOnly && !adapter.inert?.(item),
+        onDragStart: (event: DragEvent<HTMLDivElement>) => {
+          const dragged = dragItems();
+          event.dataTransfer.effectAllowed = 'copyMove';
+          event.dataTransfer.setData(DRAG_TYPE, adapter.id);
+          const image = document.createElement('div');
+          image.className = classes.dragImage;
+          image.textContent =
+            dragged.length === 1 && dragged[0]
+              ? (adapter.label?.(dragged[0].item) ?? dragged[0].item.name)
+              : t('explorer.dragItems', { count: dragged.length });
+          (event.currentTarget.closest('.fui-FluentProvider') ?? document.body).append(image);
+          event.dataTransfer.setDragImage(image, -10, -10);
+          setTimeout(() => image.remove());
+          const extra = adapter.dragData?.(item);
+          if (extra) event.dataTransfer.setData(extra.type, extra.value);
+          store.getState().setDragged(dragged);
+        },
+        onDragEnd: () => {
+          store.getState().setDragged(null);
+          store.getState().setDropTarget(undefined);
+        },
+      }}
+      onClick={onClick}
+      onDoubleClick={() => {
+        if (!item.isFolder && !adapter.inert?.(item)) {
+          adapter.open?.({ tree, item }, { preview: false });
+        }
+      }}
+      onContextMenu={onContextMenu}
+      onKeyDown={onKeyDown}
+    >
+      {renaming ? (
+        <input
+          className={inputClasses.input}
+          type="text"
+          ref={item.isFolder ? focusAndSelectNameInput : focusAndSelectStem}
+          defaultValue={name}
+          aria-label={t('explorer.renameLabel', { name })}
+          onClick={(event) => event.stopPropagation()}
+          onBlur={(event) => commitRename(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            event.stopPropagation();
+            if (event.key === 'Escape') event.currentTarget.value = name;
+            if (event.key === 'Enter' || event.key === 'Escape') rowRef.current?.focus();
+          }}
+        />
+      ) : (
+        <>
+          <span
+            className={mergeClasses(classes.name, adapter.emphasize?.(item) && classes.emphasized)}
+          >
+            {name}
+          </span>
+          {RowExtras && <RowExtras item={item} />}
+        </>
+      )}
+    </TreeRow>
+  );
+}
+
+function focusAndSelectStem(input: HTMLInputElement | null) {
+  if (!input) return;
+  input.focus();
+  const dot = input.value.lastIndexOf('.');
+  input.setSelectionRange(0, dot > 0 ? dot : input.value.length);
+}
+
+function CreateRow<T extends TreeEntry>({
+  adapter,
+  actions,
+  tree,
+}: {
+  adapter: ExplorerAdapter<T>;
+  actions: ExplorerActions<T>;
+  tree: string;
+}) {
+  const classes = useRenameInputStyles();
+  const { store } = adapter;
+  const pending = useStore(store, (state) => state.pendingCreate);
+  const [busy, setBusy] = useState(false);
+  if (!pending) return null;
+  const kind = adapter.createKinds.find((candidate) => candidate.kind === pending.kind);
+  const level = pending.parentPath ? folderAncestry(pending.parentPath).length + 1 : 1;
+
+  const commit = async (value: string) => {
+    const name = value.trim();
+    if (!name) return store.getState().endCreate();
+    setBusy(true);
+    await actions.create({ ...pending, tree }, name);
+    store.getState().endCreate();
+  };
+
+  return (
+    <TreeRow
+      value={`pending:${pending.kind}`}
+      parentValue={pending.parentPath ?? undefined}
+      aria-posinset={1}
+      aria-setsize={1}
+      level={level}
+      isFolder={kind?.isFolder ?? false}
+      icon={kind?.icon}
+    >
+      <input
+        className={classes.input}
+        ref={focusNameInput}
+        type="text"
+        aria-label={kind?.inputLabel}
+        disabled={busy}
+        onClick={(event) => event.stopPropagation()}
+        onBlur={(event) => void commit(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          event.stopPropagation();
+          if (event.key === 'Escape') event.currentTarget.value = '';
+          if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur();
+        }}
+      />
+    </TreeRow>
+  );
+}
+
+function DeleteDialog<T extends TreeEntry>({
+  adapter,
+  items,
+  onClose,
+}: {
+  adapter: ExplorerAdapter<T>;
+  items: readonly Located<T>[];
+  onClose: (confirmed: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const [first] = items;
+  const name = first ? (adapter.label?.(first.item) ?? first.item.name) : '';
+  return (
+    <Dialog
+      open
+      onOpenChange={(_, data) => {
+        if (!data.open) onClose(false);
+      }}
+    >
+      <DialogSurface>
+        <DialogBody>
+          <DialogTitle>{t('explorer.delete.title', { count: items.length, name })}</DialogTitle>
+          <DialogContent>
+            <p>{t('explorer.delete.body')}</p>
+            {adapter.deleteDetails?.(items)}
+          </DialogContent>
+          <DialogActions>
+            <Button
+              appearance="primary"
+              onClick={() => onClose(true)}
+            >
+              {t('explorer.delete.confirm')}
+            </Button>
+            <Button
+              appearance="secondary"
+              onClick={() => onClose(false)}
+            >
+              {t('common.cancel')}
+            </Button>
+          </DialogActions>
+        </DialogBody>
+      </DialogSurface>
+    </Dialog>
+  );
+}
+
+export function useExplorerDropZone<T extends TreeEntry>(
+  adapter: ExplorerAdapter<T>,
+  actions: ExplorerActions<T>,
+  tree: string,
+  items: readonly T[],
+  enabled = true,
+) {
+  const { store } = adapter;
+  const active = enabled && !adapter.readOnly;
+  const expandTimer = useRef<{ folder: string; timeout: number }>(undefined);
+  const cancelExpand = () => {
+    clearTimeout(expandTimer.current?.timeout);
+    expandTimer.current = undefined;
+  };
+  useEffect(() => () => clearTimeout(expandTimer.current?.timeout), []);
+
+  const hovered = (target: EventTarget) => {
+    const element = target instanceof Element ? target : null;
+    const row = element?.closest<HTMLElement>('[data-explorer-key]');
+    const key = row?.dataset.explorerKey;
+    return key ? items.find((item) => itemKey(tree, item) === key) : undefined;
+  };
+
+  const isFileDrop = (event: DragEvent) =>
+    !!adapter.upload && event.dataTransfer.types.includes('Files');
+
+  const accepts = (event: DragEvent, folder: string | null) => {
+    if (isFileDrop(event)) return true;
+    const { dragged } = store.getState();
+    if (!dragged || !event.dataTransfer.types.includes(DRAG_TYPE)) return false;
+    return dragged.some(
+      (located) =>
+        (adapter.crossTree || located.tree === tree) &&
+        canPlaceInto('cut', located, { tree, folder }),
+    );
+  };
+
+  const reset = () => {
+    cancelExpand();
+    store.getState().setDropTarget(undefined);
+  };
+
+  return {
+    onDragOver(event: DragEvent<HTMLElement>) {
+      if (!active) return;
+      const item = hovered(event.target);
+      const folder = getTargetFolder(item);
+      if (!accepts(event, folder)) {
+        event.dataTransfer.dropEffect = 'none';
+        return reset();
+      }
+      event.preventDefault();
+      event.dataTransfer.dropEffect = isFileDrop(event) ? 'copy' : 'move';
+      store.getState().setDropTarget({ tree, folder });
+      const openFolders = openFoldersOf(store.getState().openFolders, tree);
+      if (!item?.isFolder || openFolders.includes(item.path)) return cancelExpand();
+      if (expandTimer.current?.folder === item.path) return;
+      cancelExpand();
+      expandTimer.current = {
+        folder: item.path,
+        timeout: window.setTimeout(
+          () => store.getState().openFolder(tree, item.path),
+          EXPAND_DELAY,
+        ),
+      };
+    },
+    onDragLeave(event: DragEvent<HTMLElement>) {
+      if (
+        event.relatedTarget instanceof Node &&
+        event.currentTarget.contains(event.relatedTarget)
+      ) {
+        return;
+      }
+      reset();
+    },
+    onDrop(event: DragEvent<HTMLElement>) {
+      const target = store.getState().dropTarget;
+      const { dragged } = store.getState();
+      reset();
+      store.getState().setDragged(null);
+      if (!active || target?.tree !== tree) return;
+      event.preventDefault();
+      if (isFileDrop(event)) {
+        void actions.upload(tree, [...event.dataTransfer.files], target.folder);
+      } else if (dragged) {
+        void actions.move(dragged, target);
+      }
+    },
+  };
+}

@@ -13,6 +13,7 @@ import {
   type CSSProperties,
   Fragment,
   type HTMLAttributes,
+  type KeyboardEvent,
   isValidElement,
   type ReactNode,
   type Ref,
@@ -272,9 +273,11 @@ export function ExplorerTree({
   onDeselect,
   rootMenu,
   empty,
+  onKeyDown,
   children,
 }: {
   ref?: Ref<HTMLDivElement>;
+  onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
   label: string;
   openItems: readonly string[];
   onOpenItemChange: (value: string, open: boolean) => void;
@@ -344,6 +347,8 @@ export function ExplorerTree({
       <div
         ref={treeContainerRef}
         className={classes.treeContainer}
+        tabIndex={onKeyDown ? -1 : undefined}
+        onKeyDown={onKeyDown}
       >
         <div
           className={classes.sticky}
@@ -370,6 +375,7 @@ export function ExplorerTree({
           ref={ref}
           className={mergeClasses(classes.tree, dropTarget && classes.dropTarget)}
           aria-label={label}
+          aria-multiselectable
           openItems={openItems}
           onOpenChange={(_, data) => onOpenItemChange(String(data.value), data.open)}
           onClick={(event) => {

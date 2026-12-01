@@ -85,18 +85,6 @@ export function ModuleAction(props: ModulePickerProps) {
   );
 }
 
-export function NewCharacterMenuItems({ onCreate }: { onCreate: (moduleId: string) => void }) {
-  const { t } = useTranslation();
-  return (
-    <ModuleMenuItems
-      icon={<PersonAddRegular />}
-      label={t('characters.newCharacter')}
-      labelOf={(module) => t('characters.newCharacterOf', { module })}
-      onPick={onCreate}
-    />
-  );
-}
-
 export function NewCharacterAction({ onCreate }: { onCreate: (moduleId: string) => void }) {
   const { t } = useTranslation();
   return (

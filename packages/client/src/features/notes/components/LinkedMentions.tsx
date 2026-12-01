@@ -5,7 +5,7 @@ import { getActiveTab, useTabs, useTabsStore } from '@client/stores/tabs';
 import { makeStyles, tokens } from '@fluentui/react-components';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNotesStore } from '../stores/notes';
+import { revealNote, useNotesStore } from '../stores/notes';
 
 const useStyles = makeStyles({
   list: { listStyle: 'none', margin: 0, padding: 0 },
@@ -69,10 +69,8 @@ export function LinkedMentions() {
                 type="button"
                 className={classes.source}
                 onClick={() => {
-                  const state = notesStore.getState();
                   const parentPath = link.path.slice(0, link.path.lastIndexOf('/'));
-                  if (parentPath) state.openFolder(link.playerId, parentPath);
-                  state.select({ playerId: link.playerId, path: link.path });
+                  revealNote(notesStore, { ...link, parentPath: parentPath || null });
                   tabs.getState().open('note', link.id, { focus: true });
                 }}
               >

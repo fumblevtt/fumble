@@ -99,10 +99,6 @@ export function getTargetFolder(target: TreeEntry | undefined): string | null {
   return target ? (target.isFolder ? target.path : target.parentPath) : null;
 }
 
-export function canMoveInto(item: TreeEntry, folder: string | null): boolean {
-  return item.parentPath !== folder && (folder === null || !isInFolder(folder, item.path));
-}
-
 export function toggleItem(items: ReadonlySet<string>, value: string, open: boolean): string[] {
   return open ? [...items, value] : [...items].filter((item) => item !== value);
 }

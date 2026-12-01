@@ -1,43 +1,32 @@
 import { playerClient } from '@client/api/clients/player';
 import { queryKeys } from '@client/api/queryKeys';
 import { responseData } from '@client/api/response';
-import { toSceneTreeItems } from '@client/features/scenes/utils/scenesTree';
-import { queryClient } from '@client/lib/queryClient';
-import type { SceneItems } from '@client/features/scenes/stores/sceneTree';
-import { createCollection } from '@tanstack/db';
-import { queryCollectionOptions } from '@tanstack/query-db-collection';
+import type { TreeEntry } from '@fumblevtt/shared';
 import { useQuery } from '@tanstack/react-query';
+
+export type SceneEntry = TreeEntry;
+export type SceneItems = ReadonlyMap<string, SceneEntry>;
 
 export const scenesQuery = (roomId: string) => ({
   queryKey: queryKeys.room(roomId).scenes,
-  queryFn: async () => {
-    const response = await playerClient.rooms({ id: roomId }).scenes.get();
-    return toSceneTreeItems(responseData(response), roomId);
-  },
+  queryFn: async (): Promise<SceneEntry[]> =>
+    responseData(await playerClient.rooms({ id: roomId }).scenes.get()),
 });
 
-export const createScenesCollection = (roomId: string) =>
-  createCollection(
-    queryCollectionOptions({
-      ...scenesQuery(roomId),
-      queryClient,
-      getKey: (item) => item.value,
-    }),
-  );
-
-type SceneTreeItems = Awaited<ReturnType<ReturnType<typeof scenesQuery>['queryFn']>>;
-
-/** Shared across observers, so each row asking for the items does not build its own map. */
-const itemMaps = new WeakMap<SceneTreeItems, SceneItems>();
-const toItemMap = (items: SceneTreeItems): SceneItems => {
+const itemMaps = new WeakMap<readonly SceneEntry[], SceneItems>();
+const toItemMap = (items: readonly SceneEntry[]): SceneItems => {
   let map = itemMaps.get(items);
   if (!map) {
-    map = new Map(items.map((item) => [item.id, item]));
+    map = new Map(items.map((item) => [item.id ?? item.path, item]));
     itemMaps.set(items, map);
   }
   return map;
 };
 const noItems: SceneItems = new Map();
+
+export function useScenes(roomId: string, { enabled = true } = {}) {
+  return useQuery({ ...scenesQuery(roomId), enabled });
+}
 
 export function useSceneItems(roomId: string, { enabled = true } = {}): SceneItems {
   const { data } = useQuery({ ...scenesQuery(roomId), select: toItemMap, enabled });

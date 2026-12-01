@@ -16,7 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { NoteTabs } from '@client/features/notes/components/NoteTabs';
 import { CharacterTabs } from '@client/features/characters/components/CharacterTabs';
 import { useSidebarPanels } from '../hooks/useSidebarPanels';
-import { useAudioTreeStore } from '@client/features/audio/stores/audioTree';
+import { useAudioStore } from '@client/features/audio/stores/audio';
 import { isSidePanel, type SidePanelBoard } from '@client/lib/sidePanels';
 import { useDrawerStore } from '@client/stores/drawer';
 import { DRAWER_PANEL_DRAG_TYPE, DrawerPanelSidebar, SideDrawer } from './SideDrawer';
@@ -90,24 +90,26 @@ export function BoardWorkspace({ standalone }: { standalone: boolean }) {
   const { data: room } = useRoom(roomId);
 
   const sceneId = state?.sceneId;
-  const audioTree = useAudioTreeStore();
+  const audioStore = useAudioStore();
   const { data: sceneTrackIds = [] } = useSceneAudio(roomId, isAdmin ? (sceneId ?? null) : null);
   const sceneAudio = useSceneAudioMutation(roomId);
   const onAudioDragOver = (event: React.DragEvent) => {
-    if (!isAdmin || !audioTree.getState().dragged?.id) return;
+    if (!isAdmin || !audioStore.getState().dragged?.some(({ item }) => item.id)) return;
     if (!event.dataTransfer.types.includes(AUDIO_DRAG_TYPE)) return;
     event.preventDefault();
     event.stopPropagation();
     event.dataTransfer.dropEffect = 'move';
   };
   const onAudioDrop = (event: React.DragEvent) => {
-    const trackId = audioTree.getState().dragged?.id;
-    if (!isAdmin || !sceneId || !trackId || sceneTrackIds.includes(trackId)) return;
+    const trackIds = (audioStore.getState().dragged ?? []).flatMap(({ item }) =>
+      item.id && !sceneTrackIds.includes(item.id) ? [item.id] : [],
+    );
+    if (!isAdmin || !sceneId || !trackIds.length) return;
     if (!event.dataTransfer.types.includes(AUDIO_DRAG_TYPE)) return;
     event.preventDefault();
     event.stopPropagation();
     sceneAudio.mutate(
-      { sceneId, trackIds: [...sceneTrackIds, trackId] },
+      { sceneId, trackIds: [...sceneTrackIds, ...trackIds] },
       {
         onError: (error) =>
           showToast({ intent: 'error', title: t('audio.errors.save'), text: error.message }),

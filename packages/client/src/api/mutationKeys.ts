@@ -4,6 +4,8 @@ const explorerKeys = <const Scope extends readonly string[]>(all: Scope) => ({
   rename: [...all, 'rename'] as const,
   move: [...all, 'move'] as const,
   remove: [...all, 'remove'] as const,
+  copy: [...all, 'copy'] as const,
+  restore: [...all, 'restore'] as const,
 });
 
 const roomKeys = (roomId: string) => {
@@ -22,16 +24,12 @@ const roomKeys = (roomId: string) => {
     permissions: [...all, 'permissions'] as const,
     scenes: {
       ...scenes,
-      copy: [...scenes.all, 'copy'] as const,
       activate: [...scenes.all, 'activate'] as const,
       navigate: [...scenes.all, 'navigate'] as const,
       summon: [...scenes.all, 'summon'] as const,
     },
     notes: { ...notes, upload: [...notes.all, 'upload'] as const },
-    characters: {
-      ...explorerKeys([...all, 'characters'] as const),
-      copy: [...all, 'characters', 'copy'] as const,
-    },
+    characters: explorerKeys([...all, 'characters'] as const),
     chat: {
       delete: [...all, 'chat', 'delete'] as const,
       edit: [...all, 'chat', 'edit'] as const,
