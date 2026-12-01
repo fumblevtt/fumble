@@ -38,7 +38,18 @@ export type SheetModuleDefinition<T> = {
   getName: (data: T) => string;
   Sheet: ComponentType<SheetProps<T>>;
   ChatRoll?: ComponentType<ChatRollProps<T>>;
+  /** Reads another tool's export, e.g. Roll20's; null for a file it does not know. */
+  importCharacter?: (content: unknown) => T | null;
 };
+
+export type CharacterFile = { module: string; data: unknown };
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** The module that exported this file; null for another tool's file. */
+export const characterFileModule = (content: unknown): string | null =>
+  isObject(content) && typeof content.module === 'string' ? content.module : null;
 
 export type SheetModule = {
   parse: (raw: unknown) => unknown;
@@ -46,6 +57,9 @@ export type SheetModule = {
   getName: (raw: unknown) => string;
   Sheet: ComponentType<SheetProps<unknown>>;
   ChatRoll?: ComponentType<ChatRollProps>;
+  exportCharacter: (moduleId: string, raw: unknown) => CharacterFile;
+  /** The character's data, or null for a file the module cannot read. */
+  importCharacter: (content: unknown) => unknown;
 };
 
 export function defineSheetModule<T>(definition: SheetModuleDefinition<T>): SheetModule {
@@ -77,6 +91,11 @@ export function defineSheetModule<T>(definition: SheetModuleDefinition<T>): Shee
     createData: definition.createData,
     getName: (raw) => definition.getName(definition.parse(raw)),
     Sheet,
+    exportCharacter: (module, raw) => ({ module, data: definition.parse(raw) }),
+    importCharacter: (content) =>
+      characterFileModule(content) !== null && isObject(content)
+        ? definition.parse(content.data)
+        : (definition.importCharacter?.(content) ?? null),
     ...(ChatRoll
       ? {
           ChatRoll: ({ sheet, ...props }: ChatRollProps) =>

@@ -76,6 +76,9 @@ export default defineSheetModule<Data>({
   rendering (formula, dice and total): return them for rolls the module has nothing to add to.
   On a character's newest roll, and only for whoever rolled it, `sheet` holds the character's
   `data`, `onChange` and `roll`, as the sheet gets them, to follow up on the roll (a re-roll, say).
+- `importCharacter` (optional) reads a character exported from another tool, e.g. a Roll20 export,
+  imported with the module picked in the import menu. Return `null` for a file it does not know.
+  fumblevtt's own exports name their module and need no code.
 - `localize(key, { name })`, or `useLocalize()` inside the module's components, looks the key up in
   the language file for the user's language, falling back to English, then to the key.
 
