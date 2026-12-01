@@ -205,7 +205,18 @@ describe('RoomsController', () => {
       expect(status).toBe(401);
     });
 
-    test('should return 404 for unknown room', async () => {
+    test('should return 401 for unknown room, as for one the account cannot open', async () => {
+      const { status } = await api.rooms({ id: crypto.randomUUID() }).get({
+        headers: { cookie: `account_access_token=${accountToken}` },
+      });
+      expect(status).toBe(401);
+    });
+
+    test('should return 404 for unknown room to an administrator', async () => {
+      db.query('UPDATE accounts SET permission = ? WHERE id = ?').run(
+        AccountPermission.Admin,
+        accountId,
+      );
       const { status } = await api.rooms({ id: crypto.randomUUID() }).get({
         headers: { cookie: `account_access_token=${accountToken}` },
       });
@@ -415,7 +426,7 @@ describe('RoomsController', () => {
         userId: ownerId,
         roomId,
       });
-      const { status } = await api.rooms({ id: roomId }).logout.post({
+      const { status } = await api.rooms({ id: roomId }).logout.post(undefined, {
         headers: {
           cookie: `${playerCookie(gmToken)}; player_refresh_token=${refreshToken}`,
         },

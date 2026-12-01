@@ -174,10 +174,8 @@ describe('UserService', () => {
       expect(entity.room_id).toBe(testRoomId);
     });
 
-    test('should throw 404 for non-existent user', () => {
-      expect(() => {
-        PlayerService.get({ userId: 'nonexistent', roomId: testRoomId });
-      }).toThrow();
+    test('should return null for non-existent user', () => {
+      expect(PlayerService.get({ userId: 'nonexistent', roomId: testRoomId })).toBeNull();
     });
   });
 
@@ -263,7 +261,7 @@ describe('UserService', () => {
           roomId: testRoomId,
           password: 'wrongpassword',
         }),
-      ).rejects.toMatchObject({ code: 401 });
+      ).rejects.toMatchObject({ status: 401 });
     });
 
     test('should throw when password required but not provided', async () => {
@@ -278,7 +276,7 @@ describe('UserService', () => {
 
       return expect(
         PlayerService.login({ userId: testUserId, roomId: testRoomId }),
-      ).rejects.toMatchObject({ code: 401 });
+      ).rejects.toMatchObject({ status: 401 });
     });
   });
 
@@ -743,7 +741,7 @@ describe('UsersController', () => {
         });
 
       expect(status).toBe(204);
-      expect(() => PlayerService.get({ userId: playerId, roomId: testRoomId })).toThrow();
+      expect(PlayerService.get({ userId: playerId, roomId: testRoomId })).toBeNull();
     });
 
     test('should return 403 for a non-Gamemaster', async () => {

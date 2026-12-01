@@ -1,10 +1,12 @@
-import { playerCookie } from '@server/test/helpers';
+import { getTestDatabase, playerCookie } from '@server/test/helpers';
 import { treaty } from '@elysiajs/eden';
 import { Permission } from '@fumblevtt/shared';
 import { describe, expect, test } from 'bun:test';
 import Elysia from 'elysia';
 import { accessCookieName, PlayerAuthentication } from '@server/auth/player';
 import { PlayerAuthMiddleware } from './index';
+
+getTestDatabase();
 
 const protectedApp = new Elysia()
   .use(PlayerAuthMiddleware)
