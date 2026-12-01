@@ -1,6 +1,6 @@
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { LANGUAGES } from '@client/lib/i18n';
-import { useResolvedTheme, useThemeStore } from '@client/stores/theme';
+import { useThemeStore } from '@client/stores/theme';
 import { isRoomAdmin, parseElementLink, TOKEN_TYPE } from '@fumblevtt/shared';
 import type { CanvasView } from '@drawback/canvas';
 import type { Rgb } from '@fumblevtt/shared';
@@ -67,7 +67,7 @@ export function Board({
 }) {
   const roomId = useRoomId();
   const { i18n: translation } = useTranslation();
-  const theme = useResolvedTheme();
+  const theme = useThemeStore((state) => state.theme);
   const setTheme = useThemeStore((state) => state.setTheme);
   const [registry] = useState(createBoardRegistry);
 
