@@ -55,12 +55,13 @@ export function useTokensExplorer({
       const created: TokenLibraryEntry[] = [];
       for (const file of images) {
         const image = await readTokenImage(file);
+        const name = file.name.replace(/\.[^.]+$/, '');
         created.push(
           await mutations.create.mutateAsync({
-            name: file.name.replace(/\.[^.]+$/, ''),
+            name,
             parentPath,
             isFolder: false,
-            token: { ...DEFAULT_TOKEN, image },
+            token: { ...DEFAULT_TOKEN, name, image },
           }),
         );
       }
