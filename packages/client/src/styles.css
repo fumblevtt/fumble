@@ -30,10 +30,39 @@
   --db-color-danger: var(--colorPaletteRedForeground1);
   --db-color-focus: var(--colorStrokeFocus2);
   --db-color-backdrop: var(--colorBackgroundOverlay);
+  --db-color-bar: var(--colorNeutralBackground1);
+  --db-color-bar-hover: var(--colorNeutralBackground1Hover);
+  --db-color-bar-active: var(--colorBrandBackground2);
+  --db-color-bar-active-hover: var(--colorBrandBackground2Hover);
+  --db-color-bar-outline: var(--colorBrandStroke1);
   --db-shadow-island: var(--shadow8);
   --db-radius: var(--borderRadiusLarge);
   --db-radius-small: var(--borderRadiusMedium);
   --db-font-ui: var(--fontFamilyBase);
+}
+
+/* In dark mode drawback's accent is a light one, drawn as icon colour on dark surfaces: Fluent's
+   brand background is too dark for that, its brand foreground is not. Its soft brand background is
+   near black, so pressed buttons would read as holes: brand mixed into the surface instead. */
+:root[data-theme='dark'] .fumble-board .db-editor {
+  --db-color-primary: var(--colorBrandForeground1);
+  --db-color-primary-hover: var(--colorBrandForegroundLinkHover);
+  --db-color-on-primary: var(--colorNeutralForegroundInverted);
+  --db-color-primary-soft: color-mix(in srgb,
+      var(--colorBrandBackground) 35%,
+      var(--colorNeutralBackground1));
+  --db-color-primary-soft-hover: color-mix(in srgb,
+      var(--colorBrandBackground) 45%,
+      var(--colorNeutralBackground1));
+  --db-color-bar-active: var(--db-color-primary-soft);
+  --db-color-bar-active-hover: var(--db-color-primary-soft-hover);
+}
+
+/* The zoom and history bars are flat in drawback, set apart by a tinted fill. Here they share the
+   islands' surface, so they take their shadow too, or they vanish into a light canvas. */
+.fumble-board .db-editor .db-bottom-left>.db-island,
+.fumble-board .db-editor .db-zoom>.db-island {
+  box-shadow: var(--db-shadow-island);
 }
 
 /* The properties panel fills the side column instead of growing with its content (not in the
@@ -59,7 +88,7 @@
     border-radius: 0;
   }
 
-  .fui-DialogSurface[role='dialog'] > .fui-DialogBody {
+  .fui-DialogSurface[role='dialog']>.fui-DialogBody {
     height: 100%;
     max-height: none;
   }

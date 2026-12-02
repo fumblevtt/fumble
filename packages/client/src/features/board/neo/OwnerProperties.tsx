@@ -20,7 +20,6 @@ const useStyles = makeStyles({
     gap: '1px',
     maxHeight: `${ROW_HEIGHT * VISIBLE_ROWS}px`,
     overflowY: 'auto',
-    margin: `0 calc(-1 * ${tokens.spacingHorizontalXS})`,
   },
   row: {
     display: 'flex',
