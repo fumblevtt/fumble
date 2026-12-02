@@ -11,6 +11,7 @@ import {
 } from '@server/exceptions';
 import { SocketNotReadyError } from '@server/exceptions/SocketNotReadyError';
 import { joinScene, socketServerRef, applyRoleChange } from '@server/socket';
+import { notifyLobby } from '@server/socket-server';
 import { Sessions } from '@server/auth/session';
 import { getCurrentRole } from '@server/auth/role';
 import { SceneHosts } from '@server/board/scene-host';
@@ -72,6 +73,7 @@ export abstract class PlayerService {
     });
 
     socketServerRef.current?.to(roomId).emit(WebsocketEvents.USER_UPDATE, ['create', userId]);
+    notifyLobby(roomId);
     return this.get({ userId, roomId });
   }
 
@@ -123,6 +125,7 @@ export abstract class PlayerService {
     );
     if (sockets.length === 0) {
       socketServerRef.current?.to(roomId).emit(WebsocketEvents.USER_UPDATE, ['update', [userId]]);
+      notifyLobby(roomId);
       return;
     }
 
@@ -250,6 +253,7 @@ export abstract class PlayerService {
       if (user.id) await applyRoleChange({ roomId, userId: user.id });
     }
     server.to(roomId).emit(WebsocketEvents.USER_UPDATE, ['update', updatedUserIds]);
+    notifyLobby(roomId);
   }
 
   static updateSettings(
@@ -268,6 +272,7 @@ export abstract class PlayerService {
     ).run({ $alias: alias ?? null, $color: color ?? null, $id: userId, $roomId: roomId });
 
     socketServerRef.current?.to(roomId).emit(WebsocketEvents.USER_UPDATE, ['update', [userId]]);
+    notifyLobby(roomId);
     return this.get({ userId, roomId });
   }
 
@@ -295,6 +300,7 @@ export abstract class PlayerService {
     await deleteAvatarFiles(roomId, entity);
 
     socketServerRef.current?.to(roomId).emit(WebsocketEvents.USER_UPDATE, ['update', [userId]]);
+    notifyLobby(roomId);
     return this.get({ userId, roomId });
   }
 
@@ -308,6 +314,7 @@ export abstract class PlayerService {
     await deleteAvatarFiles(roomId, entity);
 
     socketServerRef.current?.to(roomId).emit(WebsocketEvents.USER_UPDATE, ['update', [userId]]);
+    notifyLobby(roomId);
     return this.get({ userId, roomId });
   }
 
@@ -337,6 +344,7 @@ export abstract class PlayerService {
       ?.to(roomId)
       .except(sockets.map((socket) => socket.id))
       .emit(WebsocketEvents.USER_UPDATE, ['delete', userId]);
+    notifyLobby(roomId);
     SocketStore.disconnect({ userId, roomId });
   }
 }

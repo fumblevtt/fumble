@@ -6,6 +6,7 @@ import { STORAGE } from '@server/config/storage';
 import { Permission, RolePermission } from '@fumblevtt/shared';
 import { getCurrentRole } from '@server/auth/role';
 import { InviteMiddleware, PlayerAuthMiddleware } from '@server/middleware';
+import { LobbyTicket } from '@server/auth/lobby';
 import { ForbiddenError, ResourceNotFoundError } from '@server/exceptions';
 import { PermissionService } from '@server/modules/permission/service';
 import { TokenService } from '@server/modules/token/service';
@@ -98,6 +99,10 @@ export const PlayersController = new Elysia()
   .get('/rooms/:id/users', ({ params }) => PlayerService.getByRoomId(params.id), {
     isRoomAccessible: true,
     response: t.Array(PlayerModel.model),
+  })
+  .get('/rooms/:id/lobby-ticket', ({ params }) => LobbyTicket.issue(params.id), {
+    isRoomAccessible: true,
+    response: t.String(),
   })
   .post(
     '/rooms/:id/users',

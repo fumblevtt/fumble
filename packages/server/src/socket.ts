@@ -22,7 +22,15 @@ import { CookieMap } from 'bun';
 import { TokenService } from './modules/token/service';
 import { AudioModel } from './modules/audio/model';
 import { AudioService } from './modules/audio/service';
-import { type AppSocket, noteAudience, type SocketServer, socketServerRef } from './socket-server';
+import {
+  type AppSocket,
+  LOBBY_NAMESPACE,
+  noteAudience,
+  notifyLobby,
+  type SocketServer,
+  socketServerRef,
+} from './socket-server';
+import { LobbyTicket } from './auth/lobby';
 import { isSameOriginRequest } from './socket-origin';
 import { registerCharacterHandlers } from './modules/character/socket';
 import { registerChatHandlers } from './modules/chat/socket';
@@ -160,7 +168,27 @@ const guard =
     }
   };
 
+const lobbyHandshake = TypeCompiler.Compile(
+  t.Object({ roomId: t.String({ maxLength: 64 }), ticket: t.String({ maxLength: 256 }) }),
+);
+
+function registerLobbyHandlers(server: SocketServer) {
+  const lobby = server.of(LOBBY_NAMESPACE);
+  lobby.use((socket, next) => {
+    const auth: unknown = socket.handshake.auth;
+    if (!lobbyHandshake.Check(auth) || !LobbyTicket.verify(auth.ticket, auth.roomId)) {
+      return next(new Error('Authentication failed'));
+    }
+    next();
+  });
+  lobby.on('connection', (socket) => {
+    const auth: unknown = socket.handshake.auth;
+    if (lobbyHandshake.Check(auth)) void socket.join(auth.roomId);
+  });
+}
+
 export function registerSocketHandlers(server: SocketServer): void {
+  registerLobbyHandlers(server);
   server.use(async (socket, next) => {
     try {
       const handshake = parseHandshake(socket);
@@ -195,6 +223,7 @@ export function registerSocketHandlers(server: SocketServer): void {
         const wasLast = SocketStore.removeSocket(profile, socket);
         RoomStore.leaveRoom({ roomId, socketId: socket.id });
         if (wasLast) server.to(roomId).except(socket.id).emit(WebsocketEvents.ROOM_LEAVE, userId);
+        notifyLobby(roomId);
 
         await leaveScene(server, socket);
         AudioService.followScenes(roomId);
@@ -217,6 +246,7 @@ export function registerSocketHandlers(server: SocketServer): void {
 
         RoomStore.joinRoom({ roomId, socketId: socket.id, userId });
         server.to(roomId).except(socket.id).emit(WebsocketEvents.ROOM_JOIN, userId);
+        notifyLobby(roomId);
 
         const handshake = parseHandshake(socket);
         const requested = handshake?.sceneId;

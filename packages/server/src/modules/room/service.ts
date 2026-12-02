@@ -17,6 +17,7 @@ import { AccountService } from '../auth/service';
 import type { RoomCreateModel, RoomInputModel, RoomListItemDTO, ShareLinkModel } from './model';
 import { RoomModel } from './model';
 import { InviteAuthentication } from '@server/auth';
+import { disconnectLobby } from '@server/socket-server';
 
 // Images are served by extension, so anything else (e.g. .html, .svg) could run scripts.
 const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif']);
@@ -295,6 +296,7 @@ export abstract class RoomService {
     if (!this.getEntity(roomId)) throw new ResourceNotFoundError();
 
     db.query(`DELETE FROM share_links WHERE room_id = $roomId`).run({ $roomId: roomId });
+    disconnectLobby(roomId);
 
     const id = crypto.randomUUID();
     const token = InviteAuthentication.shareLinkToken(id);

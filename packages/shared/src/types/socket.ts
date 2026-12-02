@@ -96,6 +96,7 @@ export type EmitEventMap = {
   [WebsocketEvents.BOARD_PING]: (data: [userId: string, x: number, y: number]) => void;
   [WebsocketEvents.BOARD_RESET]: (snapshot: DocumentSnapshot) => void;
   [WebsocketEvents.USER_UPDATE]: (data: UserActions) => void;
+  [WebsocketEvents.LOBBY_UPDATE]: () => void;
   [WebsocketEvents.PERMISSIONS_UPDATE]: () => void;
   [WebsocketEvents.TOKENS_UPDATE]: () => void;
   [WebsocketEvents.AUDIO_STATE]: (playback: AudioPlayback[]) => void;
@@ -146,6 +147,7 @@ export enum WebsocketEvents {
   SCENE_ACTIVATE = 'scene:activate',
   SCENES_UPDATE = 'scenes:update',
   USER_UPDATE = 'user:update',
+  LOBBY_UPDATE = 'lobby:update',
   /** Asked on Ctrl+S to persist the scene immediately; answers whether it was written. */
   SCENE_SAVE = 'scene:save',
   PERMISSIONS_UPDATE = 'permissions:update',

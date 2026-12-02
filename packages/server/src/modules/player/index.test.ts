@@ -16,6 +16,7 @@ import {
 import type { TestSocketServer } from '@server/test/helpers';
 import type { Database } from 'bun:sqlite';
 import { SceneHosts } from '@server/board/scene-host';
+import { LobbyTicket } from '@server/auth/lobby';
 import { afterEach, beforeAll, afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
 import Elysia from 'elysia';
 import { io as ioClient } from 'socket.io-client';
@@ -624,6 +625,21 @@ describe('UsersController', () => {
 
     test('should return 401 to those who may not see the room', async () => {
       const { status } = await api.rooms({ id: testRoomId }).users.get();
+      expect(status).toBe(401);
+    });
+  });
+
+  describe('GET /rooms/:id/lobby-ticket', () => {
+    test('issues a ticket for the lobby socket to those who may see the room', async () => {
+      const { data, status } = await api
+        .rooms({ id: testRoomId })
+        ['lobby-ticket'].get({ headers: { cookie: playerCookie(testToken) } });
+      expect(status).toBe(200);
+      expect(LobbyTicket.verify(data ?? '', testRoomId)).toBe(true);
+    });
+
+    test('refuses a ticket to those who may not see the room', async () => {
+      const { status } = await api.rooms({ id: testRoomId })['lobby-ticket'].get();
       expect(status).toBe(401);
     });
   });

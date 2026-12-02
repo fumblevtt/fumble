@@ -29,6 +29,16 @@ export type AppSocket = Socket<ListenEventMap, EmitEventMap, ServerEventMap, Soc
 
 export const socketServerRef: { current: SocketServer | null } = { current: null };
 
+export const LOBBY_NAMESPACE = '/lobby';
+
+export function notifyLobby(roomId: string) {
+  socketServerRef.current?.of(LOBBY_NAMESPACE).to(roomId).emit(WebsocketEvents.LOBBY_UPDATE);
+}
+
+export function disconnectLobby(roomId: string) {
+  socketServerRef.current?.of(LOBBY_NAMESPACE).in(roomId).disconnectSockets(true);
+}
+
 export const noteAudience = (roomId: string, noteId: string) => `note:${roomId}:${noteId}`;
 
 /** After characters change owner, sends the scenes again: each user's view of their links may differ now. */
