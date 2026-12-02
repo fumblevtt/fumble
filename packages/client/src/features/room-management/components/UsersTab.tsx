@@ -17,9 +17,10 @@ import {
   Input,
   MessageBar,
   MessageBarBody,
+  Text,
   Tooltip,
 } from '@fluentui/react-components';
-import { Delete20Regular, PersonAdd20Regular } from '@fluentui/react-icons';
+import { ArrowUndo20Regular, Delete20Regular, PersonAdd20Regular } from '@fluentui/react-icons';
 import { useForm, useStore } from '@tanstack/react-form';
 import { useMutation } from '@tanstack/react-query';
 import { type ReactNode, useMemo } from 'react';
@@ -28,6 +29,12 @@ import type { UserFormRow } from '../types/RoomManagement.types';
 import { InviteLinkButton } from './InviteLinkButton';
 import { useRoomManagementStyles } from './RoomManagement.styles';
 import { UserAvatar, UserPasswordField, UserRoleField } from './UserFields';
+
+type UserFormValues = { users: UserFormRow[]; removedIds: string[] };
+
+/** The rows that stay after saving: every user not marked for removal. */
+const kept = ({ users, removedIds }: UserFormValues) =>
+  users.filter((user) => !user.id || !removedIds.includes(user.id));
 
 export type UserEditing = {
   canEdit: (user: { id: string; permission: Permission }) => boolean;
@@ -98,12 +105,12 @@ export function UsersTab({
   const userForm = useForm({
     defaultValues,
     onSubmit: async ({ value }) => {
-      await saveUsers.mutateAsync({ rows: value.users, removed: value.removedIds });
+      await saveUsers.mutateAsync({ rows: kept(value), removed: value.removedIds });
       onClose();
     },
     validators: {
       onChange: ({ value }) => {
-        if (!value.users.some((u) => u.permission === Permission.Gamemaster)) {
+        if (!kept(value).some((u) => u.permission === Permission.Gamemaster)) {
           return t('users.error.gamemasterRequired');
         }
       },
@@ -111,15 +118,19 @@ export function UsersTab({
   });
 
   const errors = useStore(userForm.store, (state) => state.errors);
-  const rowCount = useStore(userForm.store, (state) => state.values.users.length);
+  // Joined, so the store compares by value, not by array identity.
+  const removedIds = useStore(userForm.store, (state) => state.values.removedIds.join('\n'))
+    .split('\n')
+    .filter(Boolean);
+  const rowCount = useStore(userForm.store, (state) => kept(state.values).length);
   const onlineCount = useStore(
     userForm.store,
-    (state) => state.values.users.filter((u) => u.id && usersById.get(u.id)?.isOnline).length,
+    (state) => kept(state.values).filter((u) => u.id && usersById.get(u.id)?.isOnline).length,
   );
 
   // Selected as a joined string so the store compares by value, not by array identity.
   const unprotectedGamemasterNames = useStore(userForm.store, (state) =>
-    state.values.users
+    kept(state.values)
       .filter(
         (u) =>
           u.permission === Permission.Gamemaster &&
@@ -142,10 +153,21 @@ export function UsersTab({
     });
   };
 
+  // Saved users stay listed until the form is saved, so a removal can be undone.
   const removeUser = (index: number) => {
     const userId = userForm.getFieldValue(`users[${index}].id`);
-    if (userId) userForm.pushFieldValue('removedIds', userId);
-    void userForm.removeFieldValue('users', index);
+    if (!userId) {
+      void userForm.removeFieldValue('users', index);
+      return;
+    }
+    // A cleared name must not block saving a user that is going away.
+    const saved = usersById.get(userId);
+    if (saved) userForm.setFieldValue(`users[${index}].name`, saved.name);
+    userForm.pushFieldValue('removedIds', userId);
+  };
+
+  const restoreUser = (userId: string) => {
+    userForm.setFieldValue('removedIds', (ids) => ids.filter((id) => id !== userId));
   };
 
   return (
@@ -190,6 +212,35 @@ export function UsersTab({
                 const saved = row.id ? usersById.get(row.id) : undefined;
                 const isMe = !!row.id && row.id === meId;
                 const isLocked = !isGamemaster && saved?.permission === Permission.Gamemaster;
+
+                if (row.id && removedIds.includes(row.id)) {
+                  const userId = row.id;
+                  return (
+                    <div
+                      key={row.key}
+                      className={classes.removedRow}
+                    >
+                      <span className={classes.removedAvatar}>
+                        <UserAvatar
+                          user={saved}
+                          name={row.name ?? ''}
+                        />
+                      </span>
+                      <span className={classes.removedText}>
+                        <Text className={classes.removedName}>{row.name}</Text>
+                        <Caption1 className={classes.summary}>{t('users.remove.pending')}</Caption1>
+                      </span>
+                      <Button
+                        appearance="subtle"
+                        icon={<ArrowUndo20Regular />}
+                        aria-label={t('users.remove.undoLabel', { name: row.name })}
+                        onClick={() => restoreUser(userId)}
+                      >
+                        {t('users.remove.undo')}
+                      </Button>
+                    </div>
+                  );
+                }
 
                 return (
                   <div

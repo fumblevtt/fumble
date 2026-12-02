@@ -1,5 +1,6 @@
 import type { ModuleDownloads, ModuleSource } from '@client/api/modules';
 import { moduleSource, ModuleSourceField } from '@client/components/ModuleSourceField';
+import { useMediaQuery } from '@client/hooks/useMediaQuery';
 import { showToast } from '@client/components/Toast/toast.service';
 import {
   Button,
@@ -39,6 +40,8 @@ import {
 const useStyles = makeStyles({
   root: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
   table: { tableLayout: 'auto' },
+  // A long source must not widen the only text column beyond the screen.
+  tableCompact: { tableLayout: 'fixed' },
   check: { width: '44px' },
   module: {
     display: 'flex',
@@ -46,9 +49,22 @@ const useStyles = makeStyles({
     paddingTop: tokens.spacingVerticalXS,
     paddingBottom: tokens.spacingVerticalXS,
     minWidth: 0,
+    overflowWrap: 'anywhere',
   },
   secondary: { color: tokens.colorNeutralForeground3 },
   version: { width: '96px', whiteSpace: 'nowrap' },
+  meta: {
+    display: 'flex',
+    gap: tokens.spacingHorizontalS,
+    minWidth: 0,
+    color: tokens.colorNeutralForeground3,
+  },
+  metaSource: {
+    minWidth: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
   source: {
     display: 'block',
     maxWidth: '240px',
@@ -62,6 +78,8 @@ const useStyles = makeStyles({
   addButtons: { display: 'flex', gap: tokens.spacingHorizontalS },
   hidden: { display: 'none' },
 });
+
+const COMPACT_QUERY = '(max-width: 600px)';
 
 const COLUMNS = [
   createTableColumn<ModuleRow>({
@@ -97,6 +115,9 @@ type ModuleTableProps = {
 export function ModuleTable({ rows, selection, onChange, downloads, disabled }: ModuleTableProps) {
   const { t } = useTranslation();
   const classes = useStyles();
+  // On phones, version and source move under the title: four columns do not fit.
+  const compact = useMediaQuery(COMPACT_QUERY);
+  const columnCount = (compact ? 2 : 4) + (downloads.check ? 1 : 0);
   const [source, setSource] = useState('');
 
   const folderInput = useRef<HTMLInputElement>(null);
@@ -190,7 +211,7 @@ export function ModuleTable({ rows, selection, onChange, downloads, disabled }: 
   return (
     <div className={classes.root}>
       <Table
-        className={classes.table}
+        className={compact ? classes.tableCompact : classes.table}
         size="small"
         sortable
         aria-label={t('modules.title')}
@@ -208,20 +229,26 @@ export function ModuleTable({ rows, selection, onChange, downloads, disabled }: 
               }}
             />
             <TableHeaderCell {...sortable('name')}>{t('modules.table.name')}</TableHeaderCell>
-            <TableHeaderCell
-              className={classes.version}
-              {...sortable('version')}
-            >
-              {t('modules.table.version')}
-            </TableHeaderCell>
-            <TableHeaderCell {...sortable('source')}>{t('modules.table.source')}</TableHeaderCell>
+            {!compact && (
+              <>
+                <TableHeaderCell
+                  className={classes.version}
+                  {...sortable('version')}
+                >
+                  {t('modules.table.version')}
+                </TableHeaderCell>
+                <TableHeaderCell {...sortable('source')}>
+                  {t('modules.table.source')}
+                </TableHeaderCell>
+              </>
+            )}
             {downloads.check && <TableHeaderCell className={classes.actions} />}
           </TableRow>
         </TableHeader>
         <TableBody>
           {!rows.length && (
             <TableRow>
-              <TableCell colSpan={downloads.check ? 5 : 4}>
+              <TableCell colSpan={columnCount}>
                 <Caption1 className={classes.secondary}>{t('modules.empty')}</Caption1>
               </TableCell>
             </TableRow>
@@ -242,24 +269,26 @@ export function ModuleTable({ rows, selection, onChange, downloads, disabled }: 
                 }}
               />
               <TableCell>
-                <ModuleDetails row={row} />
+                <ModuleDetails
+                  row={row}
+                  withMeta={compact}
+                />
               </TableCell>
-              <TableCell className={classes.version}>
-                <Caption1>
-                  {row.installedVersion && row.installedVersion !== row.version && (
-                    <s className={classes.secondary}>{row.installedVersion}</s>
-                  )}{' '}
-                  {row.version ?? '—'}
-                </Caption1>
-              </TableCell>
-              <TableCell>
-                <Caption1
-                  className={classes.source}
-                  title={sourceText(row.source)}
-                >
-                  {sourceText(row.source)}
-                </Caption1>
-              </TableCell>
+              {!compact && (
+                <>
+                  <TableCell className={classes.version}>
+                    <ModuleVersion row={row} />
+                  </TableCell>
+                  <TableCell>
+                    <Caption1
+                      className={classes.source}
+                      title={sourceText(row.source)}
+                    >
+                      {sourceText(row.source)}
+                    </Caption1>
+                  </TableCell>
+                </>
+              )}
               {downloads.check && (
                 <TableCell>
                   {canCheck(row) && (
@@ -335,7 +364,19 @@ export function ModuleTable({ rows, selection, onChange, downloads, disabled }: 
   );
 }
 
-function ModuleDetails({ row }: { row: ModuleRow }) {
+function ModuleVersion({ row }: { row: ModuleRow }) {
+  const classes = useStyles();
+  return (
+    <Caption1>
+      {row.installedVersion && row.installedVersion !== row.version && (
+        <s className={classes.secondary}>{row.installedVersion}</s>
+      )}{' '}
+      {row.version ?? '—'}
+    </Caption1>
+  );
+}
+
+function ModuleDetails({ row, withMeta }: { row: ModuleRow; withMeta: boolean }) {
   const { t } = useTranslation();
   const classes = useStyles();
   const replaced = row.installed && row.checked && !!(row.downloadId ?? row.upload);
@@ -344,6 +385,17 @@ function ModuleDetails({ row }: { row: ModuleRow }) {
     <div className={classes.module}>
       <Text weight="semibold">{row.title}</Text>
       {row.description && <Caption1 className={classes.secondary}>{row.description}</Caption1>}
+      {withMeta && (
+        <span className={classes.meta}>
+          <ModuleVersion row={row} />
+          <Caption1
+            className={classes.metaSource}
+            title={sourceText(row.source)}
+          >
+            {sourceText(row.source)}
+          </Caption1>
+        </span>
+      )}
       {pending && (
         <Caption1 className={classes.secondary}>
           {row.checked ? t('modules.table.willInstall') : t('modules.table.willRemove')}

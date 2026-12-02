@@ -55,6 +55,10 @@ export const useRoomManagementStyles = makeStyles({
     overflowX: 'hidden',
     paddingTop: tokens.spacingVerticalXS,
     paddingBottom: tokens.spacingVerticalXS,
+    // The full-screen dialog scrolls as a whole; a second scroll area inside would trap swipes.
+    [COMPACT]: {
+      maxHeight: 'none',
+    },
   },
   row: {
     display: 'grid',
@@ -67,8 +71,8 @@ export const useRoomManagementStyles = makeStyles({
       backgroundColor: tokens.colorNeutralBackground1Hover,
     },
     [COMPACT]: {
-      gridTemplateColumns: '32px minmax(0, 1fr) minmax(0, 1fr) 32px',
-      gridTemplateAreas: '"avatar name name delete" ". password role ."',
+      gridTemplateColumns: '32px minmax(0, 1fr) 32px',
+      gridTemplateAreas: '"avatar name delete" ". password ." ". role ."',
       rowGap: tokens.spacingVerticalS,
       paddingLeft: 0,
       paddingRight: 0,
@@ -80,6 +84,38 @@ export const useRoomManagementStyles = makeStyles({
       '& > :nth-child(4)': { gridArea: 'role' },
       '& > :nth-child(5)': { gridArea: 'delete' },
     },
+  },
+  removedRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalS,
+    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalS}`,
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: tokens.colorNeutralBackground3,
+    [COMPACT]: {
+      paddingLeft: 0,
+      paddingRight: 0,
+      borderRadius: 0,
+      backgroundColor: 'transparent',
+      borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke3}`,
+    },
+  },
+  removedAvatar: {
+    flexShrink: 0,
+    opacity: 0.5,
+  },
+  removedText: {
+    display: 'flex',
+    flexDirection: 'column',
+    flexGrow: 1,
+    minWidth: 0,
+  },
+  removedName: {
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    textDecorationLine: 'line-through',
+    color: tokens.colorNeutralForeground3,
   },
   avatarButton: {
     display: 'flex',
