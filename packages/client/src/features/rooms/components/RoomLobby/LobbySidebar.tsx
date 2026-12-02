@@ -6,7 +6,7 @@ import { useId } from 'react';
 import { useMediaQuery } from '@client/hooks/useMediaQuery';
 import { useTranslation } from 'react-i18next';
 import type { LobbyFilter } from '@client/stores/lobby';
-import type { NextGameInfo } from '../RoomCard/RoomCard.utils';
+import type { NextGameInfo } from '@client/utils/nextGame';
 import { MOBILE_QUERY, useRoomLobbyStyles } from './RoomLobby.styles';
 
 export const FILTERS: readonly LobbyFilter[] = ['all', 'own', 'joined'];

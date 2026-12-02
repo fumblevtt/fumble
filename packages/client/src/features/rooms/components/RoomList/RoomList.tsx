@@ -5,7 +5,7 @@ import type { RoomListItemDTO } from '@server/modules/room/model';
 import { useTranslation } from 'react-i18next';
 import { RoomActions } from '../RoomCard/RoomActions';
 import { RoomCover } from '../RoomCard/RoomCover';
-import { formatDaysAway, getNextGameInfo } from '../RoomCard/RoomCard.utils';
+import { formatDaysAway, getNextGameInfo } from '@client/utils/nextGame';
 import { useRoomListStyles } from './RoomList.styles';
 
 const SOON_DAYS = 7;

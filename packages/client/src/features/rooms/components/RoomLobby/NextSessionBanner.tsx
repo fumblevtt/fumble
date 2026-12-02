@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { RoomDTO } from '@server/modules/room/model';
 import { RoomCover } from '../RoomCard/RoomCover';
-import { formatDaysAway, type NextGameInfo } from '../RoomCard/RoomCard.utils';
+import { formatDaysAway, type NextGameInfo } from '@client/utils/nextGame';
 import { useRoomLobbyStyles } from './RoomLobby.styles';
 
 export interface NextSessionBannerProps {

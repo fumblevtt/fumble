@@ -1,114 +1,267 @@
 import { makeStyles, tokens } from '@fluentui/react-components';
 
-/** Shared by the header row and every user row, so the columns line up. */
-const ROW_COLUMNS = '32px minmax(0, 1.2fr) minmax(0, 1fr) 148px 32px';
 export const COMPACT_QUERY = '(max-width: 600px)';
 const COMPACT = `@media ${COMPACT_QUERY}`;
 
 export const useRoomManagementStyles = makeStyles({
+  // One size for every section, so switching sections never moves the dialog.
   surface: {
-    width: '680px',
+    width: '960px',
     maxWidth: 'calc(100vw - 32px)',
+    height: 'min(680px, calc(100dvh - 48px))',
+    padding: 0,
+    overflow: 'hidden',
   },
-  tabs: {
-    marginBottom: tokens.spacingVerticalM,
-    minWidth: 0,
-    overflowX: 'auto',
-    scrollbarWidth: 'none',
-  },
-  // Keeps a tab's DialogContent and DialogActions in DialogBody's grid.
-  contents: {
-    display: 'contents',
-  },
-  hidden: {
-    display: 'none',
-  },
-  intro: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalM,
-    marginBottom: tokens.spacingVerticalL,
-  },
-  subtitle: {
-    display: 'block',
-    flex: 1,
-    minWidth: 0,
-    color: tokens.colorNeutralForeground3,
-  },
-  header: {
+  shell: {
+    position: 'relative',
     display: 'grid',
-    gridTemplateColumns: ROW_COLUMNS,
-    columnGap: tokens.spacingHorizontalS,
-    padding: `0 ${tokens.spacingHorizontalS} ${tokens.spacingVerticalXS}`,
-    color: tokens.colorNeutralForeground3,
-    borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+    gridTemplateColumns: '220px minmax(0, 1fr)',
+    height: '100%',
     [COMPACT]: {
-      display: 'none',
+      gridTemplateColumns: 'minmax(0, 1fr)',
+      gridTemplateRows: 'auto minmax(0, 1fr)',
     },
   },
-  list: {
+
+  nav: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalM,
+    padding: `${tokens.spacingVerticalXL} ${tokens.spacingHorizontalM}`,
+    backgroundColor: tokens.colorNeutralBackground2,
+    borderRight: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+    minWidth: 0,
+    [COMPACT]: {
+      padding: `0 0 ${tokens.spacingVerticalS}`,
+      gap: tokens.spacingVerticalS,
+      backgroundColor: 'transparent',
+      borderRight: 'none',
+      borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+    },
+  },
+  navHeader: {
     display: 'flex',
     flexDirection: 'column',
     gap: tokens.spacingVerticalXXS,
-    maxHeight: '50vh',
-    overflowY: 'auto',
-    overflowX: 'hidden',
-    paddingTop: tokens.spacingVerticalXS,
-    paddingBottom: tokens.spacingVerticalXS,
-    // The full-screen dialog scrolls as a whole; a second scroll area inside would trap swipes.
+    padding: `0 ${tokens.spacingHorizontalM}`,
+    minWidth: 0,
+    [COMPACT]: { padding: `0 48px 0 0` },
+  },
+  navTitle: {
+    fontSize: tokens.fontSizeBase200,
+    lineHeight: tokens.lineHeightBase200,
+    fontWeight: tokens.fontWeightRegular,
+    color: tokens.colorNeutralForeground3,
+  },
+  roomName: {
+    overflowWrap: 'anywhere',
+  },
+  // Everywhere in the dialog, as people look for it before they look for users.
+  invite: {
+    marginTop: tokens.spacingVerticalS,
+    alignSelf: 'flex-start',
+  },
+  navItems: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalXXS,
+    // Side by side on phones, each section a column with its icon over its name.
     [COMPACT]: {
-      maxHeight: 'none',
+      display: 'grid',
+      gridAutoFlow: 'column',
+      gridAutoColumns: 'minmax(0, 1fr)',
     },
   },
-  row: {
-    display: 'grid',
-    gridTemplateColumns: ROW_COLUMNS,
-    columnGap: tokens.spacingHorizontalS,
-    alignItems: 'start',
-    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalS}`,
-    borderRadius: tokens.borderRadiusMedium,
-    ':hover': {
-      backgroundColor: tokens.colorNeutralBackground1Hover,
-    },
-    [COMPACT]: {
-      gridTemplateColumns: '32px minmax(0, 1fr) 32px',
-      gridTemplateAreas: '"avatar name delete" ". password ." ". role ."',
-      rowGap: tokens.spacingVerticalS,
-      paddingLeft: 0,
-      paddingRight: 0,
-      borderRadius: 0,
-      borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke3}`,
-      '& > :nth-child(1)': { gridArea: 'avatar' },
-      '& > :nth-child(2)': { gridArea: 'name' },
-      '& > :nth-child(3)': { gridArea: 'password' },
-      '& > :nth-child(4)': { gridArea: 'role' },
-      '& > :nth-child(5)': { gridArea: 'delete' },
-    },
-  },
-  removedRow: {
+  navItem: {
     display: 'flex',
     alignItems: 'center',
     gap: tokens.spacingHorizontalS,
-    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalS}`,
+    minHeight: '36px',
+    padding: `0 ${tokens.spacingHorizontalM}`,
+    border: 'none',
     borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorNeutralBackground3,
+    backgroundColor: 'transparent',
+    color: tokens.colorNeutralForeground2,
+    fontFamily: tokens.fontFamilyBase,
+    fontSize: tokens.fontSizeBase300,
+    textAlign: 'left',
+    cursor: 'pointer',
+    ':hover': { backgroundColor: tokens.colorNeutralBackground1Hover },
+    ':focus-visible': { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: '-2px' },
     [COMPACT]: {
-      paddingLeft: 0,
-      paddingRight: 0,
-      borderRadius: 0,
-      backgroundColor: 'transparent',
-      borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke3}`,
+      position: 'relative',
+      flexDirection: 'column',
+      justifyContent: 'center',
+      gap: tokens.spacingVerticalXXS,
+      minHeight: '52px',
+      padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalXXS}`,
+      fontSize: tokens.fontSizeBase200,
+      textAlign: 'center',
     },
   },
-  removedAvatar: {
-    flexShrink: 0,
-    opacity: 0.5,
+  navItemActive: {
+    backgroundColor: tokens.colorBrandBackground2,
+    color: tokens.colorBrandForeground2,
+    fontWeight: tokens.fontWeightSemibold,
+    ':hover': { backgroundColor: tokens.colorBrandBackground2Hover },
   },
-  removedText: {
+  navIcon: { display: 'flex' },
+  navLabel: {
+    flex: 1,
+    whiteSpace: 'nowrap',
+    [COMPACT]: { flex: 'none', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' },
+  },
+  navDot: {
+    [COMPACT]: {
+      position: 'absolute',
+      top: tokens.spacingVerticalXS,
+      right: tokens.spacingHorizontalS,
+    },
+  },
+  dirtyDot: {
+    flexShrink: 0,
+    width: '8px',
+    height: '8px',
+    borderRadius: tokens.borderRadiusCircular,
+    backgroundColor: tokens.colorPaletteDarkOrangeBackground3,
+  },
+
+  main: {
     display: 'flex',
     flexDirection: 'column',
-    flexGrow: 1,
     minWidth: 0,
+    minHeight: 0,
+  },
+  close: {
+    position: 'absolute',
+    top: tokens.spacingVerticalL,
+    right: tokens.spacingHorizontalL,
+    zIndex: 1,
+    [COMPACT]: { top: 0, right: 0 },
+  },
+  panel: {
+    display: 'flex',
+    flexDirection: 'column',
+    flex: 1,
+    minHeight: 0,
+  },
+  hidden: { display: 'none' },
+  footer: {
+    display: 'flex',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: tokens.spacingHorizontalM,
+    padding: `${tokens.spacingVerticalM} ${tokens.spacingHorizontalXXL}`,
+    borderTop: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+    [COMPACT]: { padding: `${tokens.spacingVerticalM} 0 0` },
+  },
+  footerStatus: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalS,
+    minWidth: 0,
+    color: tokens.colorNeutralForeground2,
+  },
+  footerActions: {
+    display: 'flex',
+    gap: tokens.spacingHorizontalS,
+    marginLeft: 'auto',
+  },
+
+  // A section: its title and actions, then what scrolls.
+  sectionHeader: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    flexWrap: 'wrap',
+    gap: tokens.spacingHorizontalM,
+    padding: `${tokens.spacingVerticalXL} 72px ${tokens.spacingVerticalM} ${tokens.spacingHorizontalXXL}`,
+    [COMPACT]: { padding: `${tokens.spacingVerticalM} 0` },
+  },
+  sectionText: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalXXS,
+    flex: '1 1 240px',
+    minWidth: 0,
+  },
+  sectionTitle: { margin: 0 },
+  sectionSubtitle: { color: tokens.colorNeutralForeground3 },
+  sectionActions: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: tokens.spacingHorizontalS,
+  },
+  sectionBody: {
+    flex: 1,
+    minHeight: 0,
+    overflowY: 'auto',
+    padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalXXL} ${tokens.spacingVerticalXL}`,
+    [COMPACT]: { padding: `${tokens.spacingVerticalXS} 0 ${tokens.spacingVerticalL}` },
+  },
+  sectionBodyFlush: {
+    flex: 1,
+    minHeight: 0,
+    display: 'flex',
+    flexDirection: 'column',
+  },
+
+  // Users: the list beside the selected user.
+  users: {
+    flex: 1,
+    minHeight: 0,
+    display: 'grid',
+    gridTemplateColumns: '260px minmax(0, 1fr)',
+    borderTop: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+    [COMPACT]: {
+      gridTemplateColumns: 'minmax(0, 1fr)',
+      gridTemplateRows: 'auto auto',
+      overflowY: 'auto',
+    },
+  },
+  userList: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalXXS,
+    padding: tokens.spacingHorizontalS,
+    overflowY: 'auto',
+    borderRight: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+    [COMPACT]: {
+      overflowY: 'visible',
+      padding: `${tokens.spacingVerticalS} 0`,
+      borderRight: 'none',
+      borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+    },
+  },
+  userItem: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalS,
+    width: '100%',
+    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalS}`,
+    border: 'none',
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: 'transparent',
+    color: tokens.colorNeutralForeground1,
+    fontFamily: tokens.fontFamilyBase,
+    textAlign: 'left',
+    cursor: 'pointer',
+    ':hover': { backgroundColor: tokens.colorNeutralBackground1Hover },
+    ':focus-visible': { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: '-2px' },
+  },
+  userItemActive: {
+    backgroundColor: tokens.colorBrandBackground2,
+    ':hover': { backgroundColor: tokens.colorBrandBackground2Hover },
+  },
+  userItemText: {
+    display: 'flex',
+    flexDirection: 'column',
+    flex: 1,
+    minWidth: 0,
+  },
+  truncate: {
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
   },
   removedName: {
     overflow: 'hidden',
@@ -117,6 +270,36 @@ export const useRoomManagementStyles = makeStyles({
     textDecorationLine: 'line-through',
     color: tokens.colorNeutralForeground3,
   },
+  muted: { color: tokens.colorNeutralForeground3 },
+  statusIcon: { display: 'flex', flexShrink: 0, color: tokens.colorNeutralForeground3 },
+  warningIcon: {
+    display: 'flex',
+    flexShrink: 0,
+    color: tokens.colorPaletteDarkOrangeForeground1,
+  },
+  detail: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalL,
+    padding: `${tokens.spacingVerticalL} ${tokens.spacingHorizontalXXL}`,
+    overflowY: 'auto',
+    minWidth: 0,
+    // It scrolls instead: shrunk, a message bar's text would spill out of it.
+    '& > *': { flexShrink: 0 },
+    [COMPACT]: { overflowY: 'visible', padding: `${tokens.spacingVerticalL} 0` },
+  },
+  detailHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalM,
+    minWidth: 0,
+  },
+  passwordRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalS,
+  },
+  danger: { color: tokens.colorPaletteRedForeground1 },
   avatarButton: {
     display: 'flex',
     padding: 0,
@@ -126,48 +309,12 @@ export const useRoomManagementStyles = makeStyles({
     cursor: 'pointer',
     ':focus-visible': { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: '2px' },
   },
-  /** Grid cells must be allowed to shrink below the inputs' intrinsic width. */
-  cell: {
-    minWidth: 0,
-  },
-  input: {
-    minWidth: 0,
-    width: '100%',
-  },
-  dropdown: {
-    minWidth: 0,
-    width: '100%',
-  },
-  warningIcon: {
-    color: tokens.colorPaletteDarkOrangeForeground1,
-    display: 'flex',
-  },
-  listbox: {
-    minWidth: '280px',
-  },
-  option: {
-    display: 'flex',
-    flexDirection: 'column',
-  },
-  optionDescription: {
-    color: tokens.colorNeutralForeground3,
-  },
-  addButton: {
-    width: '100%',
-    marginTop: tokens.spacingVerticalXS,
-    border: `${tokens.strokeWidthThin} dashed ${tokens.colorNeutralStroke1}`,
-    color: tokens.colorNeutralForeground2,
-  },
+  input: { minWidth: 0, width: '100%' },
+  option: { display: 'flex', flexDirection: 'column' },
+  optionDescription: { color: tokens.colorNeutralForeground3 },
   messages: {
     display: 'flex',
     flexDirection: 'column',
     gap: tokens.spacingVerticalXS,
-    marginTop: tokens.spacingVerticalM,
-  },
-  footerStart: {
-    alignSelf: 'center',
-  },
-  summary: {
-    color: tokens.colorNeutralForeground3,
   },
 });

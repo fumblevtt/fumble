@@ -38,7 +38,8 @@ export namespace RoomModel {
   export const roomInputModel = t.Object({
     name: t.String({ maxLength: 200 }),
     description: t.Optional(t.String({ maxLength: 5000 })),
-    nextGameAt: t.Optional(t.Date()),
+    /** null takes the next game off the calendar. */
+    nextGameAt: t.Optional(t.Nullable(t.Date())),
     image: t.Optional(t.File({ maxSize: '10m' })),
   });
 
@@ -65,7 +66,9 @@ export namespace RoomModel {
                 ? dbModel.next_game_at * 1000
                 : dbModel.next_game_at,
             )
-          : undefined,
+          : // null, not left out: the lobby merges updates into what it has, so a missing key
+            // would keep a cleared date.
+            null,
     };
   }
 

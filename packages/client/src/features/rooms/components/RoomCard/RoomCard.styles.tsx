@@ -59,10 +59,4 @@ export const useRoomCardStyles = makeStyles({
     WebkitBoxOrient: 'vertical',
     overflow: 'hidden',
   },
-  dangerItem: {
-    color: tokens.colorPaletteRedForeground1,
-    ':hover': {
-      color: tokens.colorPaletteRedForeground1,
-    },
-  },
 });

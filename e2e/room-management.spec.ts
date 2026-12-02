@@ -2,15 +2,26 @@ import {
   addUser,
   api,
   apiJson,
+  createAccountRoom,
   expect,
   gamemaster,
+  type Locator,
   newPage,
   openPanel,
   player,
+  registerAccount,
   test,
 } from './fixtures';
+import { MOBILE } from './layout';
 
 type RoomUser = { id: string; name: string; permission: string };
+
+/** Saves every section; the dialog stays open, and the bar goes back to Close once saved. */
+async function save(dialog: Locator) {
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  // "Saving…" while it saves, then neither.
+  await expect(dialog.getByRole('button', { name: /^Sav/ })).toHaveCount(0);
+}
 
 test('adds a user in room management and saves', async ({ browser }) => {
   const gm = await gamemaster(browser, 'Users');
@@ -18,25 +29,145 @@ test('adds a user in room management and saves', async ({ browser }) => {
   await page.getByRole('button', { name: 'Room management' }).click();
   const dialog = page.getByRole('dialog', { name: 'Room management' });
   await dialog.getByRole('button', { name: 'Add user' }).click();
-  const names = dialog.getByRole('textbox', { name: 'Name' });
-  await names.last().fill('Carol');
-  await dialog.getByRole('button', { name: 'Save changes' }).click();
-  await expect(dialog).toHaveCount(0);
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Carol');
+  await save(dialog);
+  await expect(dialog.getByRole('button', { name: /Carol/ })).toBeVisible();
 
   const users = await apiJson<RoomUser[]>(page, 'GET', `/api/rooms/${gm.roomId}/users`);
   expect(users.map((user) => user.name)).toContain('Carol');
 });
 
-test('refuses to save without a gamemaster', async ({ browser }) => {
-  const gm = await gamemaster(browser, 'No GM');
-  const { page } = gm;
-  await page.getByRole('button', { name: 'Room management' }).click();
+test('the last gamemaster can neither be removed nor step down', async ({ page }) => {
+  // From the lobby, as the room's owner: the gamemaster there is not "you".
+  await registerAccount(page);
+  const room = await createAccountRoom(page, `Last GM ${crypto.randomUUID()}`);
+  const [gm] = await apiJson<RoomUser[]>(page, 'GET', `/api/account/rooms/${room.id}/users`);
+  if (!gm) throw new Error('no gamemaster');
+  await api(page, 'PATCH', `/api/account/rooms/${room.id}/users`, {
+    users: [
+      { id: gm.id, name: gm.name, permission: gm.permission },
+      { name: 'Bob', permission: 'Player' },
+    ],
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: `Edit ${room.name}` }).click();
   const dialog = page.getByRole('dialog', { name: 'Room management' });
-  await dialog.getByRole('combobox', { name: 'Role' }).first().click();
-  await page.getByRole('option', { name: /^Player/ }).click();
-  await expect(dialog.getByText('At least one user must be a gamemaster.')).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await dialog.getByRole('tab', { name: 'Users' }).click();
+  await dialog.getByRole('button', { name: new RegExp(`^${gm.name}`) }).click();
+
+  const remove = dialog.getByRole('button', { name: 'Remove from room' });
+  await expect(remove).toBeDisabled();
+  await remove.hover();
+  await expect(page.getByRole('tooltip')).toContainText('A room needs a gamemaster');
+  await expect(dialog.getByRole('radio', { name: /^Player/ })).toBeDisabled();
+  await expect(dialog.getByText('The only gamemaster')).toBeVisible();
+  // Nothing changed, so nothing to save.
+  await expect(dialog.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+
+  // With Bob made gamemaster, the first one may step down or go.
+  await dialog.getByRole('button', { name: /^Bob/ }).click();
+  await dialog.getByRole('radio', { name: /^Gamemaster/ }).check();
+  await dialog.getByRole('button', { name: new RegExp(`^${gm.name}`) }).click();
+  await expect(dialog.getByRole('button', { name: 'Remove from room' })).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Remove from room' }).click();
+  await expect(dialog.getByText('Removed when you save').first()).toBeVisible();
+  // Now Bob is the last one.
+  await dialog.getByRole('button', { name: /^Bob/ }).click();
+  await expect(dialog.getByRole('button', { name: 'Remove from room' })).toBeDisabled();
+  await expect(dialog.getByRole('radio', { name: /^Player/ })).toBeDisabled();
+  await save(dialog);
+  const users = await apiJson<RoomUser[]>(page, 'GET', `/api/account/rooms/${room.id}/users`);
+  expect(users.map((user) => [user.name, user.permission])).toEqual([['Bob', 'Gamemaster']]);
 });
+
+test('a save the server refuses says so, and keeps the changes', async ({ page }) => {
+  await registerAccount(page);
+  const room = await createAccountRoom(page, `Refused ${crypto.randomUUID()}`);
+  await page.route('**/api/account/rooms/*/users', (route) =>
+    route.request().method() === 'PATCH'
+      ? route.fulfill({ status: 500, json: { message: 'The database is busy' } })
+      : route.fallback(),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: `Edit ${room.name}` }).click();
+  const dialog = page.getByRole('dialog', { name: 'Room management' });
+  await dialog.getByRole('tab', { name: 'Users' }).click();
+  await dialog.getByRole('button', { name: 'Add user' }).click();
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Carol');
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.locator('.fui-Toast')).toContainText('The database is busy');
+  await expect(dialog.getByRole('button', { name: 'Save changes' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /^Carol/ })).toBeVisible();
+});
+
+for (const [device, viewport] of [
+  ['desktop', { width: 1000, height: 560 }],
+  ['mobile', MOBILE],
+] as const) {
+  test(`permissions: the sticky rows stay put while the rest scrolls (${device})`, async ({
+    browser,
+  }) => {
+    const gm = await gamemaster(browser, 'Sticky');
+    const { page } = gm;
+    await page.setViewportSize(viewport);
+    await page.getByRole('button', { name: 'Room management' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Room management' });
+    await dialog.getByRole('tab', { name: 'Permissions' }).click();
+    await expect(dialog.getByText('Manage the room')).toBeVisible();
+    // Dialogs scale in: measured once they stand still.
+    await page.waitForFunction(() =>
+      document.getAnimations().every((animation) => animation.playState !== 'running'),
+    );
+
+    /** Tops and bottoms of the sticky parts, from the scroll area's top, at each scroll offset. */
+    const measure = (offsets: number[]) =>
+      page.evaluate(async (offsets) => {
+        const panel = [...document.querySelectorAll<HTMLElement>('[role=tabpanel]')].find(
+          (candidate) => candidate.offsetParent,
+        );
+        const scroller = [...(panel?.querySelectorAll<HTMLElement>('*') ?? [])].find(
+          (element) =>
+            /(auto|scroll)/.test(getComputedStyle(element).overflowY) &&
+            element.scrollHeight > element.clientHeight,
+        );
+        if (!scroller) throw new Error('nothing scrolls');
+        const sticky = [...scroller.querySelectorAll<HTMLElement>('*')].filter(
+          (element) => getComputedStyle(element).position === 'sticky',
+        );
+        const frame = () =>
+          new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const results = [];
+        for (const offset of offsets) {
+          scroller.scrollTop = offset;
+          await frame();
+          const top = scroller.getBoundingClientRect().top;
+          results.push(
+            sticky.map((element) => {
+              const rect = element.getBoundingClientRect();
+              return { top: Math.round(rect.top - top), bottom: Math.round(rect.bottom - top) };
+            }),
+          );
+        }
+        return results;
+      }, offsets);
+
+    if (device === 'desktop') {
+      // The roles' head and the ROOM band: where they start is where they stay, with nothing
+      // above or between them.
+      const [start, a, b] = await measure([0, 2, 40]);
+      const [head, room] = start ?? [];
+      expect(head?.top).toBe(0);
+      expect(room?.top).toBe(head?.bottom);
+      expect(a?.slice(0, 2)).toEqual(start?.slice(0, 2));
+      expect(b?.slice(0, 2)).toEqual(start?.slice(0, 2));
+    } else {
+      // Stacked: each group's title sticks to the very top once reached, and stays there.
+      const [, , stuck, further] = await measure([0, 2, 60, 80]);
+      expect(stuck?.[0]?.top).toBe(0);
+      expect(further?.[0]?.top).toBe(0);
+    }
+  });
+}
 
 test('players join through the invite link by picking their name', async ({ browser }) => {
   const gm = await gamemaster(browser, 'Invite');
@@ -55,10 +186,9 @@ test('a user with a password needs it to join', async ({ browser }) => {
   await page.getByRole('button', { name: 'Room management' }).click();
   const dialog = page.getByRole('dialog', { name: 'Room management' });
   await dialog.getByRole('button', { name: 'Add user' }).click();
-  await dialog.getByRole('textbox', { name: 'Name' }).last().fill('Eve');
-  await dialog.getByRole('textbox', { name: 'Password' }).last().fill('open sesame');
-  await dialog.getByRole('button', { name: 'Save changes' }).click();
-  await expect(dialog).toHaveCount(0);
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Eve');
+  await dialog.getByLabel('Password', { exact: true }).fill('open sesame');
+  await save(dialog);
 
   const link = (await api(page, 'GET', `/api/rooms/${gm.roomId}/invite`)).text;
   const guest = await newPage(browser);
@@ -97,7 +227,11 @@ test('turning off chat for players removes their message input', async ({ browse
   await expect(box).toBeChecked();
   await box.click();
   await expect(box).not.toBeChecked();
+  // Waits for Save, like every other change.
+  await expect(input).toBeEnabled();
+  await save(dialog);
   await expect(input).toHaveCount(0);
   await box.click();
+  await save(dialog);
   await expect(input).toBeEnabled();
 });

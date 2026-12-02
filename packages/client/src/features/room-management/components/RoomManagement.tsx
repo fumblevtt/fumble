@@ -2,48 +2,59 @@ import { usePlayerProfile } from '@client/api/player/useProfile';
 import type { RoomScope } from '@client/api/room/roomApi';
 import { useRoom } from '@client/api/room/useRoom';
 import { useRoomId } from '@client/components/Room/RoomContext';
-import { ModulesTab } from '@client/features/modules/components/ModulesTab';
+import { ModulesSection } from './ModulesSection';
 import { useUserSettings } from '@client/features/user-settings/components/UserSettings';
 import { Permission } from '@fumblevtt/shared';
 import {
   Button,
+  Caption1,
   Dialog,
-  DialogActions,
-  DialogBody,
-  DialogContent,
   DialogSurface,
   DialogTitle,
   DialogTrigger,
-  Tab,
-  TabList,
+  mergeClasses,
+  Text,
 } from '@fluentui/react-components';
 import {
   Dismiss24Regular,
-  PeopleRegular,
-  PuzzlePieceRegular,
-  SettingsRegular,
-  ShieldKeyholeRegular,
+  People20Regular,
+  PuzzlePiece20Regular,
+  Settings20Regular,
+  ShieldKeyhole20Regular,
 } from '@fluentui/react-icons';
-import { type ReactNode, useState } from 'react';
+import { type ReactElement, type ReactNode, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RoomManagementProps } from '../types/RoomManagement.types';
+import { GeneralSection } from './GeneralSection';
+import { InviteLinkButton } from './InviteLinkButton';
 import { RolePermissionsTable } from './RolePermissionsTable';
-import { RoomForm } from './RoomForm';
-import { useMediaQuery } from '@client/hooks/useMediaQuery';
-import { COMPACT_QUERY, useRoomManagementStyles } from './RoomManagement.styles';
-import { type UserEditing, UsersTab } from './UsersTab';
-
-const TABS = ['general', 'users', 'permissions', 'modules'] as const;
-type RoomManagementTab = (typeof TABS)[number];
+import { useRoomManagementStyles } from './RoomManagement.styles';
+import { type SaveSection, SECTIONS, type SectionId, SectionRegistryContext } from './sections';
+import { type UserEditing, UsersSection } from './UsersTab';
 
 export type RoomManagementDialogProps = {
-  room: { id: string; name: string; description?: string | null; image?: string | null };
+  room: {
+    id: string;
+    name: string;
+    description?: string | null;
+    image?: string | null;
+    nextGameAt?: Date | string | null;
+  };
   scope: RoomScope;
   meId?: string;
   isGamemaster: boolean;
   isRoomAdmin: boolean;
   editUser?: UserEditing;
+  /** Deletes the room: offered at the end of General. */
+  onDelete?: () => void;
   onClose: () => void;
+};
+
+const SECTION_ICONS: Record<SectionId, ReactElement> = {
+  general: <Settings20Regular />,
+  users: <People20Regular />,
+  permissions: <ShieldKeyhole20Regular />,
+  modules: <PuzzlePiece20Regular />,
 };
 
 /** The same dialog in the room and on the start page; `scope` picks the API it acts through. */
@@ -54,141 +65,233 @@ export function RoomManagementDialog({
   isGamemaster,
   isRoomAdmin,
   editUser,
-  onClose,
+  onDelete,
 }: RoomManagementDialogProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const classes = useRoomManagementStyles();
-  const compact = useMediaQuery(COMPACT_QUERY);
+
   // In the room, general settings are left to the start page.
-  const hasGeneral = scope === 'account';
-  const [tab, setTab] = useState<RoomManagementTab>(hasGeneral ? 'general' : 'users');
+  const sections = SECTIONS.filter(
+    (id) =>
+      (id !== 'general' || scope === 'account') &&
+      ((id !== 'permissions' && id !== 'modules') || isRoomAdmin),
+  );
+  const [section, setSection] = useState<SectionId>(sections[0] ?? 'users');
+  const [dirty, setDirty] = useState<Partial<Record<SectionId, boolean>>>({});
+  // A new key remounts a section: after saving it starts from the saved state, after discarding
+  // from the unchanged one.
+  const [versions, setVersions] = useState<Partial<Record<SectionId, number>>>({});
+  const [saving, setSaving] = useState(false);
+  const saves = useRef<Partial<Record<SectionId, SaveSection>>>({});
 
-  const tabLabel = (value: RoomManagementTab, label: string) =>
-    compact && value !== tab ? null : label;
+  const registry = useMemo(
+    () => ({
+      setDirty: (id: SectionId, value: boolean) =>
+        setDirty((current) => (current[id] === value ? current : { ...current, [id]: value })),
+      setSave: (id: SectionId, save: SaveSection | null) => {
+        if (save) saves.current[id] = save;
+        else delete saves.current[id];
+      },
+    }),
+    [],
+  );
 
-  const tabList = (
-    <TabList
-      className={classes.tabs}
-      size={compact ? 'small' : 'medium'}
-      selectedValue={tab}
-      onTabSelect={(_, data) => {
-        const next = TABS.find((value) => value === data.value);
-        if (next) setTab(next);
-      }}
-    >
-      {hasGeneral && (
-        <Tab
-          value="general"
-          icon={<SettingsRegular />}
-          aria-label={t('roomCard.form.tabs.general')}
-        >
-          {tabLabel('general', t('roomCard.form.tabs.general'))}
-        </Tab>
-      )}
-      <Tab
-        value="users"
-        icon={<PeopleRegular />}
-        aria-label={t('users.tabs.users')}
+  const label = (id: SectionId) => t(`roomManagement.sections.${id}.title`);
+  const changed = sections.filter((id) => dirty[id]);
+  const remount = (ids: SectionId[]) =>
+    setVersions((current) => ({
+      ...current,
+      ...Object.fromEntries(ids.map((id) => [id, (current[id] ?? 0) + 1])),
+    }));
+
+  const saveAll = async () => {
+    setSaving(true);
+    try {
+      for (const id of changed) {
+        const saved = (await saves.current[id]?.()) ?? false;
+        if (!saved) {
+          // Shows the section that needs attention.
+          setSection(id);
+          return;
+        }
+        remount([id]);
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const panel = (id: SectionId, content: ReactNode) =>
+    sections.includes(id) && (
+      <div
+        key={`${id}-${versions[id] ?? 0}`}
+        className={id === section ? classes.panel : classes.hidden}
+        role="tabpanel"
+        aria-label={label(id)}
       >
-        {tabLabel('users', t('users.tabs.users'))}
-      </Tab>
-      {isRoomAdmin && (
-        <Tab
-          value="permissions"
-          icon={<ShieldKeyholeRegular />}
-          aria-label={t('users.tabs.permissions')}
-        >
-          {tabLabel('permissions', t('users.tabs.permissions'))}
-        </Tab>
-      )}
-      {isRoomAdmin && (
-        <Tab
-          value="modules"
-          icon={<PuzzlePieceRegular />}
-          aria-label={t('users.tabs.modules')}
-        >
-          {tabLabel('modules', t('users.tabs.modules'))}
-        </Tab>
-      )}
-    </TabList>
-  );
-
-  // Every tab stays mounted, so switching keeps unsaved changes.
-  const panel = (value: RoomManagementTab, content: ReactNode) => (
-    <div className={value === tab ? classes.contents : classes.hidden}>{content}</div>
-  );
+        {content}
+      </div>
+    );
 
   return (
     <DialogSurface className={classes.surface}>
-      <DialogBody>
-        <DialogTitle
-          action={
-            <DialogTrigger action="close">
-              <Button
-                appearance="subtle"
-                aria-label={t('common.close')}
-                icon={<Dismiss24Regular />}
-              />
-            </DialogTrigger>
-          }
-        >
-          {t('roomManagement.title')}
-        </DialogTitle>
-
-        {hasGeneral &&
-          panel(
-            'general',
-            <RoomForm
-              room={room}
-              tabs={tabList}
-              onClose={onClose}
-            />,
-          )}
-        {panel(
-          'users',
-          <UsersTab
-            tabs={tabList}
-            roomId={room.id}
-            scope={scope}
-            meId={meId}
-            isGamemaster={isGamemaster}
-            editUser={editUser}
-            onClose={onClose}
-          />,
-        )}
-        {isRoomAdmin &&
-          panel(
-            'permissions',
-            <>
-              <DialogContent>
-                {tabList}
-                <RolePermissionsTable
-                  roomId={room.id}
-                  scope={scope}
-                  isGamemaster={isGamemaster}
-                />
-              </DialogContent>
-              {/* Permissions are saved as they are changed. */}
-              <DialogActions position="end">
-                <DialogTrigger
-                  disableButtonEnhancement
-                  action="close"
+      <SectionRegistryContext value={registry}>
+        <div className={classes.shell}>
+          <DialogTrigger action="close">
+            <Button
+              className={classes.close}
+              appearance="subtle"
+              aria-label={t('common.close')}
+              icon={<Dismiss24Regular />}
+            />
+          </DialogTrigger>
+          <nav
+            className={classes.nav}
+            aria-label={t('roomManagement.title')}
+          >
+            <div className={classes.navHeader}>
+              <DialogTitle
+                className={classes.navTitle}
+                action={null}
+              >
+                {t('roomManagement.title')}
+              </DialogTitle>
+              <Text
+                weight="semibold"
+                className={classes.roomName}
+              >
+                {room.name}
+              </Text>
+              {isGamemaster && (
+                <span className={classes.invite}>
+                  <InviteLinkButton
+                    roomId={room.id}
+                    scope={scope}
+                  />
+                </span>
+              )}
+            </div>
+            <div
+              className={classes.navItems}
+              role="tablist"
+              aria-orientation="vertical"
+            >
+              {sections.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={id === section}
+                  className={mergeClasses(classes.navItem, id === section && classes.navItemActive)}
+                  onClick={() => setSection(id)}
                 >
-                  <Button appearance="secondary">{t('common.close')}</Button>
-                </DialogTrigger>
-              </DialogActions>
-            </>,
-          )}
-        {isRoomAdmin &&
-          panel(
-            'modules',
-            <ModulesTab
-              tabs={tabList}
-              roomId={room.id}
-              scope={scope}
-            />,
-          )}
-      </DialogBody>
+                  <span
+                    className={classes.navIcon}
+                    aria-hidden
+                  >
+                    {SECTION_ICONS[id]}
+                  </span>
+                  <span className={classes.navLabel}>{label(id)}</span>
+                  {dirty[id] && (
+                    <span
+                      className={mergeClasses(classes.dirtyDot, classes.navDot)}
+                      role="img"
+                      aria-label={t('roomManagement.unsaved')}
+                    />
+                  )}
+                </button>
+              ))}
+            </div>
+          </nav>
+
+          <div className={classes.main}>
+            {panel(
+              'general',
+              <GeneralSection
+                room={room}
+                title={label('general')}
+                onDelete={onDelete}
+              />,
+            )}
+            {panel(
+              'users',
+              <UsersSection
+                title={label('users')}
+                roomId={room.id}
+                scope={scope}
+                meId={meId}
+                isGamemaster={isGamemaster}
+                editUser={editUser}
+              />,
+            )}
+            {panel(
+              'permissions',
+              <RolePermissionsTable
+                title={label('permissions')}
+                roomId={room.id}
+                scope={scope}
+                isGamemaster={isGamemaster}
+              />,
+            )}
+            {panel(
+              'modules',
+              <ModulesSection
+                title={label('modules')}
+                roomId={room.id}
+                scope={scope}
+              />,
+            )}
+
+            <footer className={classes.footer}>
+              {changed.length > 0 && (
+                <span
+                  className={classes.footerStatus}
+                  role="status"
+                >
+                  <span
+                    className={classes.dirtyDot}
+                    aria-hidden
+                  />
+                  <Caption1>
+                    {t('roomManagement.unsavedIn', {
+                      sections: new Intl.ListFormat(i18n.resolvedLanguage, {
+                        type: 'conjunction',
+                      }).format(changed.map(label)),
+                    })}
+                  </Caption1>
+                </span>
+              )}
+              <span className={classes.footerActions}>
+                {changed.length > 0 ? (
+                  <>
+                    <Button
+                      appearance="secondary"
+                      disabled={saving}
+                      onClick={() => remount(changed)}
+                    >
+                      {t('roomManagement.discard')}
+                    </Button>
+                    <Button
+                      appearance="primary"
+                      disabled={saving}
+                      onClick={() => void saveAll()}
+                    >
+                      {saving ? t('users.saving') : t('users.saveChanges')}
+                    </Button>
+                  </>
+                ) : (
+                  <DialogTrigger
+                    disableButtonEnhancement
+                    action="close"
+                  >
+                    <Button appearance="secondary">{t('common.close')}</Button>
+                  </DialogTrigger>
+                )}
+              </span>
+            </footer>
+          </div>
+        </div>
+      </SectionRegistryContext>
     </DialogSurface>
   );
 }

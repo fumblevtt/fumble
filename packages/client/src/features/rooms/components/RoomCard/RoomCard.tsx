@@ -5,7 +5,7 @@ import { useRouter } from '@tanstack/react-router';
 import type { RoomListItemDTO } from '@server/modules/room/model';
 import { useTranslation } from 'react-i18next';
 import { useRoomCardStyles } from './RoomCard.styles';
-import { getNextGameInfo } from './RoomCard.utils';
+import { getNextGameInfo } from '@client/utils/nextGame';
 import { RoomActions } from './RoomActions';
 import { RoomCover } from './RoomCover';
 

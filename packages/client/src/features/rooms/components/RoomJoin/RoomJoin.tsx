@@ -29,7 +29,7 @@ import { useLobbyUpdates } from '@client/api/socket/useLobbyUpdates';
 import { userAvatarProps } from '@client/utils/userAppearance';
 import { AppHeader } from '@client/components/AppHeader/AppHeader';
 import { getRoomImageSrc } from '@client/utils/roomImage';
-import { formatDaysAway, getNextGameInfo } from '../RoomCard/RoomCard.utils';
+import { formatDaysAway, getNextGameInfo } from '@client/utils/nextGame';
 import { showToast } from '@client/components/Toast/toast.service';
 import { JoinPasswordInline } from './JoinPasswordInline';
 import { JoinSeat } from './JoinSeat';

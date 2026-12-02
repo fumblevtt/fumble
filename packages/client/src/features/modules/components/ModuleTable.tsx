@@ -1,26 +1,20 @@
 import type { ModuleDownloads, ModuleSource } from '@client/api/modules';
 import { moduleSource, ModuleSourceField } from '@client/components/ModuleSourceField';
-import { useMediaQuery } from '@client/hooks/useMediaQuery';
 import { showToast } from '@client/components/Toast/toast.service';
 import {
   Button,
   Caption1,
-  createTableColumn,
   makeStyles,
+  MessageBar,
+  MessageBarBody,
+  Popover,
+  PopoverSurface,
+  PopoverTrigger,
   Spinner,
-  Table,
-  TableBody,
-  TableCell,
-  type TableColumnId,
-  TableHeader,
-  TableHeaderCell,
-  TableRow,
-  TableSelectionCell,
+  Switch,
   Text,
   tokens,
   Tooltip,
-  useTableFeatures,
-  useTableSort,
 } from '@fluentui/react-components';
 import { AddRegular, ArrowSyncRegular, FolderArrowUpRegular } from '@fluentui/react-icons';
 import { useMutation } from '@tanstack/react-query';
@@ -38,64 +32,61 @@ import {
 } from '../moduleSelection';
 
 const useStyles = makeStyles({
-  root: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
-  table: { tableLayout: 'auto' },
-  // A long source must not widen the only text column beyond the screen.
-  tableCompact: { tableLayout: 'fixed' },
-  check: { width: '44px' },
+  root: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS },
+  toolbar: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: tokens.spacingHorizontalM,
+  },
+  secondary: { color: tokens.colorNeutralForeground3 },
+  list: { display: 'flex', flexDirection: 'column' },
+  row: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalM,
+    padding: `${tokens.spacingVerticalM} 0`,
+    borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke3}`,
+  },
   module: {
     display: 'flex',
     flexDirection: 'column',
-    paddingTop: tokens.spacingVerticalXS,
-    paddingBottom: tokens.spacingVerticalXS,
+    gap: tokens.spacingVerticalXXS,
+    flex: 1,
     minWidth: 0,
     overflowWrap: 'anywhere',
   },
-  secondary: { color: tokens.colorNeutralForeground3 },
-  version: { width: '96px', whiteSpace: 'nowrap' },
-  meta: {
+  titleLine: {
     display: 'flex',
+    alignItems: 'center',
+    flexWrap: 'wrap',
     gap: tokens.spacingHorizontalS,
-    minWidth: 0,
-    color: tokens.colorNeutralForeground3,
   },
-  metaSource: {
-    minWidth: 0,
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
+  version: {
+    padding: `0 ${tokens.spacingHorizontalXS}`,
+    borderRadius: tokens.borderRadiusSmall,
+    backgroundColor: tokens.colorNeutralBackground3,
+    color: tokens.colorNeutralForeground2,
+    fontWeight: tokens.fontWeightSemibold,
   },
   source: {
-    display: 'block',
-    maxWidth: '240px',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
     color: tokens.colorNeutralForeground3,
+    fontFamily: tokens.fontFamilyMonospace,
   },
-  actions: { width: '44px' },
-  add: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS },
-  addButtons: { display: 'flex', gap: tokens.spacingHorizontalS },
+  pending: { color: tokens.colorPaletteDarkOrangeForeground1 },
+  add: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalS,
+    width: '420px',
+    maxWidth: 'calc(100vw - 48px)',
+  },
+  addButtons: { display: 'flex', gap: tokens.spacingHorizontalS, justifyContent: 'flex-end' },
   hidden: { display: 'none' },
 });
-
-const COMPACT_QUERY = '(max-width: 600px)';
-
-const COLUMNS = [
-  createTableColumn<ModuleRow>({
-    columnId: 'name',
-    compare: (a, b) => a.title.localeCompare(b.title),
-  }),
-  createTableColumn<ModuleRow>({
-    columnId: 'version',
-    compare: (a, b) =>
-      (a.version ?? '').localeCompare(b.version ?? '', undefined, { numeric: true }),
-  }),
-  createTableColumn<ModuleRow>({
-    columnId: 'source',
-    compare: (a, b) => sourceText(a.source).localeCompare(sourceText(b.source)),
-  }),
-];
 
 declare module 'react' {
   interface InputHTMLAttributes<T> {
@@ -104,7 +95,7 @@ declare module 'react' {
   }
 }
 
-type ModuleTableProps = {
+type ModuleListProps = {
   rows: ModuleRow[];
   selection: ModuleSelection;
   onChange: (selection: ModuleSelection) => void;
@@ -112,13 +103,12 @@ type ModuleTableProps = {
   disabled?: boolean;
 };
 
-export function ModuleTable({ rows, selection, onChange, downloads, disabled }: ModuleTableProps) {
+/** The modules as switches, and a popover to add one from a link or a folder. */
+export function ModuleTable({ rows, selection, onChange, downloads, disabled }: ModuleListProps) {
   const { t } = useTranslation();
   const classes = useStyles();
-  // On phones, version and source move under the title: four columns do not fit.
-  const compact = useMediaQuery(COMPACT_QUERY);
-  const columnCount = (compact ? 2 : 4) + (downloads.check ? 1 : 0);
   const [source, setSource] = useState('');
+  const [adding, setAdding] = useState(false);
 
   const folderInput = useRef<HTMLInputElement>(null);
   const download = useMutation({ mutationFn: downloads.download });
@@ -138,7 +128,10 @@ export function ModuleTable({ rows, selection, onChange, downloads, disabled }: 
       const name = folder.paths[0]?.split('/')[0] || read.module.id;
       return { ...read.module, source: {}, uploaded: name, upload: read.upload };
     },
-    onSuccess: (module) => onChange(addModule(selection, module)),
+    onSuccess: (module) => {
+      onChange(addModule(selection, module));
+      setAdding(false);
+    },
   });
   const check = useMutation({
     mutationFn: async (row: ModuleRow) => (downloads.check ? downloads.check(row.key) : null),
@@ -153,8 +146,9 @@ export function ModuleTable({ rows, selection, onChange, downloads, disabled }: 
   const busy = download.isPending || upload.isPending || check.isPending;
   const canCheck = (row: ModuleRow) =>
     !!downloads.check && row.installed && !row.uploaded && !row.downloadId && !row.upload;
+  const error = download.error?.message ?? upload.error?.message;
 
-  // Downloads not saved by the time the table closes are cancelled; saved ones are skipped.
+  // Downloads not saved by the time the list closes are cancelled; saved ones are skipped.
   const discardDownloads = useEffectEvent(() => {
     const ids = downloadIds(selection);
     if (ids.length) void downloads.discard(ids);
@@ -173,7 +167,11 @@ export function ModuleTable({ rows, selection, onChange, downloads, disabled }: 
   };
 
   const addSource = () => {
-    if (source.trim()) add(moduleSource(source), () => setSource(''));
+    if (source.trim())
+      add(moduleSource(source), () => {
+        setSource('');
+        setAdding(false);
+      });
   };
 
   const toggle = (row: ModuleRow, checked: boolean) => {
@@ -181,184 +179,127 @@ export function ModuleTable({ rows, selection, onChange, downloads, disabled }: 
     else onChange(toggleModule(selection, row.key, checked));
   };
 
-  const checkedCount = rows.filter((row) => row.checked).length;
-  const allChecked = rows.length > 0 && checkedCount === rows.length;
-  const toggleAll = async () => {
-    let next = selection;
-    for (const row of rows.filter((candidate) => candidate.checked === allChecked)) {
-      if (allChecked || row.installed || row.downloadId) {
-        next = toggleModule(next, row.key, !allChecked);
-        continue;
-      }
-      const module = await download.mutateAsync(row.source).catch(() => null);
-      if (!module) break;
-      next = addModule(next, { ...module, source: row.source });
-    }
-    onChange(next);
-  };
-
-  const {
-    getRows,
-    sort: { getSortDirection, toggleColumnSort, sort },
-  } = useTableFeatures({ columns: COLUMNS, items: rows }, [
-    useTableSort({ defaultSortState: { sortColumn: 'name', sortDirection: 'ascending' } }),
-  ]);
-  const sortable = (columnId: TableColumnId) => ({
-    sortDirection: getSortDirection(columnId),
-    onClick: (event: React.MouseEvent) => toggleColumnSort(event, columnId),
-  });
+  const onCount = rows.filter((row) => row.checked).length;
 
   return (
     <div className={classes.root}>
-      <Table
-        className={compact ? classes.tableCompact : classes.table}
-        size="small"
-        sortable
+      <div className={classes.toolbar}>
+        <Caption1 className={classes.secondary}>
+          {rows.length > 0 && t('modules.count', { count: rows.length, on: onCount })}
+        </Caption1>
+        <Popover
+          open={adding}
+          onOpenChange={(_, data) => setAdding(data.open)}
+          positioning="below-end"
+          trapFocus
+        >
+          <PopoverTrigger disableButtonEnhancement>
+            <Button
+              icon={<AddRegular />}
+              disabled={disabled}
+            >
+              {t('modules.addModule')}
+            </Button>
+          </PopoverTrigger>
+          <PopoverSurface aria-label={t('modules.addModule')}>
+            <div
+              className={classes.add}
+              // Enter in the field adds the link, and does not submit a form around the list.
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
+                event.preventDefault();
+                addSource();
+              }}
+            >
+              <ModuleSourceField
+                value={source}
+                onChange={setSource}
+                error={error}
+              />
+              <div className={classes.addButtons}>
+                <Button
+                  icon={upload.isPending ? <Spinner size="tiny" /> : <FolderArrowUpRegular />}
+                  disabled={disabled || busy}
+                  onClick={() => folderInput.current?.click()}
+                >
+                  {t('modules.upload')}
+                </Button>
+                <Button
+                  appearance="primary"
+                  icon={download.isPending ? <Spinner size="tiny" /> : <AddRegular />}
+                  disabled={disabled || busy || !source.trim()}
+                  onClick={addSource}
+                >
+                  {t('modules.add')}
+                </Button>
+                <input
+                  ref={folderInput}
+                  className={classes.hidden}
+                  type="file"
+                  webkitdirectory=""
+                  onChange={(event) => {
+                    // Copied now: the input's file list empties with its value, before the upload reads it.
+                    const picked = [...(event.currentTarget.files ?? [])];
+                    if (picked.length) upload.mutate(picked);
+                    // The same folder can be picked again, e.g. after rebuilding it.
+                    event.currentTarget.value = '';
+                  }}
+                />
+              </div>
+            </div>
+          </PopoverSurface>
+        </Popover>
+      </div>
+
+      {error && !adding && (
+        <MessageBar
+          layout="multiline"
+          intent="error"
+        >
+          <MessageBarBody>{error}</MessageBarBody>
+        </MessageBar>
+      )}
+
+      <div
+        className={classes.list}
+        role="list"
         aria-label={t('modules.title')}
       >
-        <TableHeader>
-          <TableRow>
-            <TableSelectionCell
-              checked={allChecked ? true : checkedCount > 0 ? 'mixed' : false}
-              checkboxIndicator={{
-                'aria-label': t('modules.table.selectAll'),
-                disabled: disabled || busy || !rows.length,
-              }}
-              onClick={() => {
-                if (!disabled && !busy && rows.length) void toggleAll();
-              }}
-            />
-            <TableHeaderCell {...sortable('name')}>{t('modules.table.name')}</TableHeaderCell>
-            {!compact && (
-              <>
-                <TableHeaderCell
-                  className={classes.version}
-                  {...sortable('version')}
-                >
-                  {t('modules.table.version')}
-                </TableHeaderCell>
-                <TableHeaderCell {...sortable('source')}>
-                  {t('modules.table.source')}
-                </TableHeaderCell>
-              </>
-            )}
-            {downloads.check && <TableHeaderCell className={classes.actions} />}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {!rows.length && (
-            <TableRow>
-              <TableCell colSpan={columnCount}>
-                <Caption1 className={classes.secondary}>{t('modules.empty')}</Caption1>
-              </TableCell>
-            </TableRow>
-          )}
-          {sort(getRows()).map(({ item: row }) => (
-            <TableRow
-              key={row.key}
-              aria-selected={row.checked}
-            >
-              <TableSelectionCell
-                checked={row.checked}
-                checkboxIndicator={{
-                  'aria-label': t('modules.table.select', { title: row.title }),
-                  disabled: disabled || busy,
-                }}
-                onClick={() => {
-                  if (!disabled && !busy) toggle(row, !row.checked);
-                }}
-              />
-              <TableCell>
-                <ModuleDetails
-                  row={row}
-                  withMeta={compact}
+        {!rows.length && <Caption1 className={classes.secondary}>{t('modules.empty')}</Caption1>}
+        {rows.map((row) => (
+          <div
+            key={row.key}
+            role="listitem"
+            className={classes.row}
+          >
+            <ModuleDetails row={row} />
+            {canCheck(row) && (
+              <Tooltip
+                content={t('modules.checkUpdates')}
+                relationship="label"
+              >
+                <Button
+                  appearance="subtle"
+                  icon={
+                    check.isPending && check.variables.key === row.key ? (
+                      <Spinner size="tiny" />
+                    ) : (
+                      <ArrowSyncRegular />
+                    )
+                  }
+                  disabled={disabled || busy}
+                  onClick={() => check.mutate(row)}
                 />
-              </TableCell>
-              {!compact && (
-                <>
-                  <TableCell className={classes.version}>
-                    <ModuleVersion row={row} />
-                  </TableCell>
-                  <TableCell>
-                    <Caption1
-                      className={classes.source}
-                      title={sourceText(row.source)}
-                    >
-                      {sourceText(row.source)}
-                    </Caption1>
-                  </TableCell>
-                </>
-              )}
-              {downloads.check && (
-                <TableCell>
-                  {canCheck(row) && (
-                    <Tooltip
-                      content={t('modules.checkUpdates')}
-                      relationship="label"
-                    >
-                      <Button
-                        appearance="subtle"
-                        icon={
-                          check.isPending && check.variables.key === row.key ? (
-                            <Spinner size="tiny" />
-                          ) : (
-                            <ArrowSyncRegular />
-                          )
-                        }
-                        disabled={disabled || busy}
-                        onClick={() => check.mutate(row)}
-                      />
-                    </Tooltip>
-                  )}
-                </TableCell>
-              )}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      <div
-        className={classes.add}
-        // Enter in the field adds the link, and does not submit a form around the table.
-        onKeyDown={(event) => {
-          if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
-          event.preventDefault();
-          addSource();
-        }}
-      >
-        <ModuleSourceField
-          value={source}
-          onChange={setSource}
-          error={download.error?.message ?? upload.error?.message}
-        />
-        <div className={classes.addButtons}>
-          <Button
-            icon={download.isPending ? <Spinner size="tiny" /> : <AddRegular />}
-            disabled={disabled || busy || !source.trim()}
-            onClick={addSource}
-          >
-            {t('modules.add')}
-          </Button>
-          <Button
-            icon={upload.isPending ? <Spinner size="tiny" /> : <FolderArrowUpRegular />}
-            disabled={disabled || busy}
-            onClick={() => folderInput.current?.click()}
-          >
-            {t('modules.upload')}
-          </Button>
-          <input
-            ref={folderInput}
-            className={classes.hidden}
-            type="file"
-            webkitdirectory=""
-            onChange={(event) => {
-              // Copied now: the input's file list empties with its value, before the upload reads it.
-              const picked = [...(event.currentTarget.files ?? [])];
-              if (picked.length) upload.mutate(picked);
-              // The same folder can be picked again, e.g. after rebuilding it.
-              event.currentTarget.value = '';
-            }}
-          />
-        </div>
+              </Tooltip>
+            )}
+            <Switch
+              aria-label={t('modules.table.select', { title: row.title })}
+              checked={row.checked}
+              disabled={disabled || busy}
+              onChange={(_, data) => toggle(row, data.checked)}
+            />
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -366,38 +307,44 @@ export function ModuleTable({ rows, selection, onChange, downloads, disabled }: 
 
 function ModuleVersion({ row }: { row: ModuleRow }) {
   const classes = useStyles();
+  if (!row.version) return null;
   return (
-    <Caption1>
+    <Caption1 className={classes.version}>
       {row.installedVersion && row.installedVersion !== row.version && (
-        <s className={classes.secondary}>{row.installedVersion}</s>
-      )}{' '}
-      {row.version ?? '—'}
+        <>
+          <s>{row.installedVersion}</s>{' '}
+        </>
+      )}
+      {row.version}
     </Caption1>
   );
 }
 
-function ModuleDetails({ row, withMeta }: { row: ModuleRow; withMeta: boolean }) {
+function ModuleDetails({ row }: { row: ModuleRow }) {
   const { t } = useTranslation();
   const classes = useStyles();
   const replaced = row.installed && row.checked && !!(row.downloadId ?? row.upload);
   const pending = row.checked !== row.installed || replaced;
+  const source = row.uploaded
+    ? t('modules.uploaded', { name: row.uploaded })
+    : sourceText(row.source);
   return (
     <div className={classes.module}>
-      <Text weight="semibold">{row.title}</Text>
+      <span className={classes.titleLine}>
+        <Text weight="semibold">{row.title}</Text>
+        <ModuleVersion row={row} />
+      </span>
       {row.description && <Caption1 className={classes.secondary}>{row.description}</Caption1>}
-      {withMeta && (
-        <span className={classes.meta}>
-          <ModuleVersion row={row} />
-          <Caption1
-            className={classes.metaSource}
-            title={sourceText(row.source)}
-          >
-            {sourceText(row.source)}
-          </Caption1>
-        </span>
+      {source && (
+        <Caption1
+          className={classes.source}
+          title={source}
+        >
+          {source}
+        </Caption1>
       )}
       {pending && (
-        <Caption1 className={classes.secondary}>
+        <Caption1 className={classes.pending}>
           {row.checked ? t('modules.table.willInstall') : t('modules.table.willRemove')}
         </Caption1>
       )}

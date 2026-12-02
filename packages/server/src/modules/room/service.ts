@@ -194,7 +194,8 @@ export abstract class RoomService {
 
     const imagePath = data.image ? await handleImage(id, data.image) : existing.image;
 
-    const nextGameAtRaw = data.nextGameAt ?? existing.next_game_at;
+    const nextGameAtRaw =
+      data.nextGameAt === null ? null : (data.nextGameAt ?? existing.next_game_at);
     const nextGameAt = nextGameAtRaw ? new Date(nextGameAtRaw) : undefined;
 
     db.query(

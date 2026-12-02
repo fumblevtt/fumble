@@ -221,6 +221,12 @@ describe('AccountRoomsController', () => {
         .query<{ next_game_at: string }, string>(`SELECT next_game_at FROM room WHERE id = ?`)
         .get(roomId);
       expect(row?.next_game_at).toBe(date.toISOString());
+
+      const cleared = await api.account
+        .rooms({ id: roomId })
+        .patch({ name: 'Test Room', nextGameAt: null }, { headers: { cookie: adminCookie } });
+      expect(cleared.status).toBe(204);
+      expect(RoomService.getById(roomId).nextGameAt).toBeNull();
     });
 
     test('DELETE /account/rooms/:id/image removes the room image', async () => {
@@ -371,6 +377,32 @@ describe('AccountRoomsController', () => {
       expect(put.status).toBe(200);
       const { data: permissions } = await rooms.permissions.get({ headers });
       expect(permissions?.[Permission.Player]?.[RolePermission.Draw]).toBe(false);
+    });
+
+    test("the room's first gamemaster can go once there is another; the room passes to them", async () => {
+      const { roomId, ownerId, accountId } = createRoomFixture(db);
+      const headers = await userCookie(accountId);
+      const rooms = treaty(createApp()).account.rooms({ id: roomId });
+
+      // The only gamemaster stays.
+      expect((await rooms.users({ userId: ownerId }).delete(undefined, { headers })).status).toBe(
+        409,
+      );
+
+      await rooms.users.patch(
+        {
+          users: [
+            { id: ownerId, name: 'Founder', permission: Permission.Gamemaster },
+            { name: 'Successor', permission: Permission.Gamemaster },
+          ],
+        },
+        { headers },
+      );
+      const removed = await rooms.users({ userId: ownerId }).delete(undefined, { headers });
+      expect(removed.status).toBe(204);
+      const { data: users } = await rooms.users.get({ headers });
+      expect(users?.map((user) => user.name)).toEqual(['Successor']);
+      expect(RoomService.getById(roomId).ownerId).toBe(users?.[0]?.id ?? 'missing');
     });
 
     test('the administrator can manage rooms they did not create', async () => {

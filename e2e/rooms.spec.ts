@@ -18,12 +18,17 @@ async function recordCardPresence(page: Page, name: string) {
   return () => page.evaluate(() => Reflect.get(window, '__cardPresence'));
 }
 
+/** Deletes from room management, at the end of General. */
 async function deleteFromMenu(page: Page, name: string, confirm = true) {
-  await page.getByRole('button', { name: `More options for ${name}` }).click();
-  await page.getByRole('menuitem', { name: 'Delete room' }).click();
+  await page.getByRole('button', { name: `Edit ${name}` }).click();
+  const manage = page.getByRole('dialog', { name: 'Room management' });
+  await manage.getByRole('button', { name: 'Delete room…' }).click();
   const dialog = page.getByRole('alertdialog', { name: 'Delete room?' });
   await dialog.getByRole('button', { name: confirm ? 'Delete' : 'Cancel', exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  // Deleted, it closes; kept, it stays for more changes.
+  if (confirm) await expect(manage).toHaveCount(0);
+  else await manage.getByRole('button', { name: 'Close', exact: true }).last().click();
 }
 
 async function accountRooms(page: Page) {
@@ -70,8 +75,8 @@ test('edits a room from its menu', async ({ page }) => {
   await login(page);
   const room = await createRoom(page, 'Before');
   await page.goto('/');
-  await page.getByRole('button', { name: `More options for ${room.name}` }).click();
-  await page.getByRole('menuitem', { name: 'Edit room' }).click();
+  // One click: the card's edit button opens room management.
+  await page.getByRole('button', { name: `Edit ${room.name}` }).click();
   const dialog = page.getByRole('dialog');
   const renamed = `After ${crypto.randomUUID()}`;
   await dialog.getByRole('textbox', { name: 'Name' }).fill(renamed);

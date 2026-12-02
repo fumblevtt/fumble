@@ -114,9 +114,12 @@ async function openJoinPage(
 
 const seat = (page: Page, name: string) => page.getByRole('button', { name: `Join as ${name}` });
 
-async function openRoomMenu(page: Page, name: string, item?: string) {
-  await page.getByRole('button', { name: `More options for ${name}` }).click();
-  if (item) await page.getByRole('menuitem', { name: item }).click();
+/** Room management, opened by the room card's edit button. */
+async function openManagement(page: Page, name: string) {
+  await page.getByRole('button', { name: `Edit ${name}` }).click();
+  const dialog = page.getByRole('dialog', { name: 'Room management' });
+  await expect(dialog).toBeVisible();
+  return dialog;
 }
 
 /** Hovers `target` and waits for the tooltip that names `text`. */
@@ -295,20 +298,20 @@ for (const [device, viewport] of DEVICES) {
         await account.getByRole('button', { name: 'Cancel' }).click();
       });
 
-      test('room menu, its dialogs and toast', async ({ page, context }) => {
+      test('room actions, their dialogs and toast', async ({ page, context }) => {
         await context.grantPermissions(['clipboard-read', 'clipboard-write']);
         await registerAccount(page);
         const name = 'Curse of the Crimson Throne';
         await createRoom(page, name, { nextGameAt: NEXT_GAME });
         await page.goto('/');
 
-        await openRoomMenu(page, name);
-        await expect(page.getByRole('menuitem', { name: 'Delete room' })).toBeVisible();
-        await shot(page, 'room-menu');
-
-        await page.getByRole('menuitem', { name: 'Copy invite link' }).click();
+        let dialog = await openManagement(page, name);
+        await dialog.getByRole('button', { name: 'Copy invite link' }).click();
+        // The toast is shot over the lobby: over the dialog it would cover its buttons.
+        await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+        await expect(dialog).toHaveCount(0);
         await expect(
-          page.locator('.fui-ToastTitle', { hasText: `Invite link for ${name} copied` }),
+          page.locator('.fui-ToastTitle', { hasText: 'Invite link copied' }),
         ).toBeVisible();
         // The toast fades in: otherwise the screenshot settles on its first, invisible frames.
         await expect
@@ -324,19 +327,20 @@ for (const [device, viewport] of DEVICES) {
         await page.locator('.fui-Toast').getByRole('button', { name: 'Dismiss' }).click();
         await expect(page.locator('.fui-Toast')).toHaveCount(0);
 
-        await openRoomMenu(page, name, 'Schedule next game');
-        const schedule = page.getByRole('dialog', { name: 'Schedule next game' });
-        await expect(schedule).toBeVisible();
-        await shot(page, 'schedule-dialog');
-        await schedule.getByRole('button', { name: 'Cancel' }).click();
+        dialog = await openManagement(page, name);
+        await dialog.getByRole('button', { name: '+2 weeks' }).scrollIntoViewIfNeeded();
+        await shot(page, 'manage-next-session');
 
-        await openRoomMenu(page, name, 'New invite link');
+        await dialog.getByRole('button', { name: 'More invite link options' }).click();
+        await page.getByRole('menuitem', { name: 'New invite link' }).click();
         const reset = page.getByRole('alertdialog', { name: 'Create a new invite link?' });
         await expect(reset).toBeVisible();
         await shot(page, 'reset-invite-dialog');
         await reset.getByRole('button', { name: 'Cancel' }).click();
 
-        await openRoomMenu(page, name, 'Delete room');
+        await dialog.getByRole('button', { name: 'Delete room…' }).scrollIntoViewIfNeeded();
+        await shot(page, 'manage-delete-room');
+        await dialog.getByRole('button', { name: 'Delete room…' }).click();
         const remove = page.getByRole('alertdialog', { name: 'Delete room?' });
         await expect(remove).toBeVisible();
         await shot(page, 'delete-dialog');
@@ -354,21 +358,56 @@ for (const [device, viewport] of DEVICES) {
           { name: 'Cleo', permission: 'Assistant' },
         ]);
         await page.goto('/');
-        await openRoomMenu(page, name, 'Edit room');
-        const dialog = page.getByRole('dialog', { name: 'Room management' });
+        const dialog = await openManagement(page, name);
         await expect(dialog.getByRole('textbox', { name: 'Name' })).toHaveValue(name);
         await shot(page, 'manage-general');
+
+        // The crop field with a picture, its frame made smaller and moved.
+        await dialog.locator('input[type=file]').setInputFiles({
+          name: 'cover.png',
+          mimeType: 'image/png',
+          buffer: await page
+            .evaluate(async () => {
+              const canvas = document.createElement('canvas');
+              canvas.width = 1200;
+              canvas.height = 800;
+              const context = canvas.getContext('2d');
+              const gradient = context?.createLinearGradient(0, 0, 1200, 800);
+              gradient?.addColorStop(0, '#3b2f4a');
+              gradient?.addColorStop(1, '#d9a77f');
+              if (context && gradient) {
+                context.fillStyle = gradient;
+                context.fillRect(0, 0, 1200, 800);
+              }
+              const blob = await new Promise<Blob>((resolve) =>
+                canvas.toBlob((made) => resolve(made as Blob), 'image/png'),
+              );
+              return [...new Uint8Array(await blob.arrayBuffer())];
+            })
+            .then((bytes) => Buffer.from(bytes)),
+        });
+        const frame = dialog.getByRole('group', { name: 'Visible part of the room image' });
+        await expect(frame).toBeVisible();
+        await frame.focus();
+        await page.keyboard.press('+');
+        await page.keyboard.press('+');
+        await page.keyboard.press('ArrowRight');
+        await shot(page, 'manage-general-image');
+        await dialog.getByRole('button', { name: 'Discard' }).click();
 
         await dialog.getByRole('tab', { name: 'Users' }).click();
         await expect(dialog.getByRole('button', { name: 'Add user' })).toBeVisible();
         await shot(page, 'manage-users');
 
+        const users = dialog.getByRole('group', { name: 'Users' }).getByRole('button');
         await showTooltip(
           page,
           dialog.getByLabel('Gamemasters should have a password'),
           'Gamemasters should have a password',
         );
         await shot(page, 'tooltip-gamemaster-password');
+        // The gamemaster, Alice, Bob and Cleo, in that order.
+        await users.nth(2).click();
         await showTooltip(
           page,
           dialog.getByRole('button', { name: 'Remove password' }),
@@ -378,23 +417,22 @@ for (const [device, viewport] of DEVICES) {
         await page.mouse.move(0, 0);
         await expect(page.getByRole('tooltip')).toHaveCount(0);
 
-        // The first row is the gamemaster, the second Alice.
-        await dialog.getByRole('button', { name: 'Remove user' }).nth(1).click();
-        await expect(dialog.getByText('Removed when you save')).toBeVisible();
+        await users.nth(1).click();
+        await dialog.getByRole('button', { name: 'Remove from room' }).click();
+        await expect(dialog.getByRole('button', { name: 'Keep Alice' })).toBeVisible();
         await shot(page, 'manage-users-removed');
 
         await dialog.getByRole('tab', { name: 'Permissions' }).click();
-        const fixed = dialog.getByRole('checkbox', { disabled: true }).first();
-        await expect(fixed).toBeVisible();
+        await dialog.getByRole('checkbox', { name: 'Chat: Player' }).click();
+        await expect(dialog.getByText('Unsaved changes in Users and Permissions')).toBeVisible();
         await shot(page, 'manage-permissions');
-        await showTooltip(page, fixed, 'Gamemasters can always do everything');
-        await shot(page, 'tooltip-gamemaster-fixed');
-        await page.mouse.move(0, 0);
-        await expect(page.getByRole('tooltip')).toHaveCount(0);
 
         await dialog.getByRole('tab', { name: 'Modules' }).click();
         await expect(dialog.getByText('Combat tracker', { exact: true })).toBeVisible();
         await shot(page, 'manage-modules');
+        await dialog.getByRole('button', { name: 'Add module' }).click();
+        await expect(page.getByRole('textbox', { name: 'Module' })).toBeVisible();
+        await shot(page, 'manage-modules-add');
       });
     });
 

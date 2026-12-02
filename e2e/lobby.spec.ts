@@ -1,4 +1,5 @@
 import {
+  type Locator,
   type Page,
   api,
   apiJson,
@@ -42,9 +43,18 @@ async function joinOthersRoom(page: Page, ownerPage: Page, name: string) {
   return room;
 }
 
-async function openRoomMenu(page: Page, name: string, item: string) {
-  await page.getByRole('button', { name: `More options for ${name}` }).click();
-  await page.getByRole('menuitem', { name: item }).click();
+/** Room management, opened from the room's card. */
+async function manage(page: Page, name: string) {
+  await page.getByRole('button', { name: `Edit ${name}` }).click();
+  const dialog = page.getByRole('dialog', { name: 'Room management' });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+async function save(dialog: Locator) {
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  // "Saving…" while it saves, then neither.
+  await expect(dialog.getByRole('button', { name: /^Sav/ })).toHaveCount(0);
 }
 
 for (const [device, viewport] of DEVICES) {
@@ -100,28 +110,31 @@ for (const [device, viewport] of DEVICES) {
       await registerAccount(page);
       const room = await createRoom(page, unique('Users'));
       await page.goto('/');
-      await openRoomMenu(page, room.name, 'Edit room');
-      const dialog = page.getByRole('dialog', { name: 'Room management' });
+      const dialog = await manage(page, room.name);
+      const saveChanges = dialog.getByRole('button', { name: 'Save changes' });
+      // "Saving…" while it saves: done once neither shows.
+      const saving = dialog.getByRole('button', { name: /^Sav/ });
       await dialog.getByRole('tab', { name: 'Users' }).click();
-      const names = dialog.getByRole('textbox', { name: 'Name' });
       await dialog.getByRole('button', { name: 'Add user' }).click();
-      await names.last().fill('Player');
-      await dialog.getByRole('button', { name: 'Save changes' }).click();
-      await expect(dialog).toHaveCount(0);
-      await openRoomMenu(page, room.name, 'Edit room');
-      await dialog.getByRole('tab', { name: 'Users' }).click();
-      await expect(names).toHaveCount(2);
+      await dialog.getByRole('textbox', { name: 'Name' }).fill('Player');
+      await saveChanges.click();
+      await expect(saving).toHaveCount(0);
+      const list = dialog.getByRole('group', { name: 'Users' }).getByRole('button');
+      await expect(list).toHaveCount(2);
 
-      await dialog.getByRole('button', { name: 'Remove user' }).nth(1).click();
-      await expect(names).toHaveCount(1);
-      await expect(dialog.getByText('Removed when you save')).toBeVisible();
+      await list.nth(1).click();
+      await dialog.getByRole('button', { name: 'Remove from room' }).click();
+      await expect(list.nth(1)).toContainText('Removed when you save');
       await dialog.getByRole('button', { name: 'Keep Player' }).click();
-      await expect(names).toHaveCount(2);
-      await expect(names.nth(1)).toHaveValue('Player');
+      await expect(dialog.getByRole('textbox', { name: 'Name' })).toHaveValue('Player');
+      await expect(list.nth(1)).not.toContainText('Removed when you save');
+      // Restored, nothing is left to save.
+      await expect(saveChanges).toHaveCount(0);
 
-      await dialog.getByRole('button', { name: 'Remove user' }).nth(1).click();
-      await dialog.getByRole('button', { name: 'Save changes' }).click();
-      await expect(dialog).toHaveCount(0);
+      await dialog.getByRole('button', { name: 'Remove from room' }).click();
+      await saveChanges.click();
+      await expect(saving).toHaveCount(0);
+      await expect(list).toHaveCount(1);
       const users = await apiJson<{ name: string }[]>(
         page,
         'GET',
@@ -236,8 +249,7 @@ for (const [device, viewport] of DEVICES) {
       await registerAccount(page);
       const room = await createRoom(page, unique('Managed'));
       await page.goto('/');
-      await openRoomMenu(page, room.name, 'Edit room');
-      const dialog = page.getByRole('dialog', { name: 'Room management' });
+      const dialog = await manage(page, room.name);
       await expect(dialog).toBeVisible();
       await expectWithinViewport(page, dialog);
 
@@ -267,19 +279,66 @@ for (const [device, viewport] of DEVICES) {
       for (const { title } of MODULES) {
         await expectWithinViewport(
           page,
-          dialog.getByRole('checkbox', { name: `Use ${title} in this room` }),
+          dialog.getByRole('switch', { name: `Use ${title} in this room` }),
         );
       }
 
       await dialog.getByRole('tab', { name: 'Users' }).click();
       for (const field of [
-        dialog.getByRole('textbox', { name: 'Name' }).first(),
-        dialog.getByRole('textbox', { name: 'Password' }).first(),
-        dialog.getByRole('combobox', { name: 'Role' }).first(),
+        dialog.getByRole('textbox', { name: 'Name' }),
+        dialog.getByLabel('Password', { exact: true }),
+        dialog.getByText('Watches only'),
+        dialog.getByRole('button', { name: 'Copy invite link' }),
       ]) {
         await expectWithinViewport(page, field);
         await expectTextFits(field);
       }
+    });
+
+    test('schedules the next session a week ahead, and takes it off again', async ({ page }) => {
+      await registerAccount(page);
+      const room = await createRoom(page, unique('Weekly'));
+      await page.goto('/');
+      const upNext = page.getByRole('link', { name: new RegExp(`^Up next: ${room.name}`) });
+      await expect(upNext).toHaveCount(0);
+
+      // In General, saved with the rest.
+      let dialog = await manage(page, room.name);
+      await expect(dialog.getByText('No session planned')).toBeVisible();
+      await dialog.getByRole('button', { name: '+1 week' }).click();
+      await expect(dialog.getByText('in 7 days')).toBeVisible();
+      await expect(dialog.getByRole('status')).toContainText('Unsaved changes in General');
+      await save(dialog);
+      await expect(upNext).toBeVisible();
+      await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+      await expect(dialog).toHaveCount(0);
+
+      dialog = await manage(page, room.name);
+      await expect(dialog.getByText('in 7 days')).toBeVisible();
+      // Counted from the planned session now.
+      await expect(dialog.getByText('From the planned session:')).toBeVisible();
+      const picked = dialog.getByRole('gridcell', { selected: true });
+      await expect(picked).toHaveCount(1);
+      await dialog.getByRole('button', { name: 'Take off the calendar' }).click();
+      // Cleared in the calendar too, not only beside it.
+      await expect(picked).toHaveCount(0);
+      await expect(dialog.getByText('No session planned')).toBeVisible();
+      await expect(dialog.getByText('From today:')).toBeVisible();
+      await save(dialog);
+      // Saved without a date, it opens without one.
+      await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+      dialog = await manage(page, room.name);
+      await expect(dialog.getByText('No session planned')).toBeVisible();
+      await expect(picked).toHaveCount(0);
+      await expect(upNext).toHaveCount(0);
+
+      // Or picked in the calendar, right there.
+      await dialog.getByRole('button', { name: 'Next month' }).click();
+      await dialog.getByRole('button', { name: /^15, / }).click();
+      await expect(dialog.getByText(/\w+day, \w+ 15/)).toBeVisible();
+      await expect(picked).toHaveCount(1);
+      await save(dialog);
+      await expect(upNext).toBeVisible();
     });
 
     test('asks before replacing the invite link', async ({ page, context }) => {
@@ -294,7 +353,12 @@ for (const [device, viewport] of DEVICES) {
         }
       });
 
-      await openRoomMenu(page, room.name, 'New invite link');
+      const dialog = await manage(page, room.name);
+      const newLink = async () => {
+        await dialog.getByRole('button', { name: 'More invite link options' }).click();
+        await page.getByRole('menuitem', { name: 'New invite link' }).click();
+      };
+      await newLink();
       const confirm = page.getByRole('alertdialog', { name: 'Create a new invite link?' });
       await expect(confirm).toContainText('stops working');
       expect((await box(confirm)).width, 'a confirmation stays a small dialog').toBeLessThan(
@@ -304,7 +368,7 @@ for (const [device, viewport] of DEVICES) {
       await expect(confirm).toHaveCount(0);
       expect(resets).toHaveLength(0);
 
-      await openRoomMenu(page, room.name, 'New invite link');
+      await newLink();
       await confirm.getByRole('button', { name: 'Create new link' }).click();
       await expect.poll(() => resets.length).toBe(1);
     });

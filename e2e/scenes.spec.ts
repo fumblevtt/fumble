@@ -122,6 +122,8 @@ test('players allowed to navigate see the scenes but cannot change them', async 
   const navigate = dialog.getByRole('checkbox', { name: 'Navigate scenes: Player' });
   await navigate.click();
   await expect(navigate).toBeChecked();
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(dialog.getByRole('button', { name: /^Sav/ })).toHaveCount(0);
   await gm.page.keyboard.press('Escape');
 
   await openPanel(alice.page, 'Scenes');

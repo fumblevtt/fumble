@@ -329,10 +329,20 @@ export abstract class PlayerService {
       if (gamemasters.length <= 1) throw new GamemasterRequiredError();
     }
 
-    db.query(`DELETE FROM player WHERE id = $id AND room_id = $roomId`).run({
-      $id: userId,
-      $roomId: roomId,
-    });
+    db.transaction(() => {
+      // The room's owner may go once another gamemaster is there: the room passes to them.
+      db.query(
+        `UPDATE room SET owner_id = (
+           SELECT id FROM player
+           WHERE room_id = $roomId AND permission = 'Gamemaster' AND id != $id
+           ORDER BY rowid LIMIT 1
+         ) WHERE id = $roomId AND owner_id = $id`,
+      ).run({ $id: userId, $roomId: roomId });
+      db.query(`DELETE FROM player WHERE id = $id AND room_id = $roomId`).run({
+        $id: userId,
+        $roomId: roomId,
+      });
+    })();
     Sessions.endAll({ kind: 'player', subjectId: userId, roomId });
     void deleteAvatarFiles(roomId, user);
     // Their character rows went with the player.

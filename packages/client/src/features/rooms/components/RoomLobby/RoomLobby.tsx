@@ -26,7 +26,7 @@ import { roomsCollection } from '@client/features/rooms/api/rooms';
 import { type LobbyFilter, type LobbyView, useLobbyStore } from '@client/stores/lobby';
 import { RoomCard } from '../RoomCard/RoomCard';
 import { RoomCardDialogForm } from '../RoomCard/RoomCardDialogForm';
-import { getNextGameInfo, startOfDay } from '../RoomCard/RoomCard.utils';
+import { getNextGameInfo, startOfDay } from '@client/utils/nextGame';
 import { RoomList } from '../RoomList/RoomList';
 import { type AgendaEntry, FILTER_LABELS, LobbySidebar } from './LobbySidebar';
 import { NextSessionBanner } from './NextSessionBanner';
