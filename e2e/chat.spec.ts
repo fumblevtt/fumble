@@ -71,7 +71,7 @@ test('edits and deletes your own message', async ({ browser }) => {
   await expect(messages(gm.page)).toContainText('(edited)');
 
   await message(alice.page, 'typo here').getByRole('button', { name: 'Delete message' }).click();
-  const confirm = alice.page.getByRole('dialog');
+  const confirm = alice.page.getByRole('alertdialog');
   if (await confirm.isVisible()) await confirm.getByRole('button', { name: /^Delete/ }).click();
   await expect(messages(gm.page)).not.toContainText('typo here');
 });
@@ -85,7 +85,7 @@ test('the gamemaster clears the chat for everyone', async ({ browser }) => {
   await chat(gm.page).getByRole('combobox', { name: 'Message' }).focus();
   await chat(gm.page).getByRole('button', { name: 'Clear chat' }).click();
   await gm.page
-    .getByRole('dialog')
+    .getByRole('alertdialog')
     .getByRole('button', { name: /^Clear/ })
     .click();
   await expect(messages(alice.page)).not.toContainText('soon gone');

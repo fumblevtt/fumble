@@ -169,6 +169,7 @@ export function RoomActions({ room, onDelete }: RoomActionsProps) {
       </Dialog>
 
       <Dialog
+        modalType="alert"
         open={deleteDialogOpen}
         onOpenChange={(_event, data) => setDeleteDialogOpen(data.open)}
       >

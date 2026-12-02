@@ -14,6 +14,7 @@ export function ResetInviteDialog({ onClose }: DialogContentProps<boolean>) {
   const { t } = useTranslation();
   return (
     <Dialog
+      modalType="alert"
       open
       onOpenChange={(_, data) => {
         if (!data.open) onClose(false);

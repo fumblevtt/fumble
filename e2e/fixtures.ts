@@ -194,7 +194,10 @@ export function explorer(page: Page, treeName: string) {
     await expect(input).toHaveCount(0);
   };
   const confirmDelete = async () => {
-    await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Delete', exact: true })
+      .click();
   };
   return { tree, row, names, createInline, confirmDelete };
 }

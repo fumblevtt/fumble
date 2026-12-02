@@ -21,7 +21,7 @@ async function recordCardPresence(page: Page, name: string) {
 async function deleteFromMenu(page: Page, name: string, confirm = true) {
   await page.getByRole('button', { name: `More options for ${name}` }).click();
   await page.getByRole('menuitem', { name: 'Delete room' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Delete room?' });
+  const dialog = page.getByRole('alertdialog', { name: 'Delete room?' });
   await dialog.getByRole('button', { name: confirm ? 'Delete' : 'Cancel', exact: true }).click();
   await expect(dialog).toHaveCount(0);
 }

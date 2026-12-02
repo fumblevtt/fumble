@@ -614,6 +614,7 @@ export function ChatSidebar() {
         </MenuItem>
       </ContextMenu>
       <Dialog
+        modalType="alert"
         open={confirmClear}
         onOpenChange={(_, data) => setConfirmClear(data.open)}
       >

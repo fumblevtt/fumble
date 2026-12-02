@@ -37,3 +37,29 @@
     height: 100%;
   }
 }
+
+/* On phones, dialogs fill the screen. Confirmations (alert dialogs) stay small and centred. */
+@media (max-width: 600px) {
+  .fui-DialogSurface[role='dialog'] {
+    inset: 0;
+    margin: 0;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    padding: 16px;
+    border: none;
+    border-radius: 0;
+  }
+
+  .fui-DialogSurface[role='dialog'] > .fui-DialogBody {
+    height: 100%;
+    max-height: none;
+  }
+
+  .fui-DialogSurface[role='dialog'] .fui-DialogContent {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+}

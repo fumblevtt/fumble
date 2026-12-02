@@ -723,6 +723,7 @@ function DeleteDialog<T extends TreeEntry>({
   const name = first ? (adapter.label?.(first.item) ?? first.item.name) : '';
   return (
     <Dialog
+      modalType="alert"
       open
       onOpenChange={(_, data) => {
         if (!data.open) onClose(false);

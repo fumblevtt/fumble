@@ -37,6 +37,7 @@ export function RemoveModulesDialog({
   const { t } = useTranslation();
   return (
     <Dialog
+      modalType="alert"
       open={open}
       onOpenChange={(_, data) => {
         if (!data.open) close(false);

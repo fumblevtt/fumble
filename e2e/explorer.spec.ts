@@ -72,7 +72,7 @@ test('only visible selected items are deleted', async ({ page }) => {
   await row(page, 'Beta').click({ modifiers: ['Shift'] });
   await page.getByRole('searchbox', { name: 'Search' }).first().fill('Alpha');
   await row(page, 'Alpha').press('Delete');
-  await expect(page.getByRole('dialog')).toContainText('delete "Alpha"?');
+  await expect(page.getByRole('alertdialog')).toContainText('delete "Alpha"?');
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await page.getByRole('searchbox', { name: 'Search' }).first().fill('');
   await expect(row(page, 'Beta')).toBeVisible();
