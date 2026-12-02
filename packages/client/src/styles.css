@@ -1,5 +1,11 @@
 @import 'tailwindcss';
 
+/* Avoid single-word last lines everywhere. Only the wrap style: inheriting the `text-wrap`
+   shorthand would also reset `nowrap`. */
+:root {
+  text-wrap-style: pretty;
+}
+
 .fui-TreeItemLayout__main {
   overflow: hidden;
 }
