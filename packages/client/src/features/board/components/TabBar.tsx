@@ -213,7 +213,8 @@ export function TabBar() {
   const lockedSceneId = useRef<string>(undefined);
   const showLockedScene = useEffectEvent((sceneId: string) => showScene(sceneId));
   useEffect(() => {
-    if (!choosesScenes || !playersSceneId) return;
+    // A popout shows only the scenes opened in it.
+    if (!choosesScenes || !playersSceneId || isStandaloneWindow()) return;
     const state = tabsStore.getState();
     const key = tabKey({ kind: 'scene', id: playersSceneId });
     // The players' scene keeps its locked tab: activating another scene replaces it there.
@@ -234,10 +235,15 @@ export function TabBar() {
     state.arrange(isLocked);
   };
 
+  // A popout has no sidebar to open anything from, so it always keeps a tab.
+  const keepsLastTab = isStandaloneWindow();
   const closeWhere = (predicate: (tab: Tab, index: number) => boolean) => {
-    const next = tabsStore
-      .getState()
-      .close((tab) => !isLocked(tab) && predicate(tab, tabs.indexOf(tab)));
+    const closes = (tab: Tab) => !isLocked(tab) && predicate(tab, tabs.indexOf(tab));
+    const kept =
+      keepsLastTab && tabs.every(closes)
+        ? (tabs.find((tab) => tabKey(tab) === activeKey) ?? tabs[0])
+        : undefined;
+    const next = tabsStore.getState().close((tab) => tab !== kept && closes(tab));
     if (next) show(next);
   };
   const close = (tab: Tab) => closeWhere((other) => tabKey(other) === tabKey(tab));
@@ -276,6 +282,9 @@ export function TabBar() {
   const dragged = useRef<Tab | null>(null);
   const [menu, setMenu] = useState<(ContextMenuPosition & { index: number }) | null>(null);
   const menuTab = menu && tabs[menu.index];
+
+  // Its one tab cannot be closed, so a popout shows no tab bar until it has more.
+  if (keepsLastTab && tabs.length < 2) return null;
 
   return (
     <div
@@ -463,7 +472,11 @@ export function TabBar() {
             >
               {t('tabs.menu.closeRight')}
             </MenuItem>
-            <MenuItem onClick={() => closeUnpinned(() => true)}>{t('tabs.menu.closeAll')}</MenuItem>
+            {!keepsLastTab && (
+              <MenuItem onClick={() => closeUnpinned(() => true)}>
+                {t('tabs.menu.closeAll')}
+              </MenuItem>
+            )}
             {menuTab.kind === 'scene' && choosesScenes && (
               <>
                 <MenuDivider />
