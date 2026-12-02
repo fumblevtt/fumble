@@ -1,5 +1,8 @@
 import { makeStyles, tokens } from '@fluentui/react-components';
 
+/** Below this width the header keeps only icons around a centered search box. */
+const NARROW = '@media (max-width: 900px)';
+
 export const useAppHeaderStyles = makeStyles({
   header: {
     backgroundColor: tokens.colorNeutralBackground1,
@@ -35,6 +38,15 @@ export const useAppHeaderStyles = makeStyles({
   balanced: {
     flex: '1 1 0',
     justifyContent: 'flex-end',
+  },
+  // Beside a search box, the brand never shrinks under it.
+  startBalanced: {
+    minWidth: 'auto',
+  },
+  brandNameBalanced: {
+    [NARROW]: {
+      display: 'none',
+    },
   },
   brand: {
     display: 'flex',
@@ -98,7 +110,7 @@ export const useAppHeaderStyles = makeStyles({
     ':focus-visible': {
       outline: `${tokens.strokeWidthThick} solid ${tokens.colorStrokeFocus2}`,
     },
-    '@media (max-width: 600px)': {
+    [NARROW]: {
       padding: 0,
     },
   },
@@ -107,7 +119,7 @@ export const useAppHeaderStyles = makeStyles({
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
-    '@media (max-width: 600px)': {
+    [NARROW]: {
       display: 'none',
     },
   },

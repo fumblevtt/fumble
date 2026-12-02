@@ -11,6 +11,8 @@ const PAGE_GUTTER_MOBILE = '16px';
 const FLOATING_SEARCH_SPACE = '96px';
 export const MOBILE_QUERY = '(max-width: 600px)';
 const MOBILE = `@media ${MOBILE_QUERY}`;
+// Excludes phones, so the order of the two media rules never matters.
+const TABLET = '@media (min-width: 601px) and (max-width: 900px)';
 const pillFocusLine = (height: number) => ({
   '::after': {
     height: `${height / 2}px`,
@@ -47,17 +49,22 @@ export const useRoomLobbyStyles = makeStyles({
     maxWidth: CONTENT_MAX_WIDTH,
     margin: '0 auto',
     padding: `${tokens.spacingVerticalXXL} ${PAGE_GUTTER} 64px`,
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'flex-start',
+    display: 'grid',
+    // The sidebar stays beside the rooms down to phone width; only there it moves on top.
+    gridTemplateColumns: '220px minmax(0, 1fr)',
+    alignItems: 'start',
     gap: tokens.spacingHorizontalXXXL,
+    [TABLET]: {
+      gridTemplateColumns: '180px minmax(0, 1fr)',
+      gap: tokens.spacingHorizontalXL,
+    },
     [MOBILE]: {
+      gridTemplateColumns: 'minmax(0, 1fr)',
       padding: `${tokens.spacingVerticalL} ${PAGE_GUTTER_MOBILE} ${FLOATING_SEARCH_SPACE}`,
       gap: tokens.spacingVerticalL,
     },
   },
   column: {
-    flex: '999 1 560px',
     minWidth: 0,
     display: 'flex',
     flexDirection: 'column',
@@ -88,14 +95,11 @@ export const useRoomLobbyStyles = makeStyles({
   },
 
   sidebar: {
-    flex: '1 1 220px',
-    maxWidth: '240px',
     minWidth: 0,
     display: 'flex',
     flexDirection: 'column',
     gap: tokens.spacingVerticalXL,
     [MOBILE]: {
-      maxWidth: 'none',
       flexDirection: 'row',
       alignItems: 'center',
       gap: tokens.spacingHorizontalS,
@@ -310,6 +314,9 @@ export const useRoomLobbyStyles = makeStyles({
     width: '200px',
     flexShrink: 0,
     borderRadius: tokens.borderRadiusLarge,
+    [TABLET]: {
+      width: '128px',
+    },
     [MOBILE]: {
       display: 'none',
     },

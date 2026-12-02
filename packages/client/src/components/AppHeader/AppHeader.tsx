@@ -29,16 +29,16 @@ import {
   ShieldPerson20Regular,
 } from '@fluentui/react-icons';
 import { Link, useNavigate } from '@tanstack/react-router';
-import type React from 'react';
+import { type ReactElement, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppHeaderStyles } from './AppHeader.styles';
 
 const THEMES: readonly ThemePreference[] = ['system', 'light', 'dark'];
 
 export interface AppHeaderProps {
-  children?: React.ReactNode;
-  center?: React.ReactNode;
-  actions?: React.ReactNode;
+  children?: ReactNode;
+  center?: ReactNode;
+  actions?: ReactNode;
 }
 
 interface Account {
@@ -50,7 +50,7 @@ interface Account {
 interface ChoiceMenuProps<T extends string> {
   name: string;
   label: string;
-  icon: React.ReactElement;
+  icon: ReactElement;
   value: T;
   options: readonly T[];
   optionLabel: (option: T) => string;
@@ -66,12 +66,18 @@ function ChoiceMenu<T extends string>({
   optionLabel,
   onChange,
 }: ChoiceMenuProps<T>) {
+  const [open, setOpen] = useState(false);
   return (
+    // Picking an option closes only this submenu: Fluent would close the whole account menu.
     <Menu
+      open={open}
+      onOpenChange={(_, data) => setOpen(data.open)}
+      persistOnItemClick
       checkedValues={{ [name]: [value] }}
       onCheckedValueChange={(_, { checkedItems }) => {
         const picked = options.find((option) => option === checkedItems[0]);
         if (picked) onChange(picked);
+        setOpen(false);
       }}
     >
       <MenuTrigger disableButtonEnhancement>
@@ -222,7 +228,7 @@ export function AppHeader({ children, center, actions }: AppHeaderProps) {
   return (
     <header className={classes.header}>
       <div className={classes.inner}>
-        <div className={classes.start}>
+        <div className={mergeClasses(classes.start, center !== undefined && classes.startBalanced)}>
           <Link
             to="/"
             className={classes.brand}
@@ -234,7 +240,14 @@ export function AppHeader({ children, center, actions }: AppHeaderProps) {
             >
               <Board20Filled />
             </span>
-            <Subtitle1 className={classes.brandName}>FumbleVTT</Subtitle1>
+            <Subtitle1
+              className={mergeClasses(
+                classes.brandName,
+                center !== undefined && classes.brandNameBalanced,
+              )}
+            >
+              FumbleVTT
+            </Subtitle1>
           </Link>
 
           {children && (
