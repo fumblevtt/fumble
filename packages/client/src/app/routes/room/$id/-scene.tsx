@@ -1,6 +1,6 @@
 import { RoomSocketProvider } from '@client/api/socket/RoomSocketProvider';
 import { App } from '@client/features/board/components/App';
-import { RoomConnectionLoading } from '@client/features/rooms/components/RoomJoin/RoomConnectionLoading';
+import { RoomLoading } from '@client/features/board/components/RoomLoading';
 import { useNavigate } from '@tanstack/react-router';
 
 export function ScenePage({
@@ -30,7 +30,9 @@ export function ScenePage({
       viewer={popout}
       onSceneChange={followServer}
     >
-      {({ isReady }) => (isReady ? <App standalone={popout} /> : <RoomConnectionLoading />)}
+      {({ isReady }) =>
+        isReady ? <App standalone={popout} /> : <RoomLoading standalone={popout} />
+      }
     </RoomSocketProvider>
   );
 }

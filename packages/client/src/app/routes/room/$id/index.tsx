@@ -4,7 +4,7 @@ import { App } from '@client/features/board/components/App';
 import { queryClient } from '@client/lib/queryClient';
 import { isRoomAdmin } from '@fumblevtt/shared';
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { RoomConnectionLoading } from '@client/features/rooms/components/RoomJoin/RoomConnectionLoading';
+import { RoomLoading } from '@client/features/board/components/RoomLoading';
 import { requirePlayerProfile } from './-profile';
 
 export const Route = createFileRoute('/room/$id/')({
@@ -32,7 +32,7 @@ function RouteComponent() {
 
   return (
     <RoomSocketProvider id={id}>
-      {({ isReady }) => (isReady ? <App /> : <RoomConnectionLoading />)}
+      {({ isReady }) => (isReady ? <App /> : <RoomLoading />)}
     </RoomSocketProvider>
   );
 }
