@@ -82,6 +82,7 @@ export async function expectWithinViewport(page: Page, locator: Locator) {
  * Glitches a screenshot would show, on any machine and without a reference image:
  * - text squeezed to nothing (a column with no room left, a label cut down to "…"),
  * - pieces of text drawn over each other in the same layer (page, dialog, menu, …),
+ * - text spilling out of the box drawn around it,
  * - controls hidden under a toast,
  * - the page scrolling sideways.
  */
@@ -126,6 +127,22 @@ export async function expectCleanLayout(page: Page) {
       return x * y;
     };
     const problems: string[] = [];
+    /** The nearest ancestor that draws a box: a background or a border of its own. */
+    const boxedAncestor = (element: Element) => {
+      for (let at: Element | null = element; at && at !== document.body; at = at.parentElement) {
+        const style = getComputedStyle(at);
+        if (style.display === 'contents' || style.display === 'inline') continue;
+        const filled =
+          style.backgroundColor !== 'rgba(0, 0, 0, 0)' && style.backgroundColor !== 'transparent';
+        const bordered = ['Top', 'Bottom', 'Left', 'Right'].every(
+          (side) =>
+            parseFloat(style.getPropertyValue(`border-${side.toLowerCase()}-width`)) > 0 &&
+            style.getPropertyValue(`border-${side.toLowerCase()}-style`) !== 'none',
+        );
+        if (filled || bordered) return at;
+      }
+      return null;
+    };
 
     // Every element that directly holds text, with the box its text is drawn in.
     const texts: { element: Element; rect: DOMRect }[] = [];
@@ -144,6 +161,27 @@ export async function expectCleanLayout(page: Page) {
       if (own !== drawn && drawn.width > 0 && own.width < Math.min(24, drawn.width)) {
         problems.push(`squeezed to ${Math.round(own.width)}px: ${describe(element)}`);
       }
+      // Text spilling out of the box drawn around it: a message bar, a card, a button.
+      const frame = boxedAncestor(element);
+      // Inside anything that clips, spilled text is cut off instead: scroll areas, ellipses,
+      // screen reader only text.
+      let clipped = false;
+      for (let at: Element | null = element; frame && at && !clipped; at = at.parentElement) {
+        clipped = clips(at) || getComputedStyle(at).clipPath !== 'none';
+        if (at === frame) break;
+      }
+      if (frame && !clipped && drawn.width > 0) {
+        const outer = frame.getBoundingClientRect();
+        const SLACK = 2;
+        if (
+          drawn.bottom > outer.bottom + SLACK ||
+          drawn.top < outer.top - SLACK ||
+          drawn.right > outer.right + SLACK ||
+          drawn.left < outer.left - SLACK
+        ) {
+          problems.push(`text spills out of its box: ${describe(element)}`);
+        }
+      }
       // What shows after scroll areas and other clipping ancestors.
       let rect = own;
       for (let parent = element.parentElement; parent; parent = parent.parentElement) {
@@ -153,10 +191,18 @@ export async function expectCleanLayout(page: Page) {
     }
 
     const layer = (element: Element) => element.closest(LAYERS) ?? document.body;
+    // A sticky header or band covers what scrolls under it on purpose.
+    const sticky = (element: Element) => {
+      for (let at: Element | null = element; at; at = at.parentElement) {
+        if (getComputedStyle(at).position === 'sticky') return at;
+      }
+      return null;
+    };
     texts.forEach((a, i) => {
       for (const b of texts.slice(i + 1)) {
         if (a.element.contains(b.element) || b.element.contains(a.element)) continue;
         if (layer(a.element) !== layer(b.element)) continue;
+        if (sticky(a.element) !== sticky(b.element)) continue;
         const overlap = intersect(a.rect, b.rect);
         const smaller = Math.min(a.rect.width * a.rect.height, b.rect.width * b.rect.height);
         // A few pixels of touching line boxes are fine; drawn over each other is not.

@@ -82,7 +82,10 @@ function AccountForm({ account, onClose }: { account: Account; onClose: () => vo
         <DialogTitle>{t('account.title')}</DialogTitle>
         <DialogContent className={classes.content}>
           {save.error && (
-            <MessageBar intent="error">
+            <MessageBar
+              layout="multiline"
+              intent="error"
+            >
               <MessageBarBody>{save.error.message}</MessageBarBody>
             </MessageBar>
           )}

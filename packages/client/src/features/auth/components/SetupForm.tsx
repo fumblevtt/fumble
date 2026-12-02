@@ -81,7 +81,10 @@ export function SetupForm() {
         }}
       >
         {message && (
-          <MessageBar intent="error">
+          <MessageBar
+            layout="multiline"
+            intent="error"
+          >
             <MessageBarBody>{message}</MessageBarBody>
           </MessageBar>
         )}

@@ -74,7 +74,10 @@ export function RegisterForm() {
         }}
       >
         {error && (
-          <MessageBar intent="error">
+          <MessageBar
+            layout="multiline"
+            intent="error"
+          >
             <MessageBarBody>{error}</MessageBarBody>
           </MessageBar>
         )}

@@ -74,7 +74,10 @@ export function LoginForm() {
         }}
       >
         {message && (
-          <MessageBar intent="error">
+          <MessageBar
+            layout="multiline"
+            intent="error"
+          >
             <MessageBarBody>{message}</MessageBarBody>
           </MessageBar>
         )}

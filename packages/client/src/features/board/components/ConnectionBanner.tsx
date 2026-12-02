@@ -33,6 +33,7 @@ export function ConnectionBanner() {
 
   return (
     <MessageBar
+      layout="multiline"
       className={classes.banner}
       intent="warning"
       politeness="assertive"
