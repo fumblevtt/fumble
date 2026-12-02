@@ -188,6 +188,7 @@ test('the note opens in its own window', async ({ page, context }) => {
   const window = await popup;
   await expect(window.locator('.cm-content, .markdown-preview').first()).toContainText(
     'Big reveal',
+    { timeout: 20_000 },
   );
 });
 

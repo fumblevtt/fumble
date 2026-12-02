@@ -6,7 +6,8 @@ const CLIENT_PORT = 5273;
 export default defineConfig({
   testDir: '.',
   timeout: 60_000,
-  workers: 1,
+  fullyParallel: true,
+  workers: process.env.E2E_WORKERS ? Number(process.env.E2E_WORKERS) : 6,
   forbidOnly: true,
   reporter: [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }]],
   use: {
@@ -30,9 +31,9 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: `bunx --bun vite --port ${CLIENT_PORT} --strictPort`,
+      command: `bunx --bun vite build --mode development --outDir dist-e2e --emptyOutDir && bunx --bun vite preview --outDir dist-e2e --port ${CLIENT_PORT} --strictPort`,
       cwd: '../packages/client',
-      env: { SERVER_PORT },
+      env: { SERVER_PORT, NODE_ENV: 'development' },
       url: `http://localhost:${CLIENT_PORT}`,
       reuseExistingServer: false,
     },

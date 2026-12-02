@@ -5,6 +5,7 @@ node_modules
 test-results/
 playwright-report/
 dist/
+dist-e2e/
 *.tsbuildinfo
 .env
 .build/

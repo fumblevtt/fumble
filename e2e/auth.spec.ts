@@ -7,7 +7,7 @@ test('logs in through the form and lands in the lobby', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Email' }).fill(ADMIN.email);
   await page.getByRole('textbox', { name: 'Password' }).fill(ADMIN.password);
   await page.getByRole('button', { name: 'Log in' }).click();
-  await expect(page.getByRole('heading', { name: /^Rooms/, level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'All rooms', level: 1 })).toBeVisible();
 });
 
 test('rejects a wrong password without logging in', async ({ page }) => {
@@ -39,7 +39,7 @@ test('registers a new account through the form', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Password', exact: true }).fill('a-long-password');
   await page.getByRole('textbox', { name: 'Confirm password' }).fill('a-long-password');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: /^Rooms/, level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'All rooms', level: 1 })).toBeVisible();
 });
 
 test('refuses mismatched passwords on registration', async ({ page }) => {

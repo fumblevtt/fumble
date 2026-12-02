@@ -47,7 +47,7 @@ test('creates a room in the lobby and opens it', async ({ page }) => {
   await card(page, name).click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   await expect(page.getByText('Into the crypt')).toBeVisible();
-  await page.getByRole('group', { name: 'Join as Game Master' }).click();
+  await page.getByRole('button', { name: 'Join as Game Master' }).click();
   await page.locator('.fumble-board canvas').first().waitFor();
   await openPanel(page, 'Scenes');
   await expect(page.getByRole('tree', { name: 'Scenes' }).getByRole('treeitem')).toHaveCount(1);
@@ -149,7 +149,7 @@ test('deleting a room on the administration page removes it from the lobby too',
   expect(await presence()).toEqual([true, false]);
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /^Rooms/, level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'All rooms', level: 1 })).toBeVisible();
   await expect(card(page, room.name)).toHaveCount(0);
 });
 
@@ -161,16 +161,16 @@ test('leaving a room returns to its join page, and the breadcrumb to the lobby',
   await page.goto(`/room/${room.roomId}`);
   await page.getByRole('button', { name: 'Leave room' }).click();
   await expect(page.getByRole('heading', { name: room.name, level: 1 })).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Join as Game Master' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Join as Game Master' })).toBeVisible();
   await page
     .getByRole('navigation', { name: 'Breadcrumb' })
     .getByRole('link', { name: 'Rooms' })
     .click();
-  await expect(page.getByRole('heading', { name: /^Rooms/, level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'All rooms', level: 1 })).toBeVisible();
 });
 
 test('an unknown room sends you back to the lobby', async ({ page }) => {
   await login(page);
   await page.goto(`/room/${crypto.randomUUID()}/join`);
-  await expect(page.getByRole('heading', { name: /^Rooms/, level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'All rooms', level: 1 })).toBeVisible();
 });

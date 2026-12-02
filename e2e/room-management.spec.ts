@@ -44,7 +44,7 @@ test('players join through the invite link by picking their name', async ({ brow
   const link = (await api(gm.page, 'GET', `/api/rooms/${gm.roomId}/invite`)).text;
   const page = await newPage(browser);
   await page.goto(link);
-  await page.getByRole('group', { name: 'Join as Dana' }).click();
+  await page.getByRole('button', { name: 'Join as Dana' }).click();
   await page.locator('.fumble-board canvas').first().waitFor();
   await expect(gm.page.getByRole('list', { name: 'Online players' })).toContainText('D');
 });
@@ -63,13 +63,13 @@ test('a user with a password needs it to join', async ({ browser }) => {
   const link = (await api(page, 'GET', `/api/rooms/${gm.roomId}/invite`)).text;
   const guest = await newPage(browser);
   await guest.goto(link);
-  await guest.getByRole('group', { name: 'Join as Eve' }).click();
-  const join = guest.getByRole('dialog', { name: 'Join as Eve' });
-  await join.getByRole('textbox', { name: 'Password' }).fill('wrong');
-  await join.getByRole('button', { name: 'Join' }).click();
-  await expect(guest.getByText('Wrong password').first()).toBeVisible();
-  await join.getByRole('textbox', { name: 'Password' }).fill('open sesame');
-  await join.getByRole('button', { name: 'Join' }).click();
+  await guest.getByRole('button', { name: 'Join as Eve' }).click();
+  const join = guest.getByRole('form', { name: 'Join as Eve' });
+  await join.getByRole('textbox', { name: 'Password for Eve' }).fill('wrong');
+  await join.getByRole('button', { name: 'Join', exact: true }).click();
+  await expect(join.getByRole('alert')).toHaveText('Wrong password');
+  await join.getByRole('textbox', { name: 'Password for Eve' }).fill('open sesame');
+  await join.getByRole('button', { name: 'Join', exact: true }).click();
   await guest.locator('.fumble-board canvas').first().waitFor();
 });
 
