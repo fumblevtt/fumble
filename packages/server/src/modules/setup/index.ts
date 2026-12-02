@@ -4,12 +4,10 @@ import { isSecureRequest } from '@server/utils/request';
 import Elysia, { status, t } from 'elysia';
 import { ForbiddenError } from '@server/exceptions';
 import { SetupModel } from './model';
-import { SetupService } from './service';
+import { SETUP_ATTEMPTS, SetupService } from './service';
 
 export * from './model';
 export * from './service';
-
-const SETUP_ATTEMPTS = 'setup';
 
 export const SetupController = new Elysia()
   .get('/setup', () => ({ required: SetupService.isRequired() }), {

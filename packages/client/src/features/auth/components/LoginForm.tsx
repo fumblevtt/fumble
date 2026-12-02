@@ -12,7 +12,6 @@ import {
   Spinner,
 } from '@fluentui/react-components';
 import { useForm } from '@tanstack/react-form';
-import type { OAuthErrorCode } from '@fumblevtt/server';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -20,19 +19,12 @@ import { useAuthStyles } from './Auth.styles';
 import { AuthLayout } from './AuthLayout';
 import { OAuthButtons } from './OAuthButtons';
 import { useAuthOptions } from '@client/api/account/useAuthOptions';
+import { oauthErrorKey } from '../utils/oauthErrors';
 
 const LOGIN_ERRORS: Record<number, string> = {
   401: 'auth.login.wrongCredentials',
   429: 'auth.login.tooManyAttempts',
 };
-
-const OAUTH_ERRORS: Record<OAuthErrorCode, string> = {
-  email_in_use: 'auth.oauth.emailInUse',
-  oauth_failed: 'auth.oauth.failed',
-  signup_closed: 'auth.oauth.signUpClosed',
-};
-
-const isOAuthErrorCode = (code: string): code is OAuthErrorCode => code in OAUTH_ERRORS;
 
 export function LoginForm() {
   const { t } = useTranslation();
@@ -41,11 +33,7 @@ export function LoginForm() {
   const { error: oauthError } = useSearch({ from: '/login' });
   const signUpEnabled = useAuthOptions().data?.signUpEnabled ?? false;
   const [error, setError] = useState<string | null>(null);
-  const message =
-    error ??
-    (oauthError
-      ? t(OAUTH_ERRORS[isOAuthErrorCode(oauthError) ? oauthError : 'oauth_failed'])
-      : null);
+  const message = error ?? (oauthError ? t(oauthErrorKey(oauthError)) : null);
 
   const form = useForm({
     defaultValues: {

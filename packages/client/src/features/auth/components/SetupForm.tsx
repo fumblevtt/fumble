@@ -11,11 +11,14 @@ import {
   Spinner,
 } from '@fluentui/react-components';
 import { useForm } from '@tanstack/react-form';
-import { useNavigate } from '@tanstack/react-router';
+import type { OAuthProvider } from '@fumblevtt/server';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuthStyles } from './Auth.styles';
+import { oauthErrorKey } from '../utils/oauthErrors';
 import { AuthLayout } from './AuthLayout';
+import { OAuthButtons, oauthStartURL } from './OAuthButtons';
 
 const SETUP_ERRORS: Record<number, string> = {
   400: 'auth.register.passwordMismatch',
@@ -28,7 +31,9 @@ export function SetupForm() {
   const { t } = useTranslation();
   const classes = useAuthStyles();
   const navigate = useNavigate();
+  const { error: oauthError } = useSearch({ from: '/setup' });
   const [error, setError] = useState<string | null>(null);
+  const message = error ?? (oauthError ? t(oauthErrorKey(oauthError)) : null);
 
   const form = useForm({
     defaultValues: {
@@ -51,6 +56,18 @@ export function SetupForm() {
     },
   });
 
+  const continueWith = async (provider: OAuthProvider) => {
+    setError(null);
+    const { error } = await accountClient.auth.oauth.setup.post({
+      setupCode: form.getFieldValue('setupCode'),
+    });
+    if (error) {
+      setError(t(SETUP_ERRORS[error.status as number] ?? 'auth.setup.failed'));
+      return;
+    }
+    window.location.assign(oauthStartURL(provider));
+  };
+
   return (
     <AuthLayout
       title={t('auth.setup.title')}
@@ -63,9 +80,9 @@ export function SetupForm() {
           return form.handleSubmit();
         }}
       >
-        {error && (
+        {message && (
           <MessageBar intent="error">
-            <MessageBarBody>{error}</MessageBarBody>
+            <MessageBarBody>{message}</MessageBarBody>
           </MessageBar>
         )}
 
@@ -202,6 +219,14 @@ export function SetupForm() {
           )}
         </form.Subscribe>
       </form>
+      <form.Subscribe selector={(state) => isNullOrWhitespace(state.values.setupCode)}>
+        {(missingCode) => (
+          <OAuthButtons
+            onChoose={continueWith}
+            disabled={missingCode}
+          />
+        )}
+      </form.Subscribe>
     </AuthLayout>
   );
 }

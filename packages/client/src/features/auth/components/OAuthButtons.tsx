@@ -16,7 +16,14 @@ const LOGOS: Record<OAuthProvider, FunctionComponent<SVGProps<SVGSVGElement>>> =
   oidc: ShieldKeyhole20Regular,
 };
 
-export function OAuthButtons() {
+interface OAuthButtonsProps {
+  onChoose?: (provider: OAuthProvider) => void;
+  disabled?: boolean;
+}
+
+export const oauthStartURL = (provider: OAuthProvider) => `/api/auth/oauth/${provider}`;
+
+export function OAuthButtons({ onChoose, disabled }: OAuthButtonsProps) {
   const { t } = useTranslation();
   const classes = useAuthStyles();
   const providers = useAuthOptions().data?.providers;
@@ -31,8 +38,10 @@ export function OAuthButtons() {
         return (
           <Button
             key={id}
-            as="a"
-            href={`/api/auth/oauth/${id}`}
+            {...(onChoose
+              ? { onClick: () => onChoose(id) }
+              : { as: 'a' as const, href: oauthStartURL(id) })}
+            disabled={disabled}
             size="large"
             icon={
               <Logo

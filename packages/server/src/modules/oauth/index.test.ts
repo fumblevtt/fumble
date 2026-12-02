@@ -1,7 +1,11 @@
 import { getTestDatabase } from '@server/test/helpers';
 import { AccountService } from '@server/modules/auth';
+import { SetupService } from '@server/modules/setup';
+import { ConflictError, ForbiddenError } from '@server/exceptions';
+import { signInLimiter } from '@server/utils/rateLimit';
+import { AccountPermission } from '@fumblevtt/shared';
 import type { Mock } from 'bun:test';
-import { afterEach, describe, expect, spyOn, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import Elysia from 'elysia';
 import type { ProviderClient } from './index';
 import { createOAuthController, providerClients } from './index';
@@ -30,7 +34,7 @@ const unreachableClient: ProviderClient = {
   exchange: () => Promise.reject(new Error('discovery failed')),
 };
 
-const app = new Elysia().use(
+const app = new Elysia().error({ ConflictError, ForbiddenError }).use(
   createOAuthController({
     google: fakeClient('Google'),
     github: fakeClient('GitHub'),
@@ -75,11 +79,23 @@ async function startFlow(provider: string) {
   };
 }
 
-async function signIn(provider: string, claims?: object) {
+async function signIn(provider: string, claims?: object, extraCookie?: string) {
   idTokenClaims = claims;
   const { state, cookie } = await startFlow(provider);
-  return get(`/auth/oauth/${provider}/callback?code=abc&state=${state}&scope=email`, cookie);
+  return get(
+    `/auth/oauth/${provider}/callback?code=abc&state=${state}&scope=email`,
+    extraCookie ? `${cookie}; ${extraCookie}` : cookie,
+  );
 }
+
+const claimSetup = (setupCode: string) =>
+  app.handle(
+    new Request('http://localhost/auth/oauth/setup', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ setupCode }),
+    }),
+  );
 
 const googleClaims = (overrides: object = {}) => ({
   sub: crypto.randomUUID(),
@@ -408,5 +424,75 @@ describe('OAuthController', () => {
     userInfo = { sub: 'x', email: `${crypto.randomUUID()}@example.test` };
     const response = await signIn('oidc', { sub: crypto.randomUUID() });
     expect(response.headers.get('location')).toBe('/login?error=oauth_failed');
+  });
+});
+
+describe('setup with a provider', () => {
+  const permissionOf = (email: string) =>
+    db
+      .query<{ permission: string }, [string]>(`SELECT permission FROM accounts WHERE email = ?`)
+      .get(email)?.permission;
+
+  async function claimCookie() {
+    const response = await claimSetup(SetupService.issueCode());
+    expect(response.status).toBe(204);
+    return setCookies(response).get('setup_claim')?.split(';')[0] ?? '';
+  }
+
+  const removeAdministrators = () =>
+    db.query(`DELETE FROM accounts WHERE permission = ?`).run(AccountPermission.Admin);
+
+  beforeEach(removeAdministrators);
+  afterEach(() => {
+    removeAdministrators();
+    signInLimiter.clear();
+  });
+
+  test('refuses a wrong setup code without a claim cookie', async () => {
+    SetupService.issueCode();
+    const response = await claimSetup('wrong-code');
+    expect(response.status).toBe(403);
+    expect(setCookies(response).has('setup_claim')).toBe(false);
+  });
+
+  test('keeps the claim in an httpOnly cookie for the sign-in flow', async () => {
+    const response = await claimSetup(SetupService.issueCode());
+    const cookie = setCookies(response).get('setup_claim');
+    expect(cookie).toContain('HttpOnly');
+    expect(cookie).toContain('Path=/api/auth/oauth');
+  });
+
+  test('makes the account that signs in with the claim the administrator', async () => {
+    process.env.SIGNUP_ENABLED = 'false';
+    const claim = await claimCookie();
+    const claims = googleClaims();
+
+    const response = await signIn('google', claims, claim);
+    expect(response.headers.get('location')).toBe('/');
+    expect(setCookies(response).get('setup_claim')).toContain('Max-Age=0');
+    expect(permissionOf(claims.email)).toBe(AccountPermission.Admin);
+    expect(SetupService.isRequired()).toBe(false);
+
+    const other = googleClaims();
+    process.env.SIGNUP_ENABLED = 'true';
+    await signIn('google', other, claim);
+    expect(permissionOf(other.email)).toBe(AccountPermission.User);
+  });
+
+  test('refuses the claim once the instance is set up', async () => {
+    SetupService.issueCode();
+    AccountService.insert({
+      name: 'Admin',
+      email: `${crypto.randomUUID()}@example.test`,
+      passwordHash: 'x',
+      permission: AccountPermission.Admin,
+    });
+    expect((await claimSetup('anything')).status).toBe(409);
+  });
+
+  test('returns failures of a claimed sign-in to the setup page', async () => {
+    const claim = await claimCookie();
+    const response = await signIn('google', googleClaims({ email_verified: false }), claim);
+    expect(response.headers.get('location')).toBe('/setup?error=oauth_failed');
   });
 });

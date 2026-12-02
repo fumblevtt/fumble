@@ -30,13 +30,21 @@ export namespace OAuthModel {
   export const flowCookies = t.Cookie({
     oauth_state: t.Optional(t.String()),
     oauth_code_verifier: t.Optional(t.String()),
+    setup_claim: t.Optional(t.String()),
   });
+
+  export const setupClaimCookies = t.Cookie({
+    setup_claim: t.Optional(t.String()),
+  });
+
+  export const setupClaim = t.Object({ setupCode: t.String({ maxLength: 200 }) });
 
   export const callbackCookies = t.Cookie({
     account_access_token: t.Optional(t.String()),
     account_refresh_token: t.Optional(t.String()),
     oauth_state: t.Optional(t.String()),
     oauth_code_verifier: t.Optional(t.String()),
+    setup_claim: t.Optional(t.String()),
   });
 
   export const callbackQuery = t.Object({

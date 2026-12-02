@@ -40,8 +40,10 @@
 - It runs without any configuration: port 30000, data in `data/` next to the executable, and token
   secrets generated into `data/secrets.json` on the first start. A `.env` in the working directory
   or environment variables override these, as in development.
-- While there is no administrator, the console prints a setup code once per start; enter it with
-  the administrator's details at `/setup`. `ADMIN_EMAIL` and `ADMIN_PASSWORD` create one instead.
+- While there is no administrator, the console prints a setup code once per start; enter it at
+  `/setup` with the administrator's details, or with it continue with a configured sign-in
+  provider (Google, OIDC, …) to make that account the administrator. `ADMIN_EMAIL` and
+  `ADMIN_PASSWORD` create one instead.
 - Cookies are `Secure` only on https requests (directly or `x-forwarded-proto` from a reverse
   proxy), so players can also join over plain http in the local network. For sign-in providers,
   set `PUBLIC_URL` to the address players open.
