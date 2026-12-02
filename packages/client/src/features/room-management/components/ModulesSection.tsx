@@ -62,20 +62,24 @@ export function ModulesSection({
   });
 
   return (
-    <SectionLayout
-      title={title}
-      subtitle={t('roomManagement.sections.modules.subtitle')}
-    >
-      {modules.isError && <Caption1>{modules.error.message}</Caption1>}
-      <ModuleTable
-        rows={rows}
-        selection={selection}
-        onChange={setSelection}
-        downloads={downloads}
-        // Unknown installed modules would read as off: wait for them.
-        disabled={!modules.isSuccess || saving}
-      />
-      <RemoveModulesDialog {...removal.dialogProps} />
-    </SectionLayout>
+    <ModuleTable
+      rows={rows}
+      selection={selection}
+      onChange={setSelection}
+      downloads={downloads}
+      // Unknown installed modules would read as off: wait for them.
+      disabled={!modules.isSuccess || saving}
+      layout={({ add, list }) => (
+        <SectionLayout
+          title={title}
+          subtitle={t('roomManagement.sections.modules.subtitle')}
+          actions={add}
+        >
+          {modules.isError && <Caption1>{modules.error.message}</Caption1>}
+          {list}
+          <RemoveModulesDialog {...removal.dialogProps} />
+        </SectionLayout>
+      )}
+    />
   );
 }

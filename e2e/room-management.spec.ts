@@ -28,6 +28,7 @@ test('adds a user in room management and saves', async ({ browser }) => {
   const { page } = gm;
   await page.getByRole('button', { name: 'Room management' }).click();
   const dialog = page.getByRole('dialog', { name: 'Room management' });
+  await dialog.getByRole('tab', { name: 'Users' }).click();
   await dialog.getByRole('button', { name: 'Add user' }).click();
   await dialog.getByRole('textbox', { name: 'Name' }).fill('Carol');
   await save(dialog);
@@ -35,6 +36,24 @@ test('adds a user in room management and saves', async ({ browser }) => {
 
   const users = await apiJson<RoomUser[]>(page, 'GET', `/api/rooms/${gm.roomId}/users`);
   expect(users.map((user) => user.name)).toContain('Carol');
+});
+
+test('the gamemaster edits the room in General, in the room as on the start page', async ({
+  browser,
+}) => {
+  const gm = await gamemaster(browser, 'General');
+  const { page } = gm;
+  await page.getByRole('button', { name: 'Room management' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Room management' });
+  await expect(dialog.getByRole('tab', { name: 'General' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Renamed in the room');
+  await save(dialog);
+
+  const room = await apiJson<{ name: string }>(page, 'GET', `/api/rooms/${gm.roomId}`);
+  expect(room.name).toBe('Renamed in the room');
 });
 
 test('the last gamemaster can neither be removed nor step down', async ({ page }) => {
@@ -185,6 +204,7 @@ test('a user with a password needs it to join', async ({ browser }) => {
   const { page } = gm;
   await page.getByRole('button', { name: 'Room management' }).click();
   const dialog = page.getByRole('dialog', { name: 'Room management' });
+  await dialog.getByRole('tab', { name: 'Users' }).click();
   await dialog.getByRole('button', { name: 'Add user' }).click();
   await dialog.getByRole('textbox', { name: 'Name' }).fill('Eve');
   await dialog.getByLabel('Password', { exact: true }).fill('open sesame');

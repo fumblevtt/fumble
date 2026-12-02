@@ -16,9 +16,14 @@ import {
   tokens,
   Tooltip,
 } from '@fluentui/react-components';
-import { AddRegular, ArrowSyncRegular, FolderArrowUpRegular } from '@fluentui/react-icons';
+import {
+  Add20Regular,
+  AddRegular,
+  ArrowSyncRegular,
+  FolderArrowUpRegular,
+} from '@fluentui/react-icons';
 import { useMutation } from '@tanstack/react-query';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   addModule,
@@ -101,10 +106,22 @@ type ModuleListProps = {
   onChange: (selection: ModuleSelection) => void;
   downloads: ModuleDownloads;
   disabled?: boolean;
+  /**
+   * Places the add button apart from the list, e.g. in a section's header actions, where it is the
+   * primary action. Without it, the button sits above the list.
+   */
+  layout?: (parts: { add: ReactNode; list: ReactNode }) => ReactNode;
 };
 
 /** The modules as switches, and a popover to add one from a link or a folder. */
-export function ModuleTable({ rows, selection, onChange, downloads, disabled }: ModuleListProps) {
+export function ModuleTable({
+  rows,
+  selection,
+  onChange,
+  downloads,
+  disabled,
+  layout,
+}: ModuleListProps) {
   const { t } = useTranslation();
   const classes = useStyles();
   const [source, setSource] = useState('');
@@ -181,75 +198,88 @@ export function ModuleTable({ rows, selection, onChange, downloads, disabled }: 
 
   const onCount = rows.filter((row) => row.checked).length;
 
-  return (
-    <div className={classes.root}>
-      <div className={classes.toolbar}>
-        <Caption1 className={classes.secondary}>
-          {rows.length > 0 && t('modules.count', { count: rows.length, on: onCount })}
-        </Caption1>
-        <Popover
-          open={adding}
-          onOpenChange={(_, data) => setAdding(data.open)}
-          positioning="below-end"
-          trapFocus
+  const count = (
+    <Caption1 className={classes.secondary}>
+      {rows.length > 0 && t('modules.count', { count: rows.length, on: onCount })}
+    </Caption1>
+  );
+
+  const addButton = (
+    <Popover
+      open={adding}
+      onOpenChange={(_, data) => setAdding(data.open)}
+      positioning="below-end"
+      trapFocus
+    >
+      <PopoverTrigger disableButtonEnhancement>
+        <Button
+          appearance={layout ? 'primary' : undefined}
+          icon={<Add20Regular />}
+          disabled={disabled}
         >
-          <PopoverTrigger disableButtonEnhancement>
+          {t('modules.addModule')}
+        </Button>
+      </PopoverTrigger>
+      <PopoverSurface aria-label={t('modules.addModule')}>
+        <div
+          className={classes.add}
+          // Enter in the field adds the link, and does not submit a form around the list.
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
+            event.preventDefault();
+            addSource();
+          }}
+        >
+          <ModuleSourceField
+            value={source}
+            onChange={setSource}
+            error={error}
+          />
+          <div className={classes.addButtons}>
             <Button
-              icon={<AddRegular />}
-              disabled={disabled}
+              icon={upload.isPending ? <Spinner size="tiny" /> : <FolderArrowUpRegular />}
+              disabled={disabled || busy}
+              onClick={() => folderInput.current?.click()}
             >
-              {t('modules.addModule')}
+              {t('modules.upload')}
             </Button>
-          </PopoverTrigger>
-          <PopoverSurface aria-label={t('modules.addModule')}>
-            <div
-              className={classes.add}
-              // Enter in the field adds the link, and does not submit a form around the list.
-              onKeyDown={(event) => {
-                if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
-                event.preventDefault();
-                addSource();
-              }}
+            <Button
+              appearance="primary"
+              icon={download.isPending ? <Spinner size="tiny" /> : <AddRegular />}
+              disabled={disabled || busy || !source.trim()}
+              onClick={addSource}
             >
-              <ModuleSourceField
-                value={source}
-                onChange={setSource}
-                error={error}
-              />
-              <div className={classes.addButtons}>
-                <Button
-                  icon={upload.isPending ? <Spinner size="tiny" /> : <FolderArrowUpRegular />}
-                  disabled={disabled || busy}
-                  onClick={() => folderInput.current?.click()}
-                >
-                  {t('modules.upload')}
-                </Button>
-                <Button
-                  appearance="primary"
-                  icon={download.isPending ? <Spinner size="tiny" /> : <AddRegular />}
-                  disabled={disabled || busy || !source.trim()}
-                  onClick={addSource}
-                >
-                  {t('modules.add')}
-                </Button>
-                <input
-                  ref={folderInput}
-                  className={classes.hidden}
-                  type="file"
-                  webkitdirectory=""
-                  onChange={(event) => {
-                    // Copied now: the input's file list empties with its value, before the upload reads it.
-                    const picked = [...(event.currentTarget.files ?? [])];
-                    if (picked.length) upload.mutate(picked);
-                    // The same folder can be picked again, e.g. after rebuilding it.
-                    event.currentTarget.value = '';
-                  }}
-                />
-              </div>
-            </div>
-          </PopoverSurface>
-        </Popover>
-      </div>
+              {t('modules.add')}
+            </Button>
+            <input
+              ref={folderInput}
+              className={classes.hidden}
+              type="file"
+              webkitdirectory=""
+              onChange={(event) => {
+                // Copied now: the input's file list empties with its value, before the upload reads it.
+                const picked = [...(event.currentTarget.files ?? [])];
+                if (picked.length) upload.mutate(picked);
+                // The same folder can be picked again, e.g. after rebuilding it.
+                event.currentTarget.value = '';
+              }}
+            />
+          </div>
+        </div>
+      </PopoverSurface>
+    </Popover>
+  );
+
+  const list = (
+    <div className={classes.root}>
+      {layout ? (
+        rows.length > 0 && count
+      ) : (
+        <div className={classes.toolbar}>
+          {count}
+          {addButton}
+        </div>
+      )}
 
       {error && !adding && (
         <MessageBar
@@ -303,6 +333,8 @@ export function ModuleTable({ rows, selection, onChange, downloads, disabled }: 
       </div>
     </div>
   );
+
+  return layout ? layout({ add: addButton, list }) : list;
 }
 
 function ModuleVersion({ row }: { row: ModuleRow }) {

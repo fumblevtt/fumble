@@ -70,10 +70,10 @@ export function RoomManagementDialog({
   const { t, i18n } = useTranslation();
   const classes = useRoomManagementStyles();
 
-  // In the room, general settings are left to the start page.
+  // In the room, only the gamemaster edits the room itself, as its creator does on the start page.
   const sections = SECTIONS.filter(
     (id) =>
-      (id !== 'general' || scope === 'account') &&
+      (id !== 'general' || scope === 'account' || isGamemaster) &&
       ((id !== 'permissions' && id !== 'modules') || isRoomAdmin),
   );
   const [section, setSection] = useState<SectionId>(sections[0] ?? 'users');
@@ -209,6 +209,7 @@ export function RoomManagementDialog({
               'general',
               <GeneralSection
                 room={room}
+                scope={scope}
                 title={label('general')}
                 onDelete={onDelete}
               />,

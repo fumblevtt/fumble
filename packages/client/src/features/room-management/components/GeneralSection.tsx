@@ -1,6 +1,6 @@
-import { accountClient } from '@client/api/clients/account';
 import { mutationKeys } from '@client/api/mutationKeys';
 import { queryKeys } from '@client/api/queryKeys';
+import { roomApi, type RoomScope } from '@client/api/room/roomApi';
 import { ImageCropField } from '@client/components/Appearance/ImageCropField';
 import { showToast } from '@client/components/Toast/toast.service';
 import { useMediaQuery } from '@client/hooks/useMediaQuery';
@@ -91,10 +91,12 @@ const sameDay = (a: Date | null, b: Date | null) =>
 /** The room's name, description and image: what players see on the join page and in the lobby. */
 export function GeneralSection({
   room,
+  scope,
   title,
   onDelete,
 }: {
   room: EditedRoom;
+  scope: RoomScope;
   title: string;
   /** Deletes the room; without it, the room cannot be deleted from here. */
   onDelete?: () => void;
@@ -115,7 +117,7 @@ export function GeneralSection({
   const updateRoom = useMutation({
     mutationKey: mutationKeys.account.rooms.update,
     mutationFn: async () => {
-      const api = accountClient.account.rooms({ id: room.id });
+      const api = roomApi(room.id, scope);
       const response = await api.patch({
         name,
         description,

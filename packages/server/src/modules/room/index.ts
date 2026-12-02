@@ -56,6 +56,23 @@ export const RoomsController = new Elysia()
     ({ params }) => RoomService.resetInviteLink(params.id, roomCreator(params.id)),
     { isPlayerGamemaster: true },
   )
+  // The room management's General section in the room: what its creator edits on the start page.
+  .patch(
+    '/rooms/:id',
+    async ({ params: { id }, body, status }) => {
+      await RoomService.update(id, body, roomCreator(id));
+      return status(204);
+    },
+    { isPlayerGamemaster: true, body: RoomModel.roomInputModel },
+  )
+  .delete(
+    '/rooms/:id/image',
+    async ({ params: { id }, status }) => {
+      await RoomService.removeImage(id, roomCreator(id));
+      return status(204);
+    },
+    { isPlayerGamemaster: true },
+  )
   .get('/rooms/:id', ({ params }) => RoomService.getJoinInfo(params.id), {
     isRoomAccessible: true,
     response: RoomModel.model,
