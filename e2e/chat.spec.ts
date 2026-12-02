@@ -8,6 +8,7 @@ import {
   player,
   test,
 } from './fixtures';
+import { box } from './layout';
 
 const chat = (page: Page) =>
   page.getByRole('complementary').filter({ has: page.getByRole('combobox', { name: 'Message' }) });
@@ -55,6 +56,39 @@ test('whispers reach only the named players', async ({ browser }) => {
   await expect(messages(bob.page)).not.toContainText('the door is trapped');
 });
 
+test('/me says what the sender does', async ({ browser }) => {
+  const gm = await gamemaster(browser, 'Emote');
+  const alice = await player(browser, gm, 'Alice');
+  await send(alice.page, '/me opens the door');
+  const emote = message(gm.page, 'opens the door').getByRole('article');
+  await expect(emote).toHaveText(/^Alice\s*opens the door\s*$/);
+  await expect(emote.locator('em, [class]', { hasText: 'opens the door' }).last()).toHaveCSS(
+    'font-style',
+    'italic',
+  );
+});
+
+test("clicking a sender's name whispers to them", async ({ browser }) => {
+  const gm = await gamemaster(browser, 'Card');
+  const alice = await player(browser, gm, 'Alice');
+  const bob = await player(browser, gm, 'Bob');
+  await send(gm.page, 'who opened the door?');
+  await openPanel(alice.page, 'Chat');
+  await message(alice.page, 'who opened the door?')
+    .getByRole('button', { name: 'Game Master' })
+    .click();
+  const card = alice.page.getByRole('dialog', { name: 'Game Master' });
+  await expect(card).toContainText('Gamemaster');
+  await card.getByRole('textbox', { name: 'Whisper to Game Master' }).fill('it was me');
+  await card.getByRole('textbox', { name: 'Whisper to Game Master' }).press('Enter');
+  await expect(card).toHaveCount(0);
+
+  await expect(message(gm.page, 'it was me')).toContainText('Whisper to Game Master');
+  await send(gm.page, 'everyone sees this');
+  await expect(messages(bob.page)).toContainText('everyone sees this');
+  await expect(messages(bob.page)).not.toContainText('it was me');
+});
+
 test('edits and deletes your own message', async ({ browser }) => {
   const gm = await gamemaster(browser, 'Edit');
   const alice = await player(browser, gm, 'Alice');
@@ -62,7 +96,14 @@ test('edits and deletes your own message', async ({ browser }) => {
   await expect(messages(gm.page)).toContainText('typo heer');
 
   await openPanel(alice.page, 'Chat');
-  await message(alice.page, 'typo heer').getByRole('button', { name: 'Edit message' }).click();
+  const typo = message(alice.page, 'typo heer');
+  await typo.hover();
+  // The toolbar sits above the message, not over its text.
+  const toolbar = await box(typo.getByRole('button', { name: 'Edit message' }));
+  const text = await box(typo.getByText('typo heer'));
+  // A pixel of slack: the text's line box starts above its letters, and boxes round to subpixels.
+  expect(toolbar.y + toolbar.height).toBeLessThanOrEqual(text.y + 1);
+  await typo.getByRole('button', { name: 'Edit message' }).click();
   const input = chat(alice.page).getByRole('combobox', { name: 'Message' });
   await expect(input).toHaveValue('typo heer');
   await input.fill('typo here');

@@ -137,6 +137,17 @@ export abstract class ChatService {
         RolePermission.Chat,
       );
     }
+    const emote = /^\/me(?:\s+([\s\S]*))?$/i.exec(message);
+    if (emote) {
+      const action = emote[1]?.trim();
+      if (!action) throw new BadRequestError('Say what you do: /me waves');
+      return store(sender.roomId, {
+        ...base(sender, RolePermission.Chat),
+        kind: 'text',
+        text: action,
+        emote: true,
+      });
+    }
     const whisperTo = WHISPER.exec(message);
     if (whisperTo) {
       const names = [...(whisperTo[1] ?? '').matchAll(/\[([^\]\n]+)\]/g)].map((match) =>

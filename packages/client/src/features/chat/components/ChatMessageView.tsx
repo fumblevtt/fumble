@@ -9,19 +9,13 @@ import { useOpenCharacter } from '@client/features/characters/hooks/useOpenChara
 import { useSheetModule } from '@client/hooks/useSheetModule';
 import { createLocalize, type LoadedSheetModule } from '@client/lib/sheetModule';
 import { userCssColor } from '@client/utils/userAppearance';
-import {
-  Caption1,
-  Link,
-  makeStyles,
-  mergeClasses,
-  tokens,
-  Tooltip,
-} from '@fluentui/react-components';
-import { LockClosedRegular } from '@fluentui/react-icons';
+import { Caption1, makeStyles, mergeClasses, tokens, Tooltip } from '@fluentui/react-components';
+import { LockClosed12Regular } from '@fluentui/react-icons';
 import { type ComponentType, Fragment, memo, useMemo } from 'react';
 import { audienceLabel } from '../utils/audience';
 import { renderChatMarkdown } from '../utils/markdown';
 import { useTranslation } from 'react-i18next';
+import { ChatUserCard } from './ChatUserCard';
 
 const useStyles = makeStyles({
   article: { minWidth: 0 },
@@ -34,14 +28,35 @@ const useStyles = makeStyles({
     overflowWrap: 'anywhere',
   },
   muted: { color: tokens.colorNeutralForeground3 },
+  // A small pill after the name: who else reads it.
   audience: {
     display: 'inline-flex',
     alignItems: 'center',
-    gap: '2px',
+    gap: '3px',
     marginLeft: tokens.spacingHorizontalS,
-    color: tokens.colorPaletteBerryForeground1,
-    verticalAlign: 'baseline',
+    padding: `0 ${tokens.spacingHorizontalS}`,
+    borderRadius: tokens.borderRadiusCircular,
+    backgroundColor: tokens.colorPaletteBerryBackground2,
+    color: tokens.colorPaletteBerryForeground2,
+    fontSize: tokens.fontSizeBase100,
+    lineHeight: '18px',
+    fontWeight: tokens.fontWeightSemibold,
+    verticalAlign: '1px',
+    // Wraps inside a narrow chat rather than running out of it.
+    maxWidth: '100%',
+    boxSizing: 'border-box',
   },
+  nameButton: {
+    padding: 0,
+    border: 'none',
+    background: 'none',
+    font: 'inherit',
+    cursor: 'pointer',
+    textAlign: 'left',
+    ':hover': { textDecorationLine: 'underline' },
+    ':focus-visible': { outline: `2px solid ${tokens.colorStrokeFocus2}`, borderRadius: '2px' },
+  },
+  emote: { fontStyle: 'italic' },
   edited: { marginLeft: tokens.spacingHorizontalXS, color: tokens.colorNeutralForeground3 },
   rollCard: {
     display: 'flex',
@@ -125,14 +140,14 @@ const useStyles = makeStyles({
   },
 });
 
-function TextBody({ text, editedAt }: { text: string; editedAt?: number }) {
+function TextBody({ text, editedAt, emote }: { text: string; editedAt?: number; emote?: boolean }) {
   const classes = useStyles();
   const { t } = useTranslation();
   const html = useMemo(() => renderChatMarkdown(text), [text]);
   return (
     <>
       <div
-        className={classes.text}
+        className={mergeClasses(classes.text, emote && classes.emote)}
         // Sanitized: only formatting tags and links survive.
         dangerouslySetInnerHTML={{ __html: html }}
       />
@@ -169,21 +184,34 @@ function ChatHeader({ message }: { message: ChatMessage }) {
   // A player who left the room keeps a neutral name.
   const style = sender ? { color: userCssColor(sender) } : undefined;
 
-  const nameElement = character ? (
-    <Link
-      className={classes.name}
-      style={style}
-      onClick={() => openCharacter(character)}
-    >
-      {name}
-    </Link>
-  ) : (
+  const nameElement = (
     <span
       className={classes.name}
       style={style}
     >
       {name}
     </span>
+  );
+  // A player who left the room is only a name.
+  const named = sender ? (
+    <ChatUserCard
+      user={sender}
+      character={
+        character && message.characterName
+          ? { name: message.characterName, open: () => openCharacter(character) }
+          : undefined
+      }
+    >
+      <button
+        type="button"
+        className={mergeClasses(classes.name, classes.nameButton)}
+        style={style}
+      >
+        {name}
+      </button>
+    </ChatUserCard>
+  ) : (
+    nameElement
   );
 
   return (
@@ -194,14 +222,14 @@ function ChatHeader({ message }: { message: ChatMessage }) {
           content={message.playerName}
           relationship="description"
         >
-          {nameElement}
+          {named}
         </Tooltip>
       ) : (
-        nameElement
+        named
       )}
       {label !== null && (
         <Caption1 className={classes.audience}>
-          <LockClosedRegular aria-hidden />
+          <LockClosed12Regular aria-hidden />
           {label}
         </Caption1>
       )}
@@ -352,11 +380,13 @@ export const ChatMessageView = memo(function ChatMessageView({
   const classes = useStyles();
   return (
     <article className={classes.article}>
-      {!grouped && <ChatHeader message={message} />}
+      {/* An emote says what its sender does, so it always starts with their name. */}
+      {(!grouped || (message.kind === 'text' && message.emote)) && <ChatHeader message={message} />}
       {message.kind === 'text' ? (
         <TextBody
           text={message.text}
           editedAt={message.editedAt}
+          emote={message.emote}
         />
       ) : (
         <RollBody

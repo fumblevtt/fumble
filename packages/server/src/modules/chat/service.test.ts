@@ -102,6 +102,18 @@ describe('ChatService', () => {
     );
   });
 
+  test('/me sends what the sender does, and stays one when edited', () => {
+    const { roomId } = createRoomFixture(db);
+    const userId = addPlayer(roomId, 'Agent');
+    const emote = ChatService.send({ roomId, userId }, { text: '/me  checks the door ' });
+    expect(emote).toMatchObject({ kind: 'text', text: 'checks the door', emote: true });
+    const edited = ChatService.edit({ roomId, userId, isAdmin: false }, emote.id, 'kicks it');
+    expect(edited).toMatchObject({ text: 'kicks it', emote: true });
+    expect(() => ChatService.send({ roomId, userId }, { text: '/me' })).toThrow(BadRequestError);
+    // Only the command: a word that starts with "me" is a message.
+    expect(ChatService.send({ roomId, userId }, { text: '/meow' })).not.toHaveProperty('emote');
+  });
+
   test('lets players edit and delete only their own text messages', () => {
     const { roomId } = createRoomFixture(db);
     const userId = addPlayer(roomId, 'Agent');

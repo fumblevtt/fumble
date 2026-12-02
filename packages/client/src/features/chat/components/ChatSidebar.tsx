@@ -122,17 +122,25 @@ const useStyles = makeStyles({
     whiteSpace: 'nowrap',
   },
   hiddenTime: { opacity: 0 },
+  // Above the message, half over the one before, so it never covers the text it acts on.
   actions: {
     position: 'absolute',
-    top: '-2px',
-    right: tokens.spacingHorizontalXS,
+    top: 0,
+    // Its bottom just inside the row's top padding, whatever its height.
+    transform: 'translateY(calc(-100% + 4px))',
+    right: tokens.spacingHorizontalS,
+    zIndex: 1,
     display: 'flex',
     borderRadius: tokens.borderRadiusMedium,
     backgroundColor: tokens.colorNeutralBackground1,
     boxShadow: tokens.shadow4,
     opacity: 0,
   },
-  private: { boxShadow: `inset 2px 0 0 ${tokens.colorPaletteBerryBorderActive}` },
+  // A whisper reads as set apart from the public conversation.
+  private: {
+    backgroundColor: tokens.colorPaletteBerryBackground1,
+    ':hover': { backgroundColor: tokens.colorPaletteBerryBackground2 },
+  },
   mentioned: {
     backgroundColor: tokens.colorBrandBackground2,
     boxShadow: `inset 3px 0 0 ${tokens.colorBrandStroke1}`,
@@ -282,6 +290,8 @@ export function ChatSidebar() {
     getScrollElement: () => scrollRef.current,
     estimateSize: () => 56,
     getItemKey: (index) => items[index]?.id ?? index,
+    // Room above the first message for its toolbar.
+    paddingStart: 16,
     paddingEnd: 12,
     scrollPaddingEnd: 12,
   });

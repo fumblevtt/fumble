@@ -10,7 +10,8 @@ const labels = (before: string) => suggest(before, members, (name) => name).map(
 
 describe('suggest', () => {
   test('offers commands, then whisper names in brackets, then mentions', () => {
-    expect(labels('/')).toEqual(['/w', '/r', '/roll', '/help']);
+    expect(labels('/')).toEqual(['/w', '/me', '/r', '/roll', '/help']);
+    expect(labels('/m')).toEqual(['/me']);
     expect(labels('/ro')).toEqual(['/roll']);
     expect(labels('/help')).toEqual([]);
     expect(labels('/w ')).toEqual(['Sir Lance-a-lot', 'Game Master']);

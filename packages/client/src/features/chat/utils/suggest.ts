@@ -10,6 +10,7 @@ export type Suggestion = {
 
 export const COMMANDS = [
   { name: 'w', insert: '/w ' },
+  { name: 'me', insert: '/me ' },
   { name: 'r', insert: '/r ' },
   { name: 'roll', insert: '/roll ' },
   { name: 'help', insert: '/help' },

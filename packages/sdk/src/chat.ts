@@ -14,7 +14,12 @@ type MessageBase = {
   editedAt?: number;
 };
 
-export type TextMessage = MessageBase & { kind: 'text'; text: string };
+export type TextMessage = MessageBase & {
+  kind: 'text';
+  text: string;
+  /** Sent with /me: what the sender does, shown after their name ("Alice waves"). */
+  emote?: true;
+};
 
 /** Dice are rolled on the server, so other players can trust the result. */
 export type Roll = MessageBase & {
