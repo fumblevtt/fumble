@@ -1,4 +1,5 @@
 import { useNotes } from '@client/api/notes';
+import { useCan } from '@client/api/permissions';
 import { revealTreeRow } from '@client/components/Explorer/Explorer';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { useCharacterTrees } from '@client/features/characters/api/characters';
@@ -16,6 +17,7 @@ import {
 } from '@client/features/scenes/stores/sceneTree';
 import { useDrawerStore } from '@client/stores/drawer';
 import type { Tab } from '@client/stores/tabs';
+import { RolePermission } from '@fumblevtt/shared';
 
 export function useRevealTab() {
   const roomId = useRoomId();
@@ -23,7 +25,8 @@ export function useRevealTab() {
   const sceneTree = useSceneTreeStore();
   const notesTree = useNotesStore();
   const characterTree = useCharacterTreeStore();
-  const scenes = useSceneItems(roomId);
+  const canNavigate = useCan(roomId)(RolePermission.NavigateScenes);
+  const scenes = useSceneItems(roomId, { enabled: canNavigate });
   const { data: notes } = useNotes(roomId);
   const { data: characterTrees } = useCharacterTrees(roomId);
 
