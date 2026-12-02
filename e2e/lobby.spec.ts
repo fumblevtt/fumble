@@ -1,10 +1,23 @@
-import { type Page, api, apiJson, expect, newPage, test } from './fixtures';
-
-const DESKTOP = { width: 1400, height: 900 };
-const TABLET = { width: 768, height: 1024 };
-const MOBILE = { width: 390, height: 844 };
-
-type Locator = ReturnType<Page['locator']>;
+import {
+  type Page,
+  api,
+  apiJson,
+  createAccountRoom as createRoom,
+  expect,
+  newPage,
+  registerAccount,
+  test,
+  unique,
+} from './fixtures';
+import {
+  DEVICES,
+  MOBILE,
+  box,
+  expectNoHorizontalOverflow,
+  expectNoOverlap,
+  expectTextFits,
+  expectWithinViewport,
+} from './layout';
 
 const MODULES = ['Combat tracker', 'Weather and seasons', 'Handouts with a very long title'].map(
   (title, index) => ({
@@ -15,42 +28,12 @@ const MODULES = ['Combat tracker', 'Weather and seasons', 'Handouts with a very 
   }),
 );
 
-type Room = { id: string; name: string };
-
 const inDays = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
-const unique = (name: string) => `${name} ${crypto.randomUUID().slice(0, 8)}`;
 const card = (page: Page, name: string) => page.getByRole('group', { name: `Open ${name}` });
 const filter = (page: Page, name: string) =>
   page
     .getByRole('navigation', { name: 'Rooms' })
     .getByRole('button', { name: new RegExp(`^${name}`) });
-
-async function registerAccount(page: Page, name = 'Tester') {
-  await page.goto('/login');
-  const password = 'a-long-password';
-  const { status } = await api(page, 'POST', '/api/auth/register', {
-    name,
-    email: `${crypto.randomUUID()}@example.com`,
-    password,
-    confirmPassword: password,
-  });
-  expect(status).toBe(201);
-}
-
-async function createRoom(page: Page, name: string, nextGameAt?: string) {
-  expect((await api(page, 'POST', '/api/account/rooms', { name })).status).toBe(201);
-  const rooms = await apiJson<Room[]>(page, 'GET', '/api/account/rooms');
-  const room = rooms.find((candidate) => candidate.name === name);
-  if (!room) throw new Error(`room ${name} missing`);
-  if (nextGameAt) {
-    const { status } = await api(page, 'PATCH', `/api/account/rooms/${room.id}`, {
-      name,
-      nextGameAt,
-    });
-    expect(status).toBe(204);
-  }
-  return room;
-}
 
 async function joinOthersRoom(page: Page, ownerPage: Page, name: string) {
   const room = await createRoom(ownerPage, name);
@@ -59,85 +42,12 @@ async function joinOthersRoom(page: Page, ownerPage: Page, name: string) {
   return room;
 }
 
-async function expectNoHorizontalOverflow(page: Page) {
-  const overflow = await page.evaluate(() => {
-    const scrollsSideways = (element: Element) => {
-      const { overflowX } = getComputedStyle(element);
-      return (
-        (overflowX === 'auto' || overflowX === 'scroll') &&
-        element.scrollWidth > element.clientWidth + 1
-      );
-    };
-    return {
-      page: document.documentElement.scrollWidth - window.innerWidth,
-      elements: [...document.querySelectorAll('body *')]
-        .filter(scrollsSideways)
-        .map((element) => `${element.tagName}.${String(element.className).split(' ')[0]}`),
-    };
-  });
-  expect(overflow.page, 'the page scrolls sideways').toBeLessThanOrEqual(0);
-  expect(overflow.elements, 'these scroll sideways').toEqual([]);
-}
-
-async function box(locator: Locator) {
-  const found = await locator.boundingBox();
-  if (!found) throw new Error(`${locator.toString()} is not visible`);
-  return found;
-}
-
-async function expectNoOverlap(locators: Locator[]) {
-  const boxes = await Promise.all(locators.map(box));
-  boxes.forEach((a, i) =>
-    boxes.slice(i + 1).forEach((b, j) => {
-      const apart =
-        a.x + a.width <= b.x ||
-        b.x + b.width <= a.x ||
-        a.y + a.height <= b.y ||
-        b.y + b.height <= a.y;
-      expect(apart, `${String(locators[i])} overlaps ${String(locators[i + j + 1])}`).toBe(true);
-    }),
-  );
-}
-
-/** The field's value, or its placeholder when empty, is not cut off. */
-async function expectTextFits(locator: Locator) {
-  const { text, needed, available } = await locator.evaluate((element) => {
-    const style = getComputedStyle(element);
-    const text =
-      element instanceof HTMLInputElement
-        ? element.value || element.placeholder
-        : (element.textContent ?? '');
-    const context = document.createElement('canvas').getContext('2d');
-    if (!context) throw new Error('no canvas');
-    context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-    return {
-      text,
-      needed: context.measureText(text).width,
-      available:
-        element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
-    };
-  });
-  expect(needed, `"${text}" fits in ${locator.toString()}`).toBeLessThanOrEqual(available);
-}
-
-async function expectWithinViewport(page: Page, locator: Locator) {
-  const box = await locator.boundingBox();
-  const viewport = page.viewportSize();
-  if (!box || !viewport) throw new Error('not visible');
-  expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1);
-}
-
 async function openRoomMenu(page: Page, name: string, item: string) {
   await page.getByRole('button', { name: `More options for ${name}` }).click();
   await page.getByRole('menuitem', { name: item }).click();
 }
 
-for (const [device, viewport] of [
-  ['desktop', DESKTOP],
-  ['tablet', TABLET],
-  ['mobile', MOBILE],
-] as const) {
+for (const [device, viewport] of DEVICES) {
   test.describe(`lobby on ${device}`, () => {
     test.use({ viewport });
 

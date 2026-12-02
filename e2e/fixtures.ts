@@ -258,3 +258,32 @@ export const boardElements = (page: Page) =>
   page.evaluate(() =>
     (window as unknown as BoardWindow).__fumbleBoard.elements.query({ includeHidden: true }),
   );
+
+export const unique = (name: string) => `${name} ${crypto.randomUUID().slice(0, 8)}`;
+
+export async function registerAccount(page: Page, name = 'Tester') {
+  await page.goto('/login');
+  const password = 'a-long-password';
+  const { status } = await api(page, 'POST', '/api/auth/register', {
+    name,
+    email: `${crypto.randomUUID()}@example.com`,
+    password,
+    confirmPassword: password,
+  });
+  expect(status).toBe(201);
+}
+
+export async function createAccountRoom(page: Page, name: string, nextGameAt?: string) {
+  expect((await api(page, 'POST', '/api/account/rooms', { name })).status).toBe(201);
+  const rooms = await apiJson<{ id: string; name: string }[]>(page, 'GET', '/api/account/rooms');
+  const room = rooms.find((candidate) => candidate.name === name);
+  if (!room) throw new Error(`room ${name} missing`);
+  if (nextGameAt) {
+    const { status } = await api(page, 'PATCH', `/api/account/rooms/${room.id}`, {
+      name,
+      nextGameAt,
+    });
+    expect(status).toBe(204);
+  }
+  return room;
+}

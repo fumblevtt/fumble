@@ -11,6 +11,11 @@ function getRoomIdFromRequest(input: URL | RequestInfo): string | undefined {
   return pathname.match(/^\/api\/rooms\/([^/]+)/)?.[1];
 }
 
+function isJoinRequest(input: URL | RequestInfo) {
+  const href = input instanceof Request ? input.url : input;
+  return /^\/api\/rooms\/[^/]+\/join$/.test(new URL(href, window.location.origin).pathname);
+}
+
 export async function refreshPlayerSession(roomId: string): Promise<boolean> {
   const response = await fetch(`${window.location.origin}/api/rooms/${roomId}/refreshToken`, {
     method: 'POST',
@@ -24,8 +29,9 @@ export const playerClient = treaty<WebAPI>(window.location.origin, {
     const response = await fetcher(input, init);
     if (response.status !== 401) return response;
 
+    // A join answers a wrong password with 401: refreshing a session would only send it again.
     const roomId = getRoomIdFromRequest(input);
-    if (!roomId) return response;
+    if (!roomId || isJoinRequest(input)) return response;
 
     const refreshed = (await refreshPlayerSession(roomId)) || (await refreshAccountSession());
     if (!refreshed) return response;

@@ -4,25 +4,18 @@ import { playerClient } from '@client/api/clients/player';
 import { useAccountProfile } from '@client/api/account/useProfile';
 import { useRoom } from '@client/api/room/useRoom';
 import { roomUsersQueryOptions } from '@client/api/room/useRoomUsers';
-import { RouterBreadcrumbButton } from '@client/components/router/RouterLink';
 import {
   AvatarGroup,
   AvatarGroupItem,
   Body1,
-  Breadcrumb,
-  BreadcrumbButton,
-  BreadcrumbDivider,
-  BreadcrumbItem,
   Button,
   Caption1Strong,
-  FluentProvider,
   mergeClasses,
   partitionAvatarGroupItems,
   SearchBox,
   Spinner,
   Subtitle1,
   Title1,
-  webDarkTheme,
 } from '@fluentui/react-components';
 import { CalendarLtr16Regular } from '@fluentui/react-icons';
 import { isRoomAdmin } from '@fumblevtt/shared';
@@ -176,32 +169,8 @@ export function RoomJoin({ roomId }: RoomJoinProps) {
   );
 
   return (
-    <FluentProvider
-      theme={webDarkTheme}
-      className={mergeClasses(classes.page, classes.stagePage)}
-    >
-      <AppHeader>
-        {room && (
-          <Breadcrumb aria-label={t('join.breadcrumb')}>
-            {me && (
-              <>
-                <BreadcrumbItem>
-                  <RouterBreadcrumbButton to="/">{t('join.rooms')}</RouterBreadcrumbButton>
-                </BreadcrumbItem>
-                <BreadcrumbDivider />
-              </>
-            )}
-            <BreadcrumbItem>
-              <BreadcrumbButton
-                current
-                className={classes.breadcrumbCurrent}
-              >
-                <span className={classes.truncate}>{room.name}</span>
-              </BreadcrumbButton>
-            </BreadcrumbItem>
-          </Breadcrumb>
-        )}
-      </AppHeader>
+    <div className={mergeClasses(classes.page, classes.stagePage)}>
+      <AppHeader />
 
       <main className={classes.main}>
         {room?.image && (
@@ -384,6 +353,6 @@ export function RoomJoin({ roomId }: RoomJoinProps) {
           </div>
         )}
       </main>
-    </FluentProvider>
+    </div>
   );
 }

@@ -1,6 +1,6 @@
-import { Button, Caption1, Input } from '@fluentui/react-components';
+import { Button, Caption1, Input, Spinner } from '@fluentui/react-components';
 import type { PlayerDTO } from '@server/modules/player/model';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRoomJoinStyles } from './RoomJoin.styles';
 
@@ -18,6 +18,7 @@ export function JoinPasswordInline({ user, roomName, onJoin, onCancel }: JoinPas
   const [error, setError] = useState<string | null>(null);
   const [isJoining, setIsJoining] = useState(false);
   const errorId = useId();
+  const input = useRef<HTMLInputElement>(null);
 
   return (
     <form
@@ -37,6 +38,9 @@ export function JoinPasswordInline({ user, roomName, onJoin, onCancel }: JoinPas
         } catch (joinError) {
           setError(joinError instanceof Error ? joinError.message : t('join.error.failed'));
           setIsJoining(false);
+          // Ready for the next try, without deleting a wrong password character by character.
+          setPassword('');
+          input.current?.focus();
         }
       }}
     >
@@ -51,47 +55,57 @@ export function JoinPasswordInline({ user, roomName, onJoin, onCancel }: JoinPas
         aria-hidden
       />
       <div className={classes.inlinePasswordRow}>
-        <Input
-          name="password"
-          className={classes.inlinePasswordInput}
-          appearance="filled-darker"
-          size="large"
-          type="password"
-          autoFocus
-          autoComplete="current-password"
-          placeholder={t('join.passwordFor', { name: user.name })}
-          aria-label={t('join.passwordFor', { name: user.name })}
-          aria-describedby={error ? errorId : undefined}
-          value={password}
-          onChange={(_event, data) => setPassword(data.value)}
-        />
+        <div className={classes.inlinePasswordField}>
+          <Input
+            ref={input}
+            name="password"
+            className={classes.inlinePasswordInput}
+            appearance="filled-darker"
+            size="large"
+            type="password"
+            autoFocus
+            autoComplete="current-password"
+            placeholder={t('join.passwordFor', { name: user.name })}
+            aria-label={t('join.passwordFor', { name: user.name })}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={errorId}
+            value={password}
+            onChange={(_event, data) => {
+              setPassword(data.value);
+              setError(null);
+            }}
+          />
+          {/* Always rendered, so a message neither moves the layout nor misses the live region. */}
+          <Caption1
+            id={errorId}
+            role="alert"
+            className={classes.inlinePasswordError}
+          >
+            {error}
+          </Caption1>
+        </div>
         <Button
           type="submit"
           appearance="primary"
           size="large"
           shape="circular"
+          // The label stays: a changing width would shift the row while joining.
+          icon={isJoining ? <Spinner size="tiny" /> : undefined}
+          aria-label={isJoining ? t('join.passwordDialog.joining') : undefined}
           disabled={!password || isJoining}
         >
-          {isJoining ? t('join.passwordDialog.joining') : t('join.passwordDialog.join')}
+          {t('join.passwordDialog.join')}
+        </Button>
+        <Button
+          appearance="subtle"
+          size="large"
+          shape="circular"
+          disabled={isJoining}
+          onClick={onCancel}
+        >
+          {t('common.cancel')}
         </Button>
       </div>
-      {error && (
-        <Caption1
-          id={errorId}
-          role="alert"
-          className={classes.inlinePasswordError}
-        >
-          {error}
-        </Caption1>
-      )}
-      <Button
-        appearance="transparent"
-        size="small"
-        disabled={isJoining}
-        onClick={onCancel}
-      >
-        {t('common.cancel')}
-      </Button>
     </form>
   );
 }

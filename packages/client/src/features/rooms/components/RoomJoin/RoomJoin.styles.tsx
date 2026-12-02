@@ -77,14 +77,6 @@ export const useRoomJoinStyles = makeStyles({
     flexWrap: 'wrap',
     gap: tokens.spacingHorizontalM,
   },
-  breadcrumbCurrent: {
-    minWidth: 0,
-    justifyContent: 'flex-start',
-    maxWidth: '40vw',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-  },
 
   stagePage: {
     position: 'relative',
@@ -96,8 +88,16 @@ export const useRoomJoinStyles = makeStyles({
     zIndex: -1,
     backgroundPosition: 'center',
     backgroundSize: 'cover',
-    filter: 'blur(18px) brightness(0.4)',
+    filter: 'blur(18px)',
     transform: 'scale(1.1)',
+    // Tints the image toward the theme's background, so text stays readable in light and dark.
+    '::after': {
+      content: '""',
+      position: 'absolute',
+      inset: 0,
+      backgroundColor: tokens.colorNeutralBackground2,
+      opacity: 0.78,
+    },
   },
   stage: {
     boxSizing: 'border-box',
@@ -180,7 +180,7 @@ export const useRoomJoinStyles = makeStyles({
   inlinePassword: {
     position: 'relative',
     width: '100%',
-    maxWidth: '400px',
+    maxWidth: '480px',
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
@@ -190,7 +190,8 @@ export const useRoomJoinStyles = makeStyles({
   inlinePasswordRow: {
     width: '100%',
     display: 'flex',
-    alignItems: 'center',
+    // The buttons line up with the input, not with the message under it.
+    alignItems: 'flex-start',
     gap: tokens.spacingHorizontalS,
     [MOBILE]: {
       flexDirection: 'column',
@@ -208,13 +209,20 @@ export const useRoomJoinStyles = makeStyles({
     whiteSpace: 'nowrap',
     border: 0,
   },
-  inlinePasswordInput: {
+  inlinePasswordField: {
     flexGrow: 1,
+    minWidth: 0,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalXXS,
+  },
+  inlinePasswordInput: {
     minWidth: 0,
     borderRadius: tokens.borderRadiusCircular,
     ...pillFocusLine(40),
   },
   inlinePasswordError: {
+    minHeight: tokens.lineHeightBase200,
     color: tokens.colorPaletteRedForeground1,
   },
   floatingSearch: {

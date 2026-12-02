@@ -153,7 +153,7 @@ test('deleting a room on the administration page removes it from the lobby too',
   await expect(card(page, room.name)).toHaveCount(0);
 });
 
-test('leaving a room returns to its join page, and the breadcrumb to the lobby', async ({
+test('leaving a room returns to its join page, and the home link to the lobby', async ({
   page,
 }) => {
   await login(page);
@@ -162,10 +162,7 @@ test('leaving a room returns to its join page, and the breadcrumb to the lobby',
   await page.getByRole('button', { name: 'Leave room' }).click();
   await expect(page.getByRole('heading', { name: room.name, level: 1 })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Join as Game Master' })).toBeVisible();
-  await page
-    .getByRole('navigation', { name: 'Breadcrumb' })
-    .getByRole('link', { name: 'Rooms' })
-    .click();
+  await page.getByRole('link', { name: 'FumbleVTT home' }).click();
   await expect(page.getByRole('heading', { name: 'All rooms', level: 1 })).toBeVisible();
 });
 
