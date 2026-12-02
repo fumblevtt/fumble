@@ -4,6 +4,7 @@ import { t } from 'elysia';
 import { TypeCompiler } from 'elysia/type-system';
 import type { Configuration } from 'openid-client';
 import {
+  allowInsecureRequests,
   authorizationCodeGrant,
   buildAuthorizationUrl,
   calculatePKCECodeChallenge,
@@ -110,17 +111,25 @@ export function providerClient(
   };
 }
 
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/** A provider on this machine, such as a local Keycloak or the e2e tests' one, may skip TLS. */
+export const isLocalPlainIssuer = (issuer: URL) =>
+  issuer.protocol === 'http:' && LOOPBACK_HOSTS.has(issuer.hostname);
+
 export const discoveredClient = (issuer: string, settings: ClientSettings) =>
   providerClient(
-    lazyConfiguration(() =>
-      discovery(
-        new URL(issuer),
+    lazyConfiguration(() => {
+      const url = new URL(issuer);
+      return discovery(
+        url,
         settings.clientId,
         undefined,
         settings.tokenAuthMethod === 'client_secret_basic'
           ? ClientSecretBasic(settings.clientSecret)
           : ClientSecretPost(settings.clientSecret),
-      ),
-    ),
+        isLocalPlainIssuer(url) ? { execute: [allowInsecureRequests] } : undefined,
+      );
+    }),
     settings,
   );

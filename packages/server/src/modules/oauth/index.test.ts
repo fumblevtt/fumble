@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import Elysia from 'elysia';
 import type { ProviderClient } from './index';
 import { createOAuthController, providerClients } from './index';
+import { isLocalPlainIssuer } from './providers/shared';
 
 const db = getTestDatabase();
 
@@ -124,6 +125,16 @@ afterEach(() => {
 });
 
 describe('providerClients', () => {
+  test('lets only a provider on this machine skip TLS', () => {
+    const plain = (issuer: string) => isLocalPlainIssuer(new URL(issuer));
+    expect(plain('http://localhost:9000')).toBe(true);
+    expect(plain('http://127.0.0.1:9000')).toBe(true);
+    expect(plain('http://[::1]:9000')).toBe(true);
+    expect(plain('http://auth.example.test')).toBe(false);
+    expect(plain('http://localhost.example.test')).toBe(false);
+    expect(plain('https://localhost:9000')).toBe(false);
+  });
+
   test('offers a provider only with its credentials and a public URL', () => {
     const credentials = {
       GOOGLE_CLIENT_ID: 'id',

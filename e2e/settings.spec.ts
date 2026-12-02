@@ -1,4 +1,5 @@
 import {
+  api,
   apiJson,
   expect,
   gamemaster,
@@ -9,6 +10,7 @@ import {
   registerAccount,
   test,
 } from './fixtures';
+import { OIDC_USER_COOKIE, type OidcUser } from './oidc';
 
 /** The menu behind the sidebar's Settings button: room profile, preferences, account. */
 async function openSettingsMenu(page: Page) {
@@ -117,6 +119,101 @@ test('a new password needs the current one', async ({ page }) => {
   await dialog.getByLabel('Current password').fill('wrong');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog.getByText('Wrong current password.')).toBeVisible();
+});
+
+test('the account dialog opens from the room menu too', async ({ page }) => {
+  await gamemasterOn(page, 'Account');
+  await (await openSettingsMenu(page)).getByRole('menuitem', { name: 'Account…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Account' });
+  await expect(dialog.getByRole('textbox', { name: 'Name' })).toHaveValue('Admin');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
+test('the room menu leaves the room', async ({ page }) => {
+  const { roomId } = await gamemasterOn(page, 'Leave');
+  await (await openSettingsMenu(page)).getByRole('menuitem', { name: 'Leave room' }).click();
+  await expect(page).toHaveURL(new RegExp(`/room/${roomId}/join$`));
+});
+
+test('a viewer has no room profile to edit and no account in the menu', async ({ browser }) => {
+  const gm = await gamemaster(browser, 'Viewer');
+  const vera = await player(browser, gm, 'Vera', 'Viewer');
+  const menu = await openSettingsMenu(vera.page);
+  await expect(menu.getByRole('menuitem', { name: /Theme/ })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Edit room profile…' })).toHaveCount(0);
+  // Joined by invite link, without signing in: there is no account to edit.
+  await expect(menu.getByRole('menuitem', { name: 'Account…' })).toHaveCount(0);
+});
+
+test('a changed password is the one that signs in', async ({ page }) => {
+  const email = `${crypto.randomUUID()}@example.com`;
+  const oldPassword = 'a-long-password';
+  const newPassword = 'another-long-password';
+  await page.goto('/login');
+  const registered = await api(page, 'POST', '/api/auth/register', {
+    name: 'Changer',
+    email,
+    password: oldPassword,
+    confirmPassword: oldPassword,
+  });
+  expect(registered.status).toBe(201);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Changer', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Account…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Account' });
+  await dialog.getByLabel('New password').fill(newPassword);
+  await dialog.getByLabel('Confirm password').fill(newPassword);
+  await dialog.getByLabel('Current password').fill(oldPassword);
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  expect(
+    (await api(page, 'POST', '/api/auth/login', { email, password: oldPassword })).status,
+  ).toBe(401);
+  expect(
+    (await api(page, 'POST', '/api/auth/login', { email, password: newPassword })).status,
+  ).toBe(204);
+});
+
+test('an OIDC account can change its name, not its email, and keeps it', async ({
+  page,
+  context,
+}) => {
+  const id = crypto.randomUUID();
+  const user: OidcUser = { sub: id, email: `${id}@sso.example.com`, name: 'Olivia Oidc' };
+  await context.addCookies([
+    {
+      name: OIDC_USER_COOKIE,
+      value: Buffer.from(JSON.stringify(user)).toString('base64url'),
+      domain: 'localhost',
+      path: '/',
+    },
+  ]);
+  const signIn = async () => {
+    await page.goto('/login');
+    await page.getByRole('link', { name: 'Continue with E2E sign-on' }).click();
+    await expect(page).toHaveURL(/\/$/);
+  };
+
+  await signIn();
+  await page.getByRole('button', { name: 'Olivia Oidc', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Account…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Account' });
+  await expect(dialog.getByText(user.email)).toBeVisible();
+  await expect(dialog.getByRole('textbox')).toHaveCount(1);
+  await expect(dialog.getByLabel('New password')).toHaveCount(0);
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Liv');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Liv', exact: true })).toBeVisible();
+
+  // Signing in again does not bring back the provider's name.
+  await page.getByRole('button', { name: 'Liv', exact: true }).click();
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await expect(page.getByRole('button', { name: 'Liv', exact: true })).toHaveCount(0);
+  await signIn();
+  await expect(page.getByRole('button', { name: 'Liv', exact: true })).toBeVisible();
 });
 
 test('administrators see every room in the administration page', async ({ page }) => {
