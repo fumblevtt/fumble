@@ -11,3 +11,4 @@ dist-e2e/
 .build/
 
 TODO.md
+e2e/screenshots/

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Link, Toast, ToastBody, ToastTitle, ToastTrigger } from '@fluentui/react-components';
+import { Button, Toast, ToastBody, ToastTitle, ToastTrigger } from '@fluentui/react-components';
+import { Dismiss16Regular } from '@fluentui/react-icons';
 import type { useToastController } from '@fluentui/react-components';
 import i18n from '@client/lib/i18n';
 import type { ToastProps } from './ToastProvider';
@@ -38,7 +39,7 @@ export const showToast = (props: ToastProps) => {
     intent: props.intent ?? 'info',
     timeout: props.timeout ?? 3000,
     position: props.position ?? 'bottom-end',
-    dismissible: props.dismissible ?? false,
+    dismissible: props.dismissible ?? true,
   };
 
   controller.dispatchToast(
@@ -47,9 +48,17 @@ export const showToast = (props: ToastProps) => {
         media={props.media}
         action={
           toast.dismissible ? (
-            <ToastTrigger>
-              <Link>{i18n.t('toast.dismiss')}</Link>
-            </ToastTrigger>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              {props.titleAction}
+              <ToastTrigger>
+                <Button
+                  appearance="transparent"
+                  size="small"
+                  icon={<Dismiss16Regular />}
+                  aria-label={i18n.t('toast.dismiss')}
+                />
+              </ToastTrigger>
+            </span>
           ) : (
             props.titleAction
           )

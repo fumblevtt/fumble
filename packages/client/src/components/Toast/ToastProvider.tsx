@@ -8,7 +8,13 @@ import {
   useToastController,
 } from '@fluentui/react-components';
 import React, { type ReactElement, type ReactNode, useEffect } from 'react';
+import { useMediaQuery } from '@client/hooks/useMediaQuery';
 import { registerToastController, type ToasterName } from './toast.service';
+
+// On phones, the lobby and join page float a search bar at the bottom (64-72px high, with its
+// margin): toasts go above it.
+const PHONE_QUERY = '(max-width: 600px)';
+const PHONE_OFFSET = { vertical: 88 };
 
 export interface ToastProps {
   id?: string;
@@ -18,11 +24,12 @@ export interface ToastProps {
   subtitle?: string;
   /** Replaces the intent's icon, e.g. with an avatar. */
   media?: ReactElement;
-  /** Top right of the title, unless the toast is dismissible. */
+  /** Top right of the title, left of the close button. */
   titleAction?: ReactElement;
   intent?: ToastIntent;
   timeout?: number;
   position?: ToastPosition;
+  /** Shows a close button; on by default. */
   dismissible?: boolean;
   toaster?: ToasterName;
 }
@@ -33,6 +40,7 @@ export const ToastProvider: React.FC<{
 }> = ({ children, toasterProps }) => {
   const toasterId = useId('toaster');
   const controller = useToastController(toasterId);
+  const phone = useMediaQuery(PHONE_QUERY);
 
   useEffect(() => {
     registerToastController(controller);
@@ -44,6 +52,8 @@ export const ToastProvider: React.FC<{
       {children}
       <Toaster
         toasterId={toasterId}
+        pauseOnHover
+        offset={phone ? PHONE_OFFSET : undefined}
         {...toasterProps}
       />
     </>
@@ -69,6 +79,7 @@ export function BoardToaster() {
     <Toaster
       className={classes.board}
       toasterId={toasterId}
+      pauseOnHover
       inline
     />
   );

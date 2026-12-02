@@ -77,3 +77,112 @@ export async function expectWithinViewport(page: Page, locator: Locator) {
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1);
 }
+
+/**
+ * Glitches a screenshot would show, on any machine and without a reference image:
+ * - text squeezed to nothing (a column with no room left, a label cut down to "…"),
+ * - pieces of text drawn over each other in the same layer (page, dialog, menu, …),
+ * - controls hidden under a toast,
+ * - the page scrolling sideways.
+ */
+export async function expectCleanLayout(page: Page) {
+  // Dialogs scale and fade in. A toast's timer is an animation too: it runs until the toast closes.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (animation) =>
+          animation.playState !== 'running' ||
+          (animation.effect instanceof KeyframeEffect &&
+            animation.effect.target?.closest('.fui-Toast')),
+      ),
+  );
+  const problems = await page.evaluate(() => {
+    const LAYERS =
+      '[role=dialog],[role=alertdialog],[role=menu],[role=listbox],[role=tooltip],' +
+      '.fui-MenuPopover,.fui-PopoverSurface,.fui-Toast';
+    const CONTROLS =
+      'a[href],button,input,select,textarea,[role=button],[role=link],[tabindex="0"]';
+    const describe = (element: Element) => {
+      const text = (element.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 40);
+      const label = element.getAttribute('aria-label') ?? element.getAttribute('placeholder');
+      return `<${element.tagName.toLowerCase()}> "${text || label || ''}"`;
+    };
+    const visible = (element: Element) =>
+      element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    // Screen reader only text is 1 × 1 px on purpose.
+    const visuallyHidden = (rect: DOMRect) => rect.width <= 1 && rect.height <= 1;
+    const clip = (rect: DOMRect, by: DOMRect) =>
+      DOMRect.fromRect({
+        x: Math.max(rect.left, by.left),
+        y: Math.max(rect.top, by.top),
+        width: Math.max(0, Math.min(rect.right, by.right) - Math.max(rect.left, by.left)),
+        height: Math.max(0, Math.min(rect.bottom, by.bottom) - Math.max(rect.top, by.top)),
+      });
+    const clips = (element: Element) => getComputedStyle(element).overflowX !== 'visible';
+    const intersect = (a: DOMRect, b: DOMRect) => {
+      const x = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+      const y = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+      return x * y;
+    };
+    const problems: string[] = [];
+
+    // Every element that directly holds text, with the box its text is drawn in.
+    const texts: { element: Element; rect: DOMRect }[] = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const element = node.parentElement;
+      if (!element || !node.textContent?.trim() || !visible(element)) continue;
+      if (element.closest('svg,script,style,[aria-hidden=true] [aria-hidden=true]')) continue;
+      const box = element.getBoundingClientRect();
+      if (visuallyHidden(box)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const drawn = range.getBoundingClientRect();
+      // Text cut off by its own element: an ellipsis is fine, a few pixels are not.
+      const own = clips(element) ? clip(drawn, box) : drawn;
+      if (own !== drawn && drawn.width > 0 && own.width < Math.min(24, drawn.width)) {
+        problems.push(`squeezed to ${Math.round(own.width)}px: ${describe(element)}`);
+      }
+      // What shows after scroll areas and other clipping ancestors.
+      let rect = own;
+      for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+        if (clips(parent)) rect = clip(rect, parent.getBoundingClientRect());
+      }
+      if (rect.width > 0 && rect.height > 0) texts.push({ element, rect });
+    }
+
+    const layer = (element: Element) => element.closest(LAYERS) ?? document.body;
+    texts.forEach((a, i) => {
+      for (const b of texts.slice(i + 1)) {
+        if (a.element.contains(b.element) || b.element.contains(a.element)) continue;
+        if (layer(a.element) !== layer(b.element)) continue;
+        const overlap = intersect(a.rect, b.rect);
+        const smaller = Math.min(a.rect.width * a.rect.height, b.rect.width * b.rect.height);
+        // A few pixels of touching line boxes are fine; drawn over each other is not.
+        if (smaller > 0 && overlap / smaller > 0.2) {
+          problems.push(`text overlaps: ${describe(a.element)} and ${describe(b.element)}`);
+        }
+      }
+    });
+
+    const toasts = [...document.querySelectorAll('.fui-Toast')].filter(visible);
+    for (const control of document.querySelectorAll(CONTROLS)) {
+      if (!visible(control) || control.closest('.fui-Toast')) continue;
+      if (toasts.some((toast) => control.contains(toast))) continue;
+      const rect = control.getBoundingClientRect();
+      if (visuallyHidden(rect)) continue;
+      for (const toast of toasts) {
+        if (intersect(rect, toast.getBoundingClientRect()) > 0) {
+          problems.push(`a toast covers ${describe(control)}`);
+        }
+      }
+    }
+
+    if (document.documentElement.scrollWidth > window.innerWidth) {
+      problems.push('the page scrolls sideways');
+    }
+    return [...new Set(problems)];
+  });
+  expect(problems, 'layout glitches').toEqual([]);
+}

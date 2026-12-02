@@ -1,10 +1,14 @@
 import { createFocusOutlineStyle, makeStyles, tokens } from '@fluentui/react-components';
 
 const COLUMNS = '96px minmax(0, 1fr) 200px 160px 40px';
-const MOBILE = '@media (max-width: 600px)';
+// By the list's own width, not the screen's: next to the sidebar on a tablet, the table's fixed
+// columns leave no room for the name.
+const COMPACT = '@container room-list (max-width: 640px)';
 
 export const useRoomListStyles = makeStyles({
   list: {
+    containerName: 'room-list',
+    containerType: 'inline-size',
     display: 'flex',
     flexDirection: 'column',
     backgroundColor: tokens.colorNeutralBackground1,
@@ -20,7 +24,7 @@ export const useRoomListStyles = makeStyles({
     padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalL}`,
     borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
     color: tokens.colorNeutralForeground3,
-    [MOBILE]: {
+    [COMPACT]: {
       display: 'none',
     },
   },
@@ -37,7 +41,7 @@ export const useRoomListStyles = makeStyles({
     ':hover': {
       backgroundColor: tokens.colorNeutralBackground1Hover,
     },
-    [MOBILE]: {
+    [COMPACT]: {
       gridTemplateColumns: '88px minmax(0, 1fr) 40px',
       padding: tokens.spacingHorizontalS,
     },
@@ -70,7 +74,7 @@ export const useRoomListStyles = makeStyles({
   mobileMeta: {
     display: 'none',
     color: tokens.colorNeutralForeground3,
-    [MOBILE]: {
+    [COMPACT]: {
       display: 'block',
     },
   },
@@ -79,7 +83,7 @@ export const useRoomListStyles = makeStyles({
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
-    [MOBILE]: {
+    [COMPACT]: {
       display: 'none',
     },
   },
