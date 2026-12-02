@@ -1,5 +1,6 @@
 import { usePlayerProfile } from '@client/api/player/useProfile';
 import { useRoomUsers } from '@client/api/room/useRoomUsers';
+import { RoomUserMenu } from '@client/features/user-settings/components/RoomUserMenu';
 import { useUserSettings } from '@client/features/user-settings/components/UserSettings';
 import { userAvatarProps } from '@client/utils/userAppearance';
 import { fullName } from '@fumblevtt/shared';
@@ -31,7 +32,21 @@ export function RenderTopRightUI({ roomId }: { roomId: string }) {
             key={player.id}
             className="flex"
           >
-            {userSettings.canEdit(player) ? (
+            {player.id === me?.id ? (
+              <RoomUserMenu positioning="below-end">
+                <Tooltip
+                  content={name}
+                  relationship="label"
+                >
+                  <button
+                    type="button"
+                    className="flex cursor-pointer rounded-full border-0 bg-transparent p-0"
+                  >
+                    {avatar}
+                  </button>
+                </Tooltip>
+              </RoomUserMenu>
+            ) : userSettings.canEdit(player) ? (
               <Tooltip
                 content={name}
                 relationship="label"

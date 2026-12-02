@@ -19,9 +19,16 @@ const sessionCookies = t.Cookie({
 
 export const AuthController = new Elysia()
   .use(AccountAuthMiddleware)
-  .get('/auth/me', ({ profile }) => AccountService.getOrFail(profile.userId), {
-    requireAccount: true,
-  })
+  .get(
+    '/auth/me',
+    ({ profile }) => ({
+      ...AccountService.getOrFail(profile.userId),
+      hasPassword: AccountService.hasPassword(profile.userId),
+    }),
+    {
+      requireAccount: true,
+    },
+  )
   .patch(
     '/auth/me',
     async ({ profile, body }) => {

@@ -1,12 +1,10 @@
 import { useCan } from '@client/api/permissions';
 import { usePlayerLogout } from '@client/api/player/useLogout';
-import { usePlayerProfile } from '@client/api/player/useProfile';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { AudioOutputButton } from '@client/features/audio/components/AudioOutputButton';
 import { DrawerPanelSidebar } from '@client/features/board/components/SideDrawer';
 import { RoomManagement } from '@client/features/room-management/components/RoomManagement';
-import { useUserSettings } from '@client/features/user-settings/components/UserSettings';
-import { useUserSettingsState } from '@client/features/user-settings/stores/userSettings';
+import { RoomUserMenu } from '@client/features/user-settings/components/RoomUserMenu';
 import { RolePermission } from '@fumblevtt/shared';
 import {
   Button,
@@ -23,6 +21,7 @@ import {
   SettingsRegular,
   SignOutRegular,
 } from '@fluentui/react-icons';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const useStyles = makeStyles({
@@ -45,9 +44,7 @@ export function BoardSidebar() {
   const classes = useStyles();
   const { t } = useTranslation();
   const roomId = useRoomId();
-  const { data: user } = usePlayerProfile(roomId);
-  const userSettings = useUserSettings();
-  const ownSettingsOpen = useUserSettingsState((state) => !!user && state.userId === user.id);
+  const [menuOpen, setMenuOpen] = useState(false);
   const can = useCan(roomId);
   const logout = usePlayerLogout(roomId);
 
@@ -80,7 +77,10 @@ export function BoardSidebar() {
           </RoomManagement>
         )}
         <AudioOutputButton />
-        {user && userSettings.canEdit(user) && (
+        <RoomUserMenu
+          positioning="after-bottom"
+          onOpenChange={setMenuOpen}
+        >
           <Tooltip
             withArrow
             content={t('settings.open')}
@@ -88,15 +88,14 @@ export function BoardSidebar() {
             positioning="after"
           >
             <ToggleButton
-              icon={ownSettingsOpen ? <SettingsFilled /> : <SettingsRegular />}
-              checked={ownSettingsOpen}
+              icon={menuOpen ? <SettingsFilled /> : <SettingsRegular />}
+              checked={menuOpen}
               appearance="subtle"
               shape="square"
               size="large"
-              onClick={() => userSettings.open(user.id)}
             />
           </Tooltip>
-        )}
+        </RoomUserMenu>
         <Tooltip
           withArrow
           content={t('board.sidebar.leaveRoom')}

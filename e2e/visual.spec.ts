@@ -281,6 +281,18 @@ for (const [device, viewport] of DEVICES) {
         await page.getByRole('menuitem', { name: /^Theme/ }).click();
         await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toBeVisible();
         await shot(page, 'account-menu-theme');
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('Escape');
+
+        await page.getByRole('banner').getByRole('button', { name: 'Tester' }).click();
+        await page.getByRole('menuitem', { name: 'Account…' }).click();
+        const account = page.getByRole('dialog', { name: 'Account' });
+        await account.getByLabel('New password').fill('another-long-password');
+        await account.getByLabel('Confirm password').fill('another-long-password');
+        await account.getByRole('button', { name: 'Save' }).click();
+        await expect(account.getByText('Please enter your current password.')).toBeVisible();
+        await shot(page, 'account-dialog');
+        await account.getByRole('button', { name: 'Cancel' }).click();
       });
 
       test('room menu, its dialogs and toast', async ({ page, context }) => {

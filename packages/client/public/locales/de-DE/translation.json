@@ -489,7 +489,6 @@
   "settings.timeFormat.12h": "12 Stunden",
   "settings.timeFormat.24h": "24 Stunden",
   "settings.timeFormat.label": "Zeitformat",
-  "settings.title": "Einstellungen",
   "tabs.board": "Spielfeld",
   "tabs.close": "{{name}} schließen",
   "tabs.label": "Offene Szenen und Notizen",
@@ -600,5 +599,15 @@
   "notes.attachments.orphans.title_one": "Unbenutztes Bild ebenfalls löschen?",
   "notes.attachments.orphans.title_other": "{{count}} unbenutzte Bilder ebenfalls löschen?",
   "notes.item.deleteDialog.embeddedBy_one": "Es ist noch in dieser Notiz eingebettet:",
-  "notes.item.deleteDialog.embeddedBy_other": "Es ist noch in diesen {{count}} Notizen eingebettet:"
+  "notes.item.deleteDialog.embeddedBy_other": "Es ist noch in diesen {{count}} Notizen eingebettet:",
+  "account.currentPassword": "Aktuelles Passwort",
+  "account.currentPasswordRequired": "Bitte gib dein aktuelles Passwort ein.",
+  "account.edit": "Konto…",
+  "account.name": "Name",
+  "account.newPassword": "Neues Passwort",
+  "account.saveFailed": "Das Konto konnte nicht gespeichert werden.",
+  "account.title": "Konto",
+  "account.wrongPassword": "Falsches aktuelles Passwort.",
+  "settings.roomProfile.edit": "Raumprofil bearbeiten…",
+  "settings.roomProfile.title": "Raumprofil"
 }

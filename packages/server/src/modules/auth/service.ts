@@ -37,6 +37,11 @@ export abstract class AccountService {
     return account;
   }
 
+  /** Accounts made by signing in with a provider have no password anyone knows. */
+  static hasPassword(id: string) {
+    return !db.query(`SELECT 1 FROM account_identity WHERE account_id = $id`).get({ $id: id });
+  }
+
   static async create({ name, email, password, confirmPassword }: AccountCreateModel) {
     if (password !== confirmPassword) throw new PasswordMismatchError();
     const user = this.insert({ name, email, passwordHash: await Bun.password.hash(password) });

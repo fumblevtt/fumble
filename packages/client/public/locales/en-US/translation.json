@@ -489,7 +489,6 @@
   "settings.timeFormat.12h": "12-hour",
   "settings.timeFormat.24h": "24-hour",
   "settings.timeFormat.label": "Time format",
-  "settings.title": "Settings",
   "tabs.board": "Board",
   "tabs.close": "Close {{name}}",
   "tabs.label": "Open scenes and notes",
@@ -600,5 +599,15 @@
   "notes.attachments.orphans.title_one": "Also delete the unused image?",
   "notes.attachments.orphans.title_other": "Also delete {{count}} unused images?",
   "notes.item.deleteDialog.embeddedBy_one": "It is still embedded in this note:",
-  "notes.item.deleteDialog.embeddedBy_other": "It is still embedded in these {{count}} notes:"
+  "notes.item.deleteDialog.embeddedBy_other": "It is still embedded in these {{count}} notes:",
+  "account.currentPassword": "Current password",
+  "account.currentPasswordRequired": "Please enter your current password.",
+  "account.edit": "Account…",
+  "account.name": "Name",
+  "account.newPassword": "New password",
+  "account.saveFailed": "Could not save your account.",
+  "account.title": "Account",
+  "account.wrongPassword": "Wrong current password.",
+  "settings.roomProfile.edit": "Edit room profile…",
+  "settings.roomProfile.title": "Room profile"
 }

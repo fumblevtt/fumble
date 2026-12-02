@@ -358,6 +358,20 @@ describe('OAuthController', () => {
     );
   });
 
+  test('the account has no password and keeps a name its owner changed', async () => {
+    const claims = googleClaims();
+    await signIn('google', claims);
+    const account = db
+      .query<{ id: string }, [string]>(`SELECT id FROM accounts WHERE email = ?`)
+      .get(claims.email);
+    const id = account?.id ?? '';
+    expect(AccountService.hasPassword(id)).toBe(false);
+
+    await AccountService.update(id, { name: 'Gina' });
+    await signIn('google', claims);
+    expect(AccountService.get(id)?.name).toBe('Gina');
+  });
+
   test('refuses a state that does not match the cookie', async () => {
     idTokenClaims = googleClaims();
     const { cookie } = await startFlow('google');
