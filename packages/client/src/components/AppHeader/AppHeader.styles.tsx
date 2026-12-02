@@ -64,9 +64,78 @@ export const useAppHeaderStyles = makeStyles({
     gap: tokens.spacingHorizontalXS,
     flexShrink: 0,
   },
-  accountName: {
+  pill: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalS,
+    maxWidth: '200px',
+    minWidth: 0,
+    height: '32px',
+    padding: `0 0 0 ${tokens.spacingHorizontalM}`,
+    border: 'none',
+    borderRadius: tokens.borderRadiusCircular,
+    backgroundColor: tokens.colorSubtleBackground,
+    color: tokens.colorNeutralForeground1,
+    fontFamily: tokens.fontFamilyBase,
+    fontSize: tokens.fontSizeBase300,
+    cursor: 'pointer',
+    ':hover': {
+      backgroundColor: tokens.colorSubtleBackgroundHover,
+    },
+    ':active': {
+      backgroundColor: tokens.colorSubtleBackgroundPressed,
+    },
+    ':focus-visible': {
+      outline: `${tokens.strokeWidthThick} solid ${tokens.colorStrokeFocus2}`,
+    },
+    '@media (max-width: 600px)': {
+      padding: 0,
+    },
+  },
+  pillName: {
+    minWidth: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
     '@media (max-width: 600px)': {
       display: 'none',
     },
+  },
+  pillAvatar: {
+    flexShrink: 0,
+  },
+  card: {
+    width: '320px',
+    maxWidth: 'calc(100vw - 16px)',
+    boxSizing: 'border-box',
+    padding: tokens.spacingVerticalS,
+  },
+  cardTop: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalS}`,
+  },
+  cardInstance: {
+    fontWeight: tokens.fontWeightSemibold,
+  },
+  identity: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalM,
+    padding: `${tokens.spacingVerticalM} ${tokens.spacingHorizontalS}`,
+  },
+  identityText: {
+    display: 'flex',
+    flexDirection: 'column',
+    minWidth: 0,
+  },
+  truncate: {
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+  role: {
+    color: tokens.colorNeutralForeground3,
   },
 });

@@ -45,13 +45,16 @@ test('the dark theme applies to the whole page', async ({ page }) => {
   await expect.poll(background).toBeLessThan(80);
 });
 
-test('preferences on the settings page survive a reload', async ({ page }) => {
+test('preferences in the header menu survive a reload', async ({ page }) => {
   await login(page);
-  await page.goto('/settings');
-  await page.getByRole('combobox', { name: 'Time format' }).click();
-  await page.getByRole('option', { name: '12-hour' }).click();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Admin', exact: true }).click();
+  await page.getByRole('menuitem', { name: /Time format/ }).click();
+  await page.getByRole('menuitemradio', { name: '12-hour' }).click();
   await page.reload();
-  await expect(page.getByRole('combobox', { name: 'Time format' })).toHaveText(/12-hour/);
+  await page.getByRole('button', { name: 'Admin', exact: true }).click();
+  await page.getByRole('menuitem', { name: /Time format/ }).click();
+  await expect(page.getByRole('menuitemradio', { name: '12-hour' })).toBeChecked();
 });
 
 test('administrators see every room in the administration page', async ({ page }) => {

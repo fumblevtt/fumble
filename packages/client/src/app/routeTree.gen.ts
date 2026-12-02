@@ -13,7 +13,6 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RegisterRouteImport } from './routes/register'
-import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as RoomIdRouteImport } from './routes/room/$id'
 import { Route as STokenRouteImport } from './routes/s.$token'
@@ -42,11 +41,6 @@ const LoginRoute = LoginRouteImport.update({
 const RegisterRoute = RegisterRouteImport.update({
   id: '/register',
   path: '/register',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SettingsRoute = SettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SetupRoute = SetupRouteImport.update({
@@ -102,7 +96,6 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
-  '/settings': typeof SettingsRoute
   '/setup': typeof SetupRoute
   '/room/$id': typeof RoomIdRouteWithChildren
   '/s/$token': typeof STokenRoute
@@ -118,7 +111,6 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
-  '/settings': typeof SettingsRoute
   '/setup': typeof SetupRoute
   '/s/$token': typeof STokenRoute
   '/room/$id/join': typeof RoomIdJoinRoute
@@ -134,7 +126,6 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
-  '/settings': typeof SettingsRoute
   '/setup': typeof SetupRoute
   '/room/$id': typeof RoomIdRouteWithChildren
   '/s/$token': typeof STokenRoute
@@ -152,7 +143,6 @@ export interface FileRouteTypes {
     | '/admin'
     | '/login'
     | '/register'
-    | '/settings'
     | '/setup'
     | '/room/$id'
     | '/s/$token'
@@ -168,7 +158,6 @@ export interface FileRouteTypes {
     | '/admin'
     | '/login'
     | '/register'
-    | '/settings'
     | '/setup'
     | '/s/$token'
     | '/room/$id/join'
@@ -183,7 +172,6 @@ export interface FileRouteTypes {
     | '/admin'
     | '/login'
     | '/register'
-    | '/settings'
     | '/setup'
     | '/room/$id'
     | '/s/$token'
@@ -200,7 +188,6 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   LoginRoute: typeof LoginRoute
   RegisterRoute: typeof RegisterRoute
-  SettingsRoute: typeof SettingsRoute
   SetupRoute: typeof SetupRoute
   RoomIdRoute: typeof RoomIdRouteWithChildren
   STokenRoute: typeof STokenRoute
@@ -234,13 +221,6 @@ declare module '@tanstack/react-router' {
       path: '/register'
       fullPath: '/register'
       preLoaderRoute: typeof RegisterRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/settings': {
-      id: '/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/setup': {
@@ -335,7 +315,6 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   LoginRoute: LoginRoute,
   RegisterRoute: RegisterRoute,
-  SettingsRoute: SettingsRoute,
   SetupRoute: SetupRoute,
   RoomIdRoute: RoomIdRouteWithChildren,
   STokenRoute: STokenRoute,

@@ -52,12 +52,10 @@ test('refuses mismatched passwords on registration', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Create account' })).toBeDisabled();
 });
 
-test('welcomes visitors and sends them to log in for private pages', async ({ page }) => {
+test('welcomes visitors and sends them to log in', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Fumble virtual tabletop' })).toBeVisible();
   await page.getByRole('main').getByRole('button', { name: 'Log in' }).click();
-  await expect(page).toHaveURL(/\/login/);
-  await page.goto('/settings');
   await expect(page).toHaveURL(/\/login/);
 });
 
@@ -71,6 +69,6 @@ test('logs out and back into the welcome page', async ({ page }) => {
   expect((await api(page, 'POST', '/api/auth/login', ADMIN)).status).toBe(204);
   await page.goto('/');
   await page.getByRole('button', { name: 'Admin' }).click();
-  await page.getByRole('menuitem', { name: /log out/i }).click();
+  await page.getByRole('button', { name: /log out/i }).click();
   await expect(page.getByRole('heading', { name: 'Fumble virtual tabletop' })).toBeVisible();
 });
