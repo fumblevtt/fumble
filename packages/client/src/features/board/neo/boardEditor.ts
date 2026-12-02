@@ -79,6 +79,8 @@ export function createBoardEditor(roomId: string, document: DocumentSnapshot): B
 export function applyBoardActor(editor: BoardEditor, actor: BoardActor) {
   const admin = isRoomAdmin(actor.role);
   editor.permissions.setActor(boardActorJson(actor));
+  // Create data wins over what a create passes, so gamemasters get none: they place tokens for
+  // players. What they make without an owner belongs to the main gamemaster (see OwnerProperties).
   editor.elements.setCreateData(admin ? undefined : { [OWNER_KEY]: actor.userId });
   for (const tool of editor.tools.list()) {
     const available =

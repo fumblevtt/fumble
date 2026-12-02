@@ -297,3 +297,40 @@ test('the viewport survives a reload', async ({ browser }) => {
   await openBoard(gm.page, gm.roomId);
   await expect.poll(viewport).toEqual(before);
 });
+
+test('the owner tops the properties, and an element without one is the main gamemaster’s', async ({
+  browser,
+}) => {
+  const gm = await gamemaster(browser, 'Owner');
+  const alice = await player(browser, gm, 'Alice');
+  // Made before every element had an owner.
+  const token = await createToken(gm, '', 'token');
+  await gm.page.evaluate((id) => {
+    const editor = (window as unknown as BoardWindow).__fumbleBoard;
+    editor.elements.update(id, { data: {} });
+  }, token);
+  const at = await screenOf(gm.page, token);
+  await gm.page.mouse.click(at.x, at.y);
+
+  const panel = gm.page.getByTestId('properties-panel');
+  const owner = panel.getByRole('radiogroup', { name: 'Owner' });
+  await expect(owner.getByRole('radio', { checked: true })).toHaveAccessibleName(/Game Master/);
+  await expect(panel.locator('h3').first()).toHaveText('Owner');
+
+  // One click: every user is listed.
+  await owner.getByRole('radio', { name: /Alice/ }).click();
+  await expect(owner.getByRole('radio', { checked: true })).toHaveAccessibleName(/Alice/);
+  await expect
+    .poll(() =>
+      gm.page.evaluate(
+        (id) =>
+          (window as unknown as BoardWindow).__fumbleBoard.elements.get(id)?.data?.['fumble.owner'],
+        token,
+      ),
+    )
+    .toBe(alice.userId);
+
+  // Arrow keys move the ownership along, as in any radio group.
+  await owner.getByRole('radio', { checked: true }).press('ArrowUp');
+  await expect(owner.getByRole('radio', { checked: true })).toHaveAccessibleName(/Game Master/);
+});

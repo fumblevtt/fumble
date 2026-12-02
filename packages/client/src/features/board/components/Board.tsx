@@ -39,7 +39,10 @@ export const elementLink = (roomId: string, sceneId: string, elementId: string) 
 
 function createBoardRegistry() {
   const registry = createUiRegistry();
-  for (const type of OWNED_TYPES) registry.propertyEditors.register(type, OwnerProperties);
+  // On top: who an element belongs to decides what players may do with it.
+  for (const type of OWNED_TYPES) {
+    registry.propertyEditors.register(type, OwnerProperties, { placement: 'start' });
+  }
   registry.icons.register('token', ({ size }) => <PersonCircleRegular fontSize={size} />);
   return registry;
 }
