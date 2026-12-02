@@ -1,24 +1,53 @@
+import { cropImageStyle } from '@client/utils/crop';
+import { TOKEN_SIZE, userAvatarProps } from '@client/utils/userAppearance';
 import type { ImageCrop } from '@fumblevtt/shared';
-import { makeStyles, tokens } from '@fluentui/react-components';
-import { ImageCropPreview, ImageCropZoom } from './ImageCropEditor';
-import { ImagePickerActions } from './ImagePickerActions';
+import { Avatar, Caption1, makeStyles, tokens } from '@fluentui/react-components';
+import { useTranslation } from 'react-i18next';
+import { ImageCropField } from './ImageCropField';
+
+const RESULT_SIZE = 56;
+const EMPTY_SIZE = 160;
 
 const useStyles = makeStyles({
   root: {
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
-    gap: tokens.spacingVerticalM,
-    width: '200px',
+    gap: tokens.spacingVerticalS,
+    width: '240px',
+    maxWidth: '100%',
   },
+  result: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalS,
+    alignSelf: 'flex-start',
+  },
+  // The cropped picture as it shows: round, in its ring.
+  ring: {
+    position: 'relative',
+    flexShrink: 0,
+    boxSizing: 'border-box',
+    overflow: 'hidden',
+    borderRadius: tokens.borderRadiusCircular,
+  },
+  image: {
+    position: 'absolute',
+    maxWidth: 'none',
+    maxHeight: 'none',
+    objectFit: 'cover',
+  },
+  muted: { color: tokens.colorNeutralForeground3 },
+  initials: { fontSize: '56px' },
 });
 
+/** A round picture: a user's avatar or a token. Without one, the initials show in its place. */
 export function PortraitEditor({
   image,
   crop,
   name,
   ringColor,
-  ringWidth,
+  ringWidth = 0,
   disabled = false,
   onCropChange,
   onPick,
@@ -35,30 +64,51 @@ export function PortraitEditor({
   onRemove: () => void;
 }) {
   const classes = useStyles();
+  const { t } = useTranslation();
+  const ring = (ringWidth * RESULT_SIZE) / TOKEN_SIZE;
+
   return (
     <div className={classes.root}>
-      <ImageCropPreview
+      <ImageCropField
         image={image}
         crop={crop}
-        name={name}
-        ringColor={ringColor}
-        ringWidth={ringWidth}
+        shape="circle"
+        label={t('crop.portrait')}
+        maxStageHeight={240}
         disabled={disabled}
+        empty={
+          <Avatar
+            {...userAvatarProps({ name, color: ringColor })}
+            size={128}
+            className={classes.initials}
+            style={{ width: EMPTY_SIZE, height: EMPTY_SIZE }}
+          />
+        }
         onCropChange={onCropChange}
-      />
-      {image && (
-        <ImageCropZoom
-          crop={crop}
-          disabled={disabled}
-          onCropChange={onCropChange}
-        />
-      )}
-      <ImagePickerActions
-        hasImage={!!image}
-        disabled={disabled}
         onPick={onPick}
         onRemove={onRemove}
       />
+      {image && (
+        <div className={classes.result}>
+          <div
+            className={classes.ring}
+            style={{
+              width: RESULT_SIZE,
+              height: RESULT_SIZE,
+              border: `${ring}px solid ${ringColor}`,
+              backgroundColor: ringColor,
+            }}
+          >
+            <img
+              className={classes.image}
+              src={image}
+              alt=""
+              style={cropImageStyle(crop)}
+            />
+          </div>
+          <Caption1 className={classes.muted}>{t('crop.result')}</Caption1>
+        </div>
+      )}
     </div>
   );
 }

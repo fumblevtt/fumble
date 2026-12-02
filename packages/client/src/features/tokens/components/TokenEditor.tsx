@@ -32,7 +32,7 @@ const useStyles = makeStyles({
   surface: { maxWidth: '720px' },
   content: {
     display: 'grid',
-    gridTemplateColumns: '200px 1fr',
+    gridTemplateColumns: '240px 1fr',
     gap: tokens.spacingHorizontalXXL,
     alignItems: 'start',
     '@media (max-width: 640px)': { gridTemplateColumns: '1fr', justifyItems: 'center' },

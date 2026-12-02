@@ -1,8 +1,6 @@
 import type { AvatarImage } from '@client/api/player/useSettings';
-import { showToast } from '@client/components/Toast/toast.service';
-import { isImageFile, type UserAppearance, useUserRgb } from '@client/utils/userAppearance';
+import { type UserAppearance, useUserRgb } from '@client/utils/userAppearance';
 import { DEFAULT_CROP, displayName, formatColor } from '@fumblevtt/shared';
-import { useTranslation } from 'react-i18next';
 import { PortraitEditor } from './PortraitEditor';
 
 export interface AvatarProfileProps {
@@ -13,16 +11,11 @@ export interface AvatarProfileProps {
 }
 
 export function AvatarProfile({ preview, image, disabled, onImageChange }: AvatarProfileProps) {
-  const { t } = useTranslation();
   const userRgb = useUserRgb();
 
-  const pickImage = (file: File) => {
-    if (!isImageFile(file)) {
-      showToast({ intent: 'error', title: t('settings.avatar.invalid') });
-      return;
-    }
+  // Only images reach here: the field turns down anything else.
+  const pickImage = (file: File) =>
     onImageChange({ file, url: URL.createObjectURL(file), crop: DEFAULT_CROP });
-  };
 
   return (
     <PortraitEditor
