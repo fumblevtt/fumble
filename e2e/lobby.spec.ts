@@ -1,7 +1,19 @@
 import { type Page, api, apiJson, expect, newPage, test } from './fixtures';
 
 const DESKTOP = { width: 1400, height: 900 };
+const TABLET = { width: 768, height: 1024 };
 const MOBILE = { width: 390, height: 844 };
+
+type Locator = ReturnType<Page['locator']>;
+
+const MODULES = ['Combat tracker', 'Weather and seasons', 'Handouts with a very long title'].map(
+  (title, index) => ({
+    id: `module-${index}`,
+    title,
+    description: `What ${title.toLowerCase()} adds to a room, in one longer sentence.`,
+    url: `https://example.com/fumble-modules/a/very/long/path/to/${index}/module.json`,
+  }),
+);
 
 type Room = { id: string; name: string };
 
@@ -67,7 +79,48 @@ async function expectNoHorizontalOverflow(page: Page) {
   expect(overflow.elements, 'these scroll sideways').toEqual([]);
 }
 
-async function expectWithinViewport(page: Page, locator: ReturnType<Page['locator']>) {
+async function box(locator: Locator) {
+  const found = await locator.boundingBox();
+  if (!found) throw new Error(`${locator.toString()} is not visible`);
+  return found;
+}
+
+async function expectNoOverlap(locators: Locator[]) {
+  const boxes = await Promise.all(locators.map(box));
+  boxes.forEach((a, i) =>
+    boxes.slice(i + 1).forEach((b, j) => {
+      const apart =
+        a.x + a.width <= b.x ||
+        b.x + b.width <= a.x ||
+        a.y + a.height <= b.y ||
+        b.y + b.height <= a.y;
+      expect(apart, `${String(locators[i])} overlaps ${String(locators[i + j + 1])}`).toBe(true);
+    }),
+  );
+}
+
+/** The field's value, or its placeholder when empty, is not cut off. */
+async function expectTextFits(locator: Locator) {
+  const { text, needed, available } = await locator.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const text =
+      element instanceof HTMLInputElement
+        ? element.value || element.placeholder
+        : (element.textContent ?? '');
+    const context = document.createElement('canvas').getContext('2d');
+    if (!context) throw new Error('no canvas');
+    context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    return {
+      text,
+      needed: context.measureText(text).width,
+      available:
+        element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+    };
+  });
+  expect(needed, `"${text}" fits in ${locator.toString()}`).toBeLessThanOrEqual(available);
+}
+
+async function expectWithinViewport(page: Page, locator: Locator) {
   const box = await locator.boundingBox();
   const viewport = page.viewportSize();
   if (!box || !viewport) throw new Error('not visible');
@@ -82,10 +135,90 @@ async function openRoomMenu(page: Page, name: string, item: string) {
 
 for (const [device, viewport] of [
   ['desktop', DESKTOP],
+  ['tablet', TABLET],
   ['mobile', MOBILE],
 ] as const) {
   test.describe(`lobby on ${device}`, () => {
     test.use({ viewport });
+
+    test('lays out the header and the sidebar without overlaps', async ({ page }) => {
+      await registerAccount(page);
+      const room = await createRoom(page, unique('Layout'), inDays(2));
+      await page.goto('/');
+      await expect(card(page, room.name)).toBeVisible();
+
+      const header = page.getByRole('banner');
+      await expectNoOverlap([
+        header.getByRole('link', { name: 'FumbleVTT home' }),
+        page.getByRole('searchbox', { name: 'Search rooms' }),
+        header.getByRole('button', { name: 'Tester' }),
+      ]);
+      const sidebar = page.getByRole('navigation', { name: 'Rooms' });
+      const upNext = page.getByRole('link', { name: /^Up next/ });
+      if (device === 'mobile') {
+        expect((await box(sidebar)).y, 'the filters sit above the rooms').toBeLessThan(
+          (await box(upNext)).y,
+        );
+      } else {
+        const side = await box(sidebar);
+        const next = await box(upNext);
+        expect(side.x + side.width, 'the sidebar sits beside the rooms').toBeLessThanOrEqual(
+          next.x,
+        );
+        expect(Math.abs(side.y - next.y)).toBeLessThan(40);
+      }
+      await expectNoHorizontalOverflow(page);
+    });
+
+    test('changing a setting keeps the account menu open', async ({ page }) => {
+      await registerAccount(page);
+      await page.goto('/');
+      await page.getByRole('banner').getByRole('button', { name: 'Tester' }).click();
+      const timeFormat = page.getByRole('menuitem', { name: /^Time format/ });
+      await expect(timeFormat).toContainText('24-hour');
+      await expectWithinViewport(page, timeFormat);
+
+      await timeFormat.click();
+      await page.getByRole('menuitemradio', { name: '12-hour' }).click();
+      await expect(page.getByRole('menuitemradio', { name: '12-hour' })).toHaveCount(0);
+      await expect(timeFormat).toBeVisible();
+      await expect(timeFormat).toContainText('12-hour');
+      await expect(page.getByRole('menuitem', { name: /^Theme/ })).toBeVisible();
+    });
+
+    test('removing a user can be undone until the change is saved', async ({ page }) => {
+      await registerAccount(page);
+      const room = await createRoom(page, unique('Users'));
+      await page.goto('/');
+      await openRoomMenu(page, room.name, 'Edit room');
+      const dialog = page.getByRole('dialog', { name: 'Room management' });
+      await dialog.getByRole('tab', { name: 'Users' }).click();
+      const names = dialog.getByRole('textbox', { name: 'Name' });
+      await dialog.getByRole('button', { name: 'Add user' }).click();
+      await names.last().fill('Player');
+      await dialog.getByRole('button', { name: 'Save changes' }).click();
+      await expect(dialog).toHaveCount(0);
+      await openRoomMenu(page, room.name, 'Edit room');
+      await dialog.getByRole('tab', { name: 'Users' }).click();
+      await expect(names).toHaveCount(2);
+
+      await dialog.getByRole('button', { name: 'Remove user' }).nth(1).click();
+      await expect(names).toHaveCount(1);
+      await expect(dialog.getByText('Removed when you save')).toBeVisible();
+      await dialog.getByRole('button', { name: 'Keep Player' }).click();
+      await expect(names).toHaveCount(2);
+      await expect(names.nth(1)).toHaveValue('Player');
+
+      await dialog.getByRole('button', { name: 'Remove user' }).nth(1).click();
+      await dialog.getByRole('button', { name: 'Save changes' }).click();
+      await expect(dialog).toHaveCount(0);
+      const users = await apiJson<{ name: string }[]>(
+        page,
+        'GET',
+        `/api/account/rooms/${room.id}/users`,
+      );
+      expect(users.map((user) => user.name)).toEqual(['Game Master']);
+    });
 
     test('a new account sees an empty lobby and creates its first room', async ({ page }) => {
       await registerAccount(page);
@@ -189,6 +322,7 @@ for (const [device, viewport] of [
     });
 
     test('room management fits the screen on every tab', async ({ page }) => {
+      await page.route('**/module-registry', (route) => route.fulfill({ json: MODULES }));
       await registerAccount(page);
       const room = await createRoom(page, unique('Managed'));
       await page.goto('/');
@@ -197,8 +331,13 @@ for (const [device, viewport] of [
       await expect(dialog).toBeVisible();
       await expectWithinViewport(page, dialog);
 
-      const dialogBox = await dialog.boundingBox();
-      if (!dialogBox) throw new Error('dialog not visible');
+      if (device === 'mobile') {
+        // Polled: the dialog scales in.
+        await expect
+          .poll(() => box(dialog), { message: 'the dialog fills the screen' })
+          .toEqual({ x: 0, y: 0, width: MOBILE.width, height: MOBILE.height });
+      }
+      const dialogBox = await box(dialog);
       for (const tab of ['General', 'Users', 'Permissions', 'Modules']) {
         await dialog.getByRole('tab', { name: tab }).click();
         await expect(dialog.getByRole('tab', { name: tab })).toHaveAttribute(
@@ -214,12 +353,23 @@ for (const [device, viewport] of [
         await expectNoHorizontalOverflow(page);
       }
 
+      await dialog.getByRole('tab', { name: 'Modules' }).click();
+      for (const { title } of MODULES) {
+        await expectWithinViewport(
+          page,
+          dialog.getByRole('checkbox', { name: `Use ${title} in this room` }),
+        );
+      }
+
       await dialog.getByRole('tab', { name: 'Users' }).click();
-      const nameInput = dialog.getByRole('textbox', { name: 'Name' }).first();
-      await expect(nameInput).toBeVisible();
-      const box = await nameInput.boundingBox();
-      expect(box?.width ?? 0, 'the name field is wide enough to type in').toBeGreaterThan(150);
-      await expectWithinViewport(page, dialog.getByRole('combobox').first());
+      for (const field of [
+        dialog.getByRole('textbox', { name: 'Name' }).first(),
+        dialog.getByRole('textbox', { name: 'Password' }).first(),
+        dialog.getByRole('combobox', { name: 'Role' }).first(),
+      ]) {
+        await expectWithinViewport(page, field);
+        await expectTextFits(field);
+      }
     });
 
     test('asks before replacing the invite link', async ({ page, context }) => {
@@ -235,8 +385,11 @@ for (const [device, viewport] of [
       });
 
       await openRoomMenu(page, room.name, 'New invite link');
-      const confirm = page.getByRole('dialog', { name: 'Create a new invite link?' });
+      const confirm = page.getByRole('alertdialog', { name: 'Create a new invite link?' });
       await expect(confirm).toContainText('stops working');
+      expect((await box(confirm)).width, 'a confirmation stays a small dialog').toBeLessThan(
+        viewport.width,
+      );
       await confirm.getByRole('button', { name: 'Cancel' }).click();
       await expect(confirm).toHaveCount(0);
       expect(resets).toHaveLength(0);
