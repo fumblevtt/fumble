@@ -1,4 +1,5 @@
 import { mutationKeys } from '@client/api/mutationKeys';
+import { useMediaQuery } from '@client/hooks/useMediaQuery';
 import { accountModuleDownloads } from '@client/api/modules';
 import { queryKeys } from '@client/api/queryKeys';
 import { accountClient } from '@client/api/clients/account';
@@ -53,6 +54,9 @@ const useStyles = makeStyles({
     gap: tokens.spacingVerticalM,
   },
 
+  control: {
+    minWidth: 0,
+  },
   image: {
     display: 'flex',
     flexDirection: 'column',
@@ -63,6 +67,7 @@ const useStyles = makeStyles({
   },
 });
 
+const COMPACT_QUERY = '(max-width: 600px)';
 const BANNER_ASPECT = 2;
 const BANNER_WIDTH = 1600;
 
@@ -104,6 +109,7 @@ export function RoomForm({
 }) {
   const { t } = useTranslation();
   const classes = useStyles();
+  const fieldOrientation = useMediaQuery(COMPACT_QUERY) ? 'vertical' : 'horizontal';
   const [tab, setTab] = useState<RoomFormTab>('general');
 
   const updateRoom = useMutation({
@@ -241,13 +247,14 @@ export function RoomForm({
           >
             {(field) => (
               <Field
-                orientation="horizontal"
+                orientation={fieldOrientation}
                 label={t('roomCard.form.name')}
                 required
                 validationState={field.state.meta.errors.length ? 'error' : undefined}
                 validationMessage={field.state.meta.errors.join(' ')}
               >
                 <Input
+                  className={classes.control}
                   placeholder={t('roomCard.form.namePlaceholder')}
                   value={field.state.value}
                   onChange={(_ev, data) => field.handleChange(data.value)}
@@ -258,10 +265,11 @@ export function RoomForm({
           <form.Field name="description">
             {(field) => (
               <Field
-                orientation="horizontal"
+                orientation={fieldOrientation}
                 label={t('roomCard.form.description')}
               >
                 <Textarea
+                  className={classes.control}
                   placeholder={t('roomCard.form.descriptionPlaceholder')}
                   value={field.state.value}
                   onChange={(_ev, data) => field.handleChange(data.value)}
@@ -279,7 +287,7 @@ export function RoomForm({
               };
               return (
                 <Field
-                  orientation="horizontal"
+                  orientation={fieldOrientation}
                   label={t('roomCard.form.image')}
                   hint={t('roomCard.form.imageHint')}
                 >

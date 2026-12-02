@@ -26,6 +26,8 @@ import {
   useTableSort,
 } from '@fluentui/react-components';
 import { useMemo } from 'react';
+import { useMediaQuery } from '@client/hooks/useMediaQuery';
+import { COMPACT_QUERY } from './RoomManagement.styles';
 import { useTranslation } from 'react-i18next';
 
 const PERMISSION_LABELS: Record<RolePermission, { label: string; description: string }> = {
@@ -87,6 +89,22 @@ const useStyles = makeStyles({
   cell: {
     textAlign: 'center',
   },
+  stacked: {
+    display: 'flex',
+    flexDirection: 'column',
+  },
+  stackedItem: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalXXS,
+    padding: `${tokens.spacingVerticalM} 0`,
+    borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke3}`,
+  },
+  stackedRoles: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+    marginTop: tokens.spacingVerticalXS,
+  },
   roleHeader: {
     display: 'flex',
     flexDirection: 'column',
@@ -106,6 +124,7 @@ export function RolePermissionsTable({
 }) {
   const { t } = useTranslation();
   const classes = useStyles();
+  const compact = useMediaQuery(COMPACT_QUERY);
   const { data: permissions = ROLE_PERMISSION_DEFAULTS } = useRolePermissions(roomId, scope);
   const setPermissions = useSetRolePermissions(roomId, scope);
   const label = (permission: RolePermission) => t(PERMISSION_LABELS[permission].label);
@@ -148,6 +167,49 @@ export function RolePermissionsTable({
       control
     );
   };
+
+  const roleCheckbox = (permission: RolePermission, role: Permission, labelled: boolean) =>
+    withReason(
+      role,
+      <Checkbox
+        label={labelled ? t(`roles.${role}`) : undefined}
+        aria-label={t('permissions.table.checkbox', {
+          permission: label(permission),
+          role: t(`roles.${role}`),
+        })}
+        checked={permissions[role][permission]}
+        disabled={fixedMessage(role) !== undefined}
+        onChange={(_, data) => save({ [role]: { [permission]: data.checked === true } })}
+      />,
+    );
+
+  if (compact) {
+    return (
+      <div
+        className={classes.stacked}
+        role="list"
+        aria-label={t('permissions.table.label')}
+      >
+        {ROLE_PERMISSIONS.map((permission) => (
+          <div
+            key={permission}
+            role="listitem"
+            className={classes.stackedItem}
+          >
+            <Text weight="semibold">{label(permission)}</Text>
+            <Caption1 className={classes.description}>
+              {t(PERMISSION_LABELS[permission].description)}
+            </Caption1>
+            <div className={classes.stackedRoles}>
+              {ROLES.map((role) => (
+                <span key={role}>{roleCheckbox(permission, role, true)}</span>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
 
   return (
     <Table
@@ -218,20 +280,7 @@ export function RolePermissionsTable({
                   key={role}
                   className={classes.cell}
                 >
-                  {withReason(
-                    role,
-                    <Checkbox
-                      aria-label={t('permissions.table.checkbox', {
-                        permission: label(permission),
-                        role: t(`roles.${role}`),
-                      })}
-                      checked={permissions[role][permission]}
-                      disabled={fixedMessage(role) !== undefined}
-                      onChange={(_, data) =>
-                        save({ [role]: { [permission]: data.checked === true } })
-                      }
-                    />,
-                  )}
+                  {roleCheckbox(permission, role, false)}
                 </TableCell>
               );
             })}

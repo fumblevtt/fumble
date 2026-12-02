@@ -10,6 +10,7 @@ export interface NextGameInfo {
   date: Date;
   daysAway: number;
   longLabel: string;
+  shortLabel: string;
 }
 
 export function getNextGameInfo(
@@ -32,7 +33,14 @@ export function getNextGameInfo(
     year: sameYear ? undefined : 'numeric',
   });
 
-  return { date, daysAway, longLabel };
+  const shortLabel = date.toLocaleDateString(language, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: sameYear ? undefined : 'numeric',
+  });
+
+  return { date, daysAway, longLabel, shortLabel };
 }
 
 export function formatDaysAway(daysAway: number, language: string | undefined) {

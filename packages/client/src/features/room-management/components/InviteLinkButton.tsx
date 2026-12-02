@@ -1,6 +1,8 @@
 import { mutationKeys } from '@client/api/mutationKeys';
 import { roomApi, type RoomScope } from '@client/api/room/roomApi';
 import { showToast } from '@client/components/Toast/toast.service';
+import { useDialog } from '@client/components/Dialog/DialogProvider';
+import { ResetInviteDialog } from '@client/components/Dialog/ResetInviteDialog';
 import {
   Menu,
   type MenuButtonProps,
@@ -16,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 
 export function InviteLinkButton({ roomId, scope }: { roomId: string; scope: RoomScope }) {
   const { t } = useTranslation();
+  const { openDialog } = useDialog();
 
   const copyLink = useMutation({
     mutationKey: mutationKeys.room(roomId).invite,
@@ -57,7 +60,9 @@ export function InviteLinkButton({ roomId, scope }: { roomId: string; scope: Roo
         <MenuList>
           <MenuItem
             icon={<ArrowSyncRegular />}
-            onClick={() => copyLink.mutate(true)}
+            onClick={async () => {
+              if (await openDialog(ResetInviteDialog, {})) copyLink.mutate(true);
+            }}
           >
             {t('invite.reset.action')}
           </MenuItem>

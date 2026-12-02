@@ -23,8 +23,18 @@ export const useAppHeaderStyles = makeStyles({
     display: 'flex',
     alignItems: 'center',
     gap: tokens.spacingHorizontalM,
-    flexGrow: 1,
+    flex: '1 1 0',
     minWidth: 0,
+  },
+  center: {
+    display: 'flex',
+    justifyContent: 'center',
+    flex: '0 1 480px',
+    minWidth: 0,
+  },
+  balanced: {
+    flex: '1 1 0',
+    justifyContent: 'flex-end',
   },
   brand: {
     display: 'flex',

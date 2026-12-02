@@ -1,9 +1,23 @@
-import { createFocusOutlineStyle, makeStyles, tokens } from '@fluentui/react-components';
+import {
+  createFocusOutlineStyle,
+  makeStyles,
+  shorthands,
+  tokens,
+} from '@fluentui/react-components';
 
 const CONTENT_MAX_WIDTH = '1200px';
 const PAGE_GUTTER = '24px';
 const PAGE_GUTTER_MOBILE = '16px';
-const MOBILE = '@media (max-width: 600px)';
+const FLOATING_SEARCH_SPACE = '96px';
+export const MOBILE_QUERY = '(max-width: 600px)';
+const MOBILE = `@media ${MOBILE_QUERY}`;
+const pillFocusLine = (height: number) => ({
+  '::after': {
+    height: `${height / 2}px`,
+    borderBottomLeftRadius: `${height / 2}px`,
+    borderBottomRightRadius: `${height / 2}px`,
+  },
+});
 
 export const useRoomLobbyStyles = makeStyles({
   page: {
@@ -25,29 +39,192 @@ export const useRoomLobbyStyles = makeStyles({
     flexDirection: 'column',
     gap: tokens.spacingVerticalXXL,
     [MOBILE]: {
-      padding: `${tokens.spacingVerticalXL} ${PAGE_GUTTER_MOBILE} 48px`,
+      padding: `${tokens.spacingVerticalXL} ${PAGE_GUTTER_MOBILE} ${FLOATING_SEARCH_SPACE}`,
     },
+  },
+  layout: {
+    boxSizing: 'border-box',
+    maxWidth: CONTENT_MAX_WIDTH,
+    margin: '0 auto',
+    padding: `${tokens.spacingVerticalXXL} ${PAGE_GUTTER} 64px`,
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'flex-start',
+    gap: tokens.spacingHorizontalXXXL,
+    [MOBILE]: {
+      padding: `${tokens.spacingVerticalL} ${PAGE_GUTTER_MOBILE} ${FLOATING_SEARCH_SPACE}`,
+      gap: tokens.spacingVerticalL,
+    },
+  },
+  column: {
+    flex: '999 1 560px',
+    minWidth: 0,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalL,
   },
 
   muted: {
     color: tokens.colorNeutralForeground3,
   },
 
-  sectionHeader: {
+  headerSearch: {
+    width: '100%',
+    maxWidth: '480px',
+    [MOBILE]: {
+      position: 'fixed',
+      left: PAGE_GUTTER_MOBILE,
+      right: PAGE_GUTTER_MOBILE,
+      bottom: `calc(${PAGE_GUTTER_MOBILE} + env(safe-area-inset-bottom))`,
+      zIndex: 2,
+      width: 'auto',
+      maxWidth: 'none',
+      height: '48px',
+      borderRadius: tokens.borderRadiusCircular,
+      backgroundColor: tokens.colorNeutralBackground1,
+      boxShadow: tokens.shadow16,
+      ...pillFocusLine(48),
+    },
+  },
+
+  sidebar: {
+    flex: '1 1 220px',
+    maxWidth: '240px',
+    minWidth: 0,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalXL,
+    [MOBILE]: {
+      maxWidth: 'none',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: tokens.spacingHorizontalS,
+    },
+  },
+  filters: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalXXS,
+    [MOBILE]: {
+      flexDirection: 'row',
+      flexGrow: 1,
+      minWidth: 0,
+    },
+  },
+  filter: {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: tokens.spacingVerticalS,
-    marginBottom: `calc(${tokens.spacingVerticalXXL} * -1 + ${tokens.spacingVerticalM})`,
+    gap: tokens.spacingHorizontalS,
+    height: '36px',
+    padding: `0 ${tokens.spacingHorizontalM}`,
+    ...shorthands.borderStyle('none'),
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: 'transparent',
+    color: tokens.colorNeutralForeground2,
+    fontFamily: tokens.fontFamilyBase,
+    fontSize: tokens.fontSizeBase300,
+    textAlign: 'start',
+    cursor: 'pointer',
+    whiteSpace: 'nowrap',
+    ':hover': {
+      backgroundColor: tokens.colorSubtleBackgroundHover,
+      color: tokens.colorNeutralForeground1,
+    },
+    ':disabled': {
+      color: tokens.colorNeutralForegroundDisabled,
+      backgroundColor: 'transparent',
+      cursor: 'default',
+    },
+    ...createFocusOutlineStyle(),
+    [MOBILE]: {
+      flex: '1 1 0',
+      minWidth: 0,
+      justifyContent: 'center',
+      gap: tokens.spacingHorizontalXS,
+      padding: `0 ${tokens.spacingHorizontalS}`,
+    },
   },
-  sectionActions: {
+  filterLabel: {
+    minWidth: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+  headerActions: {
     display: 'flex',
     alignItems: 'center',
     gap: tokens.spacingHorizontalS,
-    [MOBILE]: {
-      width: '100%',
+  },
+  filterActive: {
+    backgroundColor: tokens.colorBrandBackground2,
+    color: tokens.colorBrandForeground2,
+    fontWeight: tokens.fontWeightSemibold,
+    ':hover': {
+      backgroundColor: tokens.colorBrandBackground2Hover,
+      color: tokens.colorBrandForeground2,
     },
+  },
+  filterCount: {
+    fontSize: tokens.fontSizeBase200,
+    color: 'inherit',
+    opacity: 0.8,
+  },
+  agenda: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalXXS,
+    [MOBILE]: {
+      display: 'none',
+    },
+  },
+  agendaTitle: {
+    margin: `0 0 ${tokens.spacingVerticalXS}`,
+    padding: `0 ${tokens.spacingHorizontalM}`,
+    color: tokens.colorNeutralForeground3,
+    textTransform: 'uppercase',
+    letterSpacing: '0.06em',
+  },
+  agendaItem: {
+    display: 'flex',
+    flexDirection: 'column',
+    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
+    borderRadius: tokens.borderRadiusMedium,
+    color: tokens.colorNeutralForeground1,
+    textDecorationLine: 'none',
+    ':hover': {
+      backgroundColor: tokens.colorSubtleBackgroundHover,
+    },
+    ...createFocusOutlineStyle(),
+  },
+  agendaWhen: {
+    color: tokens.colorBrandForeground1,
+    fontWeight: tokens.fontWeightSemibold,
+  },
+  agendaName: {
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+
+  contentHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: tokens.spacingHorizontalM,
+    marginTop: tokens.spacingVerticalS,
+  },
+
+  toolbar: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalM,
+    marginBottom: `calc(${tokens.spacingVerticalXXL} * -1 + ${tokens.spacingVerticalL})`,
+  },
+  titleRow: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: tokens.spacingHorizontalM,
   },
   sectionTitle: {
     display: 'flex',
@@ -55,45 +232,40 @@ export const useRoomLobbyStyles = makeStyles({
     gap: tokens.spacingHorizontalS,
     margin: 0,
   },
-  search: {
-    width: '260px',
-    [MOBILE]: {
-      flexGrow: 1,
-      width: 'auto',
-    },
-  },
-
-  roomSection: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: tokens.spacingVerticalM,
-  },
-  roomSectionHeading: {
-    margin: 0,
-  },
-  roomSectionToggle: {
+  filterRow: {
     display: 'flex',
     alignItems: 'center',
-    gap: tokens.spacingHorizontalS,
-    padding: `${tokens.spacingVerticalXXS} ${tokens.spacingHorizontalXS}`,
-    marginLeft: `calc(${tokens.spacingHorizontalXS} * -1)`,
-    border: 'none',
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: 'transparent',
-    color: tokens.colorNeutralForeground2,
-    font: 'inherit',
-    cursor: 'pointer',
-    ':hover': {
-      color: tokens.colorNeutralForeground1,
-      backgroundColor: tokens.colorSubtleBackgroundHover,
+    justifyContent: 'space-between',
+    gap: tokens.spacingHorizontalM,
+    minHeight: '44px',
+    paddingBottom: tokens.spacingVerticalXS,
+    borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+  },
+  search: {
+    width: '260px',
+    flexShrink: 0,
+    [MOBILE]: {
+      position: 'fixed',
+      left: PAGE_GUTTER_MOBILE,
+      right: PAGE_GUTTER_MOBILE,
+      bottom: `calc(${PAGE_GUTTER_MOBILE} + env(safe-area-inset-bottom))`,
+      zIndex: 2,
+      width: 'auto',
+      maxWidth: 'none',
+      height: '44px',
+      borderRadius: tokens.borderRadiusCircular,
+      boxShadow: tokens.shadow16,
+      ...pillFocusLine(44),
     },
-    ...createFocusOutlineStyle(),
+  },
+  searchEnd: {
+    marginLeft: 'auto',
   },
 
   grid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
-    gap: tokens.spacingHorizontalXL,
+    gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+    gap: tokens.spacingHorizontalL,
     [MOBILE]: {
       gridTemplateColumns: '1fr',
       gap: tokens.spacingVerticalL,
@@ -109,32 +281,38 @@ export const useRoomLobbyStyles = makeStyles({
   },
   skeletonCover: {
     width: '100%',
-    height: '200px',
+    height: 'auto',
+    aspectRatio: '16 / 9',
   },
 
   banner: {
     display: 'flex',
     alignItems: 'center',
-    gap: tokens.spacingHorizontalL,
-    padding: `${tokens.spacingVerticalL} ${tokens.spacingHorizontalXL}`,
+    gap: tokens.spacingHorizontalXL,
+    padding: tokens.spacingHorizontalM,
     borderRadius: tokens.borderRadiusXLarge,
-    backgroundColor: tokens.colorBrandBackground2,
-    border: `${tokens.strokeWidthThin} solid ${tokens.colorBrandStroke2}`,
-    [MOBILE]: {
-      flexWrap: 'wrap',
-      padding: tokens.spacingHorizontalL,
+    backgroundColor: tokens.colorNeutralBackground1,
+    border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+    color: tokens.colorNeutralForeground1,
+    textDecorationLine: 'none',
+    transitionProperty: 'background-color, border-color',
+    transitionDuration: tokens.durationFaster,
+    ':hover': {
+      backgroundColor: tokens.colorNeutralBackground1Hover,
+      border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke1Hover}`,
     },
+    ':active': {
+      backgroundColor: tokens.colorNeutralBackground1Pressed,
+    },
+    ...createFocusOutlineStyle(),
   },
-  bannerIcon: {
-    display: 'grid',
-    placeItems: 'center',
+  bannerCover: {
+    width: '200px',
     flexShrink: 0,
-    width: '48px',
-    height: '48px',
     borderRadius: tokens.borderRadiusLarge,
-    backgroundColor: tokens.colorBrandBackground,
-    color: tokens.colorNeutralForegroundOnBrand,
-    fontSize: '24px',
+    [MOBILE]: {
+      display: 'none',
+    },
   },
   bannerText: {
     display: 'flex',
@@ -147,12 +325,19 @@ export const useRoomLobbyStyles = makeStyles({
     color: tokens.colorBrandForeground2,
     textTransform: 'uppercase',
     letterSpacing: '0.06em',
-    fontWeight: tokens.fontWeightSemibold,
   },
   bannerTitle: {
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
+  },
+  bannerChevron: {
+    flexShrink: 0,
+    marginRight: tokens.spacingHorizontalS,
+    color: tokens.colorNeutralForeground3,
+    [MOBILE]: {
+      display: 'none',
+    },
   },
 
   empty: {

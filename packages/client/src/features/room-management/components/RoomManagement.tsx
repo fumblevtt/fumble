@@ -29,7 +29,8 @@ import { useTranslation } from 'react-i18next';
 import type { RoomManagementProps } from '../types/RoomManagement.types';
 import { RolePermissionsTable } from './RolePermissionsTable';
 import { RoomForm } from './RoomForm';
-import { useRoomManagementStyles } from './RoomManagement.styles';
+import { useMediaQuery } from '@client/hooks/useMediaQuery';
+import { COMPACT_QUERY, useRoomManagementStyles } from './RoomManagement.styles';
 import { type UserEditing, UsersTab } from './UsersTab';
 
 const TABS = ['general', 'users', 'permissions', 'modules'] as const;
@@ -57,13 +58,18 @@ export function RoomManagementDialog({
 }: RoomManagementDialogProps) {
   const { t } = useTranslation();
   const classes = useRoomManagementStyles();
+  const compact = useMediaQuery(COMPACT_QUERY);
   // In the room, general settings are left to the start page.
   const hasGeneral = scope === 'account';
   const [tab, setTab] = useState<RoomManagementTab>(hasGeneral ? 'general' : 'users');
 
+  const tabLabel = (value: RoomManagementTab, label: string) =>
+    compact && value !== tab ? null : label;
+
   const tabList = (
     <TabList
       className={classes.tabs}
+      size={compact ? 'small' : 'medium'}
       selectedValue={tab}
       onTabSelect={(_, data) => {
         const next = TABS.find((value) => value === data.value);
@@ -74,30 +80,34 @@ export function RoomManagementDialog({
         <Tab
           value="general"
           icon={<SettingsRegular />}
+          aria-label={t('roomCard.form.tabs.general')}
         >
-          {t('roomCard.form.tabs.general')}
+          {tabLabel('general', t('roomCard.form.tabs.general'))}
         </Tab>
       )}
       <Tab
         value="users"
         icon={<PeopleRegular />}
+        aria-label={t('users.tabs.users')}
       >
-        {t('users.tabs.users')}
+        {tabLabel('users', t('users.tabs.users'))}
       </Tab>
       {isRoomAdmin && (
         <Tab
           value="permissions"
           icon={<ShieldKeyholeRegular />}
+          aria-label={t('users.tabs.permissions')}
         >
-          {t('users.tabs.permissions')}
+          {tabLabel('permissions', t('users.tabs.permissions'))}
         </Tab>
       )}
       {isRoomAdmin && (
         <Tab
           value="modules"
           icon={<PuzzlePieceRegular />}
+          aria-label={t('users.tabs.modules')}
         >
-          {t('users.tabs.modules')}
+          {tabLabel('modules', t('users.tabs.modules'))}
         </Tab>
       )}
     </TabList>

@@ -10,6 +10,7 @@ import {
   Divider,
   Link as FluentLink,
   Menu,
+  mergeClasses,
   MenuDivider,
   MenuItem,
   MenuItemRadio,
@@ -36,6 +37,7 @@ const THEMES: readonly ThemePreference[] = ['system', 'light', 'dark'];
 
 export interface AppHeaderProps {
   children?: React.ReactNode;
+  center?: React.ReactNode;
   actions?: React.ReactNode;
 }
 
@@ -212,7 +214,7 @@ function AccountMenu({ account }: { account: Account }) {
   );
 }
 
-export function AppHeader({ children, actions }: AppHeaderProps) {
+export function AppHeader({ children, center, actions }: AppHeaderProps) {
   const { t } = useTranslation();
   const classes = useAppHeaderStyles();
   const { data: me } = useAccountProfile();
@@ -246,7 +248,9 @@ export function AppHeader({ children, actions }: AppHeaderProps) {
           )}
         </div>
 
-        <div className={classes.actions}>
+        {center && <div className={classes.center}>{center}</div>}
+
+        <div className={mergeClasses(classes.actions, center !== undefined && classes.balanced)}>
           {actions}
           {me && <AccountMenu account={me} />}
         </div>

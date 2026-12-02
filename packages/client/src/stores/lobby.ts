@@ -1,27 +1,27 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-export type LobbySection = 'own' | 'joined';
+export type LobbyFilter = 'all' | 'own' | 'joined';
+export type LobbyView = 'grid' | 'list';
 
 type LobbyState = {
-  collapsed: LobbySection[];
-  toggle: (section: LobbySection) => void;
+  filter: LobbyFilter;
+  view: LobbyView;
+  setFilter: (filter: LobbyFilter) => void;
+  setView: (view: LobbyView) => void;
 };
 
 export const useLobbyStore = create<LobbyState>()(
   persist(
     (set) => ({
-      collapsed: [],
-      toggle: (section) =>
-        set((state) => ({
-          collapsed: state.collapsed.includes(section)
-            ? state.collapsed.filter((other) => other !== section)
-            : [...state.collapsed, section],
-        })),
+      filter: 'all',
+      view: 'grid',
+      setFilter: (filter) => set({ filter }),
+      setView: (view) => set({ view }),
     }),
     {
       name: 'LOBBY',
-      partialize: (state) => ({ collapsed: state.collapsed }),
+      partialize: (state) => ({ filter: state.filter, view: state.view }),
     },
   ),
 );

@@ -1,6 +1,7 @@
 import { allRoomsCollection } from '@client/features/rooms/api/rooms';
 import { AppHeader } from '@client/components/AppHeader/AppHeader';
 import {
+  mergeClasses,
   Button,
   CounterBadge,
   Dialog,
@@ -45,31 +46,22 @@ export function AdminRooms() {
 
       <main className={classes.main}>
         <div className={classes.content}>
-          <div className={classes.sectionHeader}>
-            <Subtitle1
-              as="h1"
-              className={classes.sectionTitle}
-            >
-              {t('admin.rooms.title')}
-              {hasRooms && (
-                <CounterBadge
-                  count={rooms.length}
-                  appearance="ghost"
-                  color="informative"
-                  overflowCount={999}
-                />
-              )}
-            </Subtitle1>
-            <div className={classes.sectionActions}>
-              {hasRooms && (
-                <SearchBox
-                  className={classes.search}
-                  placeholder={t('lobby.search')}
-                  aria-label={t('lobby.search')}
-                  value={query}
-                  onChange={(_ev, data) => setQuery(data.value)}
-                />
-              )}
+          <div className={classes.toolbar}>
+            <div className={classes.titleRow}>
+              <Subtitle1
+                as="h1"
+                className={classes.sectionTitle}
+              >
+                {t('admin.rooms.title')}
+                {hasRooms && (
+                  <CounterBadge
+                    count={rooms.length}
+                    appearance="ghost"
+                    color="informative"
+                    overflowCount={999}
+                  />
+                )}
+              </Subtitle1>
               <Button
                 appearance="primary"
                 icon={<Add20Regular />}
@@ -78,6 +70,17 @@ export function AdminRooms() {
                 {t('lobby.newRoom')}
               </Button>
             </div>
+            {hasRooms && (
+              <div className={classes.filterRow}>
+                <SearchBox
+                  className={mergeClasses(classes.search, classes.searchEnd)}
+                  placeholder={t('lobby.search')}
+                  aria-label={t('lobby.search')}
+                  value={query}
+                  onChange={(_ev, data) => setQuery(data.value)}
+                />
+              </div>
+            )}
           </div>
 
           {isLoading && <Spinner label={t('lobby.loading')} />}

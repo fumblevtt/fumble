@@ -2,6 +2,8 @@ import { makeStyles, tokens } from '@fluentui/react-components';
 
 /** Shared by the header row and every user row, so the columns line up. */
 const ROW_COLUMNS = '32px minmax(0, 1.2fr) minmax(0, 1fr) 148px 32px';
+export const COMPACT_QUERY = '(max-width: 600px)';
+const COMPACT = `@media ${COMPACT_QUERY}`;
 
 export const useRoomManagementStyles = makeStyles({
   surface: {
@@ -10,6 +12,9 @@ export const useRoomManagementStyles = makeStyles({
   },
   tabs: {
     marginBottom: tokens.spacingVerticalM,
+    minWidth: 0,
+    overflowX: 'auto',
+    scrollbarWidth: 'none',
   },
   // Keeps a tab's DialogContent and DialogActions in DialogBody's grid.
   contents: {
@@ -37,6 +42,9 @@ export const useRoomManagementStyles = makeStyles({
     padding: `0 ${tokens.spacingHorizontalS} ${tokens.spacingVerticalXS}`,
     color: tokens.colorNeutralForeground3,
     borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+    [COMPACT]: {
+      display: 'none',
+    },
   },
   list: {
     display: 'flex',
@@ -57,6 +65,20 @@ export const useRoomManagementStyles = makeStyles({
     borderRadius: tokens.borderRadiusMedium,
     ':hover': {
       backgroundColor: tokens.colorNeutralBackground1Hover,
+    },
+    [COMPACT]: {
+      gridTemplateColumns: '32px minmax(0, 1fr) minmax(0, 1fr) 32px',
+      gridTemplateAreas: '"avatar name name delete" ". password role ."',
+      rowGap: tokens.spacingVerticalS,
+      paddingLeft: 0,
+      paddingRight: 0,
+      borderRadius: 0,
+      borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke3}`,
+      '& > :nth-child(1)': { gridArea: 'avatar' },
+      '& > :nth-child(2)': { gridArea: 'name' },
+      '& > :nth-child(3)': { gridArea: 'password' },
+      '& > :nth-child(4)': { gridArea: 'role' },
+      '& > :nth-child(5)': { gridArea: 'delete' },
     },
   },
   avatarButton: {

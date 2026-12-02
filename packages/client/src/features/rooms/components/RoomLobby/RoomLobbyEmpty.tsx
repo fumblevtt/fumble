@@ -20,7 +20,7 @@ export function RoomLobbyEmpty(props: RoomLobbyEmptyProps) {
         >
           <Search24Regular />
         </span>
-        <Subtitle1>{t('lobby.empty.noMatches', { query: props.query })}</Subtitle1>
+        <Subtitle1 as="h2">{t('lobby.empty.noMatches', { query: props.query })}</Subtitle1>
         <Button
           appearance="secondary"
           onClick={props.onClear}
@@ -39,7 +39,7 @@ export function RoomLobbyEmpty(props: RoomLobbyEmptyProps) {
       >
         <Sparkle24Regular />
       </span>
-      <Subtitle1>{t('lobby.empty.title')}</Subtitle1>
+      <Subtitle1 as="h2">{t('lobby.empty.title')}</Subtitle1>
       <Body1 className={mergeClasses(classes.muted, classes.emptyText)}>
         {t('lobby.empty.body')}
       </Body1>

@@ -10,5 +10,8 @@ export function getRoomImageSrc(image?: string | null) {
     return image;
   }
 
+  const roomFile = /^\/([^/]+)\/([^/]+)$/.exec(image);
+  if (roomFile) return `/api/rooms/${roomFile[1]}/assets/${roomFile[2]}`;
+
   return `/api/assets${image}`;
 }
