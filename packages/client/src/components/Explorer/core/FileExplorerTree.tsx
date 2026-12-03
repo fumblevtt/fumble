@@ -279,7 +279,7 @@ export function FileExplorerTree<T extends TreeEntry>({
         {adapter.clipboard.includes('cut') && (
           <MenuItem
             icon={<CutRegular />}
-            secondaryContent="Ctrl+X"
+            secondaryContent={t('common.keys.cut')}
             onClick={() => actions.setClipboard('cut', located)}
           >
             {t('common.cut')}
@@ -288,7 +288,7 @@ export function FileExplorerTree<T extends TreeEntry>({
         {adapter.clipboard.includes('copy') && (
           <MenuItem
             icon={<CopyRegular />}
-            secondaryContent="Ctrl+C"
+            secondaryContent={t('common.keys.copy')}
             onClick={() => actions.setClipboard('copy', located)}
           >
             {t('common.copy')}
@@ -297,7 +297,7 @@ export function FileExplorerTree<T extends TreeEntry>({
         {adapter.clipboard.length > 0 && (
           <MenuItem
             icon={<ClipboardPasteRegular />}
-            secondaryContent="Ctrl+V"
+            secondaryContent={t('common.keys.paste')}
             disabled={!single || !canPaste(clipboard, pasteTarget)}
             onClick={() => void actions.paste(pasteTarget)}
           >
@@ -316,7 +316,7 @@ export function FileExplorerTree<T extends TreeEntry>({
         )}
         <MenuItem
           icon={<DeleteRegular />}
-          secondaryContent="Del"
+          secondaryContent={t('common.keys.delete')}
           onClick={() => setDeleting(located)}
         >
           {t('common.delete')}
@@ -339,7 +339,7 @@ export function FileExplorerTree<T extends TreeEntry>({
       {adapter.clipboard.length > 0 && (
         <MenuItem
           icon={<ClipboardPasteRegular />}
-          secondaryContent="Ctrl+V"
+          secondaryContent={t('common.keys.paste')}
           disabled={
             !canPaste(resolveClipboard(store.getState().clipboard, adapter.items), {
               tree,
