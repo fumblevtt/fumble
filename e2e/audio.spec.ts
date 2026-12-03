@@ -6,6 +6,7 @@ import {
   gamemasterOn,
   openPanel,
   type Page,
+  player,
   type Session,
   test,
   uploadFile,
@@ -115,30 +116,118 @@ function silentWav(seconds: number) {
   return [...bytes];
 }
 
-test('the tab of a scene shows when its audio plays', async ({ page }) => {
-  const gm = await gamemasterOn(page, 'Audio');
+async function uploadWav(gm: Session, name: string) {
   const { status, text } = await uploadFile(
-    page,
+    gm.page,
     `/api/rooms/${gm.roomId}/audio`,
     {},
-    { name: 'Rain.wav', type: 'audio/wav', bytes: silentWav(30) },
+    { name, type: 'audio/wav', bytes: silentWav(30) },
   );
   expect(status).toBe(200);
   const track: { id: string } = JSON.parse(text);
-  const { activeSceneId } = await apiJson<{ activeSceneId: string }>(
+  return track.id;
+}
+
+async function setSceneAudio(gm: Session, sceneId: string, trackIds: string[]) {
+  const path = `/api/rooms/${gm.roomId}/audio/scenes/${sceneId}`;
+  expect((await api(gm.page, 'PUT', path, { trackIds })).status).toBe(200);
+}
+
+async function activeSceneOf(gm: Session) {
+  const room = await apiJson<{ activeSceneId: string }>(gm.page, 'GET', `/api/rooms/${gm.roomId}`);
+  return room.activeSceneId;
+}
+
+const sceneTab = (page: Page, sceneId: string) => page.locator(`[data-tab="scene:${sceneId}"]`);
+const audioIndicator = (page: Page, sceneId: string) =>
+  sceneTab(page, sceneId).getByRole('img', { name: 'Playing audio' });
+
+test('the tab of a scene shows while any of its tracks plays', async ({ page }) => {
+  const gm = await gamemasterOn(page, 'Audio');
+  const rain = await uploadWav(gm, 'Rain.wav');
+  const fire = await uploadWav(gm, 'Fire.wav');
+  const scene = await activeSceneOf(gm);
+  await expect(sceneTab(page, scene)).toBeVisible();
+  await expect(audioIndicator(page, scene)).toHaveCount(0);
+
+  await setSceneAudio(gm, scene, [rain, fire]);
+  await expect(audioIndicator(page, scene)).toHaveCount(1);
+  await setSceneAudio(gm, scene, [fire]);
+  await expect(audioIndicator(page, scene)).toBeVisible();
+  await setSceneAudio(gm, scene, []);
+  await expect(audioIndicator(page, scene)).toHaveCount(0);
+});
+
+test('a track shared by two scenes shows only on the tab of the scene it plays in', async ({
+  page,
+  browser,
+}) => {
+  const gm = await gamemasterOn(page, 'Audio');
+  const rain = await uploadWav(gm, 'Rain.wav');
+  const tavern = await activeSceneOf(gm);
+  const { id: crypt } = await apiJson<{ id: string }>(
     page,
-    'GET',
-    `/api/rooms/${gm.roomId}`,
+    'POST',
+    `/api/rooms/${gm.roomId}/scenes`,
+    { name: 'Crypt' },
   );
-  const sceneAudio = `/api/rooms/${gm.roomId}/audio/scenes/${activeSceneId}`;
-  const indicator = page
-    .locator(`[data-tab="scene:${activeSceneId}"]`)
-    .getByRole('img', { name: 'Playing audio' });
-  await expect(indicator).toHaveCount(0);
+  await setSceneAudio(gm, tavern, [rain]);
+  await setSceneAudio(gm, crypt, [rain]);
 
-  expect((await api(page, 'PUT', sceneAudio, { trackIds: [track.id] })).status).toBe(200);
-  await expect(indicator).toBeVisible();
+  await page.goto(`/room/${gm.roomId}/scene/${crypt}`);
+  await expect(audioIndicator(page, crypt)).toBeVisible();
+  await expect(sceneTab(page, tavern)).toBeVisible();
+  await expect(audioIndicator(page, tavern)).toHaveCount(0);
 
-  expect((await api(page, 'PUT', sceneAudio, { trackIds: [] })).status).toBe(200);
-  await expect(indicator).toHaveCount(0);
+  await sceneTab(page, tavern).click();
+  await expect(audioIndicator(page, tavern)).toBeVisible();
+  await expect(audioIndicator(page, crypt)).toHaveCount(0);
+
+  await sceneTab(page, crypt).click();
+  await expect(audioIndicator(page, tavern)).toHaveCount(0);
+  const listener = await player(browser, gm, 'Pia');
+  await expect(audioIndicator(page, tavern)).toBeVisible();
+  await expect(audioIndicator(page, crypt)).toBeVisible();
+  await listener.page.close();
+  await expect(audioIndicator(page, tavern)).toHaveCount(0);
+  await expect(audioIndicator(page, crypt)).toBeVisible();
+});
+
+test('stopping and starting a shared track in one scene leaves the other scene alone', async ({
+  page,
+  browser,
+}) => {
+  const gm = await gamemasterOn(page, 'Audio');
+  const rain = await uploadWav(gm, 'Rain.wav');
+  const tavern = await activeSceneOf(gm);
+  const { id: crypt } = await apiJson<{ id: string }>(
+    page,
+    'POST',
+    `/api/rooms/${gm.roomId}/scenes`,
+    { name: 'Crypt' },
+  );
+  await setSceneAudio(gm, tavern, [rain]);
+  await setSceneAudio(gm, crypt, [rain]);
+  await player(browser, gm, 'Pia');
+  await page.goto(`/room/${gm.roomId}/scene/${crypt}`);
+  await expect(audioIndicator(page, tavern)).toBeVisible();
+  await expect(audioIndicator(page, crypt)).toBeVisible();
+
+  await openPanel(page, 'Scenes');
+  const track = page.getByRole('listitem').filter({ hasText: 'Rain' });
+  if (!(await track.isVisible()))
+    await page
+      .getByRole('button', { name: /^Audio/ })
+      .last()
+      .click();
+  await track.getByRole('button', { name: 'Stop for everyone' }).click();
+  await expect(audioIndicator(page, crypt)).toHaveCount(0);
+  await expect(audioIndicator(page, tavern)).toBeVisible();
+
+  await sceneTab(page, tavern).click();
+  await track.getByRole('button', { name: 'Stop for everyone' }).click();
+  await expect(audioIndicator(page, tavern)).toHaveCount(0);
+  await track.getByRole('button', { name: 'Play for everyone' }).click();
+  await expect(audioIndicator(page, tavern)).toBeVisible();
+  await expect(audioIndicator(page, crypt)).toHaveCount(0);
 });

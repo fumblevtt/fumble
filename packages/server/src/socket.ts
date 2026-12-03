@@ -16,6 +16,7 @@ import { type NoteAccess, NoteService } from './modules/note/service';
 import { t } from 'elysia';
 import { TypeCompiler } from 'elysia/type-system';
 import { RoomStore } from './store/rooms';
+import { AudioStore } from './store/audio';
 import { SocketStore } from './store/socket';
 import { NoteStore } from './store/notes';
 import { CookieMap } from 'bun';
@@ -310,15 +311,15 @@ export function registerSocketHandlers(server: SocketServer): void {
     socket.on(
       WebsocketEvents.AUDIO_SYNC,
       guard((callback) => {
-        if (typeof callback === 'function') callback(AudioService.snapshot(roomId));
+        if (typeof callback === 'function') callback(AudioStore.snapshot(roomId));
       }),
     );
 
     socket.on(
       WebsocketEvents.AUDIO_CONTROL,
-      guard((action: AudioAction) => {
+      guard((action: AudioAction, sceneId?: string) => {
         if (!isAdmin() || !AudioModel.action.Check(action)) return;
-        AudioService.control(roomId, action);
+        AudioService.control(roomId, action, typeof sceneId === 'string' ? sceneId : null);
       }),
     );
 

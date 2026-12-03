@@ -4,7 +4,7 @@ import { CopyLinkMenuItem } from '@client/components/Explorer/CopyLinkMenuItem';
 import { ExplorerMessage, ExplorerSection } from '@client/components/Explorer/Explorer';
 import { IconAction } from '@client/components/IconAction';
 import { useRoomId } from '@client/components/Room/RoomContext';
-import { type AudioAction, type AudioLibraryEntry, debounce } from '@fumblevtt/shared';
+import { type AudioAction, audioKey, type AudioLibraryEntry, debounce } from '@fumblevtt/shared';
 import {
   Button,
   makeStyles,
@@ -233,7 +233,7 @@ export function PlaybackItem({
         )}
       </div>
       <Waveform
-        trackId={trackId}
+        playbackKey={audioKey({ trackId, sceneId: status.sceneId })}
         label={t('audio.seek', { name })}
         peaks={track?.peaks ?? waveform.data?.peaks ?? null}
         duration={track?.duration ?? waveform.data?.duration ?? null}
@@ -313,9 +313,7 @@ export function PlaybackSection({
   const { t } = useTranslation();
   const playback = usePlaybackStore();
   const open = usePlaybackState((state) => state.open);
-  const active = Object.entries(statuses).filter(
-    ([, status]) => !status.ended && !status.sceneIds.length,
-  );
+  const active = Object.entries(statuses).filter(([, status]) => !status.ended && !status.sceneId);
 
   return (
     <ExplorerSection

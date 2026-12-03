@@ -91,7 +91,8 @@ export function BoardWorkspace({ standalone }: { standalone: boolean }) {
 
   const sceneId = state?.sceneId;
   const audioStore = useAudioStore();
-  const { data: sceneTrackIds = [] } = useSceneAudio(roomId, isAdmin ? (sceneId ?? null) : null);
+  const { data: sceneTracks = [] } = useSceneAudio(roomId, isAdmin ? (sceneId ?? null) : null);
+  const sceneTrackIds = sceneTracks.map((track) => track.trackId);
   const sceneAudio = useSceneAudioMutation(roomId);
   const onAudioDragOver = (event: React.DragEvent) => {
     if (!isAdmin || !audioStore.getState().dragged?.some(({ item }) => item.id)) return;
@@ -157,7 +158,7 @@ export function BoardWorkspace({ standalone }: { standalone: boolean }) {
     strict: false,
     select: (search) => (typeof search.element === 'string' ? search.element : undefined),
   });
-  useBoardLinks({ editor, sceneId, mountedSceneId, focusElement });
+  useBoardLinks({ editor, sceneId, sceneTrackIds, mountedSceneId, focusElement });
 
   const tokenPlacement = useTokenPlacement({
     editor,

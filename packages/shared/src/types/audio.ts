@@ -16,13 +16,15 @@ export type AudioTrack = AudioSettings & {
 
 export type AudioLibraryEntry = TreeEntry & { track: AudioTrack | null };
 
-export type AudioPlayback = AudioSettings & {
-  trackId: string;
-  paused: boolean;
-  position: number;
-  /** The scenes the track belongs to; none for room-wide tracks. */
-  sceneIds?: string[];
-};
+export type SceneAudioTrack = AudioSettings & { trackId: string };
+
+/** Each scene plays its own copy of a track; without a scene it plays for the whole room. */
+export type AudioTarget = { trackId: string; sceneId: string | null };
+
+export const audioKey = ({ trackId, sceneId }: AudioTarget) =>
+  sceneId ? `${sceneId}/${trackId}` : trackId;
+
+export type AudioPlayback = AudioSettings & AudioTarget & { paused: boolean; position: number };
 
 export type AudioAction =
   | ['play', trackId: string]

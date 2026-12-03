@@ -23,6 +23,8 @@ export namespace AudioModel {
     peaks: t.Optional(peaksModel),
   });
 
+  export const sceneTrack = t.Pick(update, ['volume', 'loop']);
+
   export const rename = t.Object({ path, name });
 
   export const move = t.Object({ path, parentPath: path });

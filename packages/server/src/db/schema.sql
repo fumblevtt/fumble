@@ -138,6 +138,8 @@ CREATE TABLE IF NOT EXISTS "scene_audio" (
 	"scene_id" TEXT NOT NULL,
 	"track_id" TEXT NOT NULL,
 	"held" INTEGER NOT NULL DEFAULT 0 CHECK("held" IN (0, 1)),
+	"volume" REAL NOT NULL DEFAULT 1,
+	"loop" INTEGER NOT NULL DEFAULT 1,
 	PRIMARY KEY("scene_id", "track_id"),
 	FOREIGN KEY("scene_id") REFERENCES "scene"("id") ON DELETE CASCADE,
 	FOREIGN KEY("track_id") REFERENCES "audio_track"("id") ON DELETE CASCADE

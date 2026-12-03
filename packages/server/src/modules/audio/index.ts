@@ -20,6 +20,12 @@ export const AudioController = new Elysia({ prefix: '/rooms/:id/audio' })
     },
     { isPlayerAdmin: true, body: AudioModel.sceneTracks },
   )
+  .patch(
+    '/scenes/:sceneId/:trackId',
+    ({ profile, params, body }) =>
+      AudioService.updateSceneTrack(profile.roomId, params.sceneId, params.trackId, body),
+    { isPlayerAdmin: true, body: AudioModel.sceneTrack },
+  )
   .post('/', ({ profile, body }) => AudioService.upload(profile.roomId, body), {
     isPlayerAdmin: true,
     body: AudioModel.upload,

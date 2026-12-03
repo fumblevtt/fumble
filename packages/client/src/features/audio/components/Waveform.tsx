@@ -75,13 +75,13 @@ function Bars({
 }
 
 export function Waveform({
-  trackId,
+  playbackKey,
   label,
   peaks,
   duration,
   onSeek,
 }: {
-  trackId: string;
+  playbackKey: string;
   label: string;
   peaks: readonly number[] | null;
   duration: number | null;
@@ -90,7 +90,7 @@ export function Waveform({
   const classes = useStyles();
   const engine = useAudioEngine();
   const { tracks } = useAudioEngineState();
-  const status = tracks[trackId];
+  const status = tracks[playbackKey];
   const isPlaying = !!status && !status.paused && !status.ended && !status.failed;
   const sliderRef = useRef<HTMLDivElement>(null);
   const playedRef = useRef<SVGSVGElement>(null);
@@ -100,7 +100,7 @@ export function Waveform({
   useEffect(() => {
     let frame = 0;
     const draw = () => {
-      const timing = engine.getTiming(trackId, duration);
+      const timing = engine.getTiming(playbackKey, duration);
       const slider = sliderRef.current;
       const played = playedRef.current;
       const time = timeRef.current;
@@ -122,10 +122,10 @@ export function Waveform({
     };
     draw();
     return () => cancelAnimationFrame(frame);
-  }, [engine, trackId, duration, isPlaying, status]);
+  }, [engine, playbackKey, duration, isPlaying, status]);
 
   const seekBy = (event: KeyboardEvent<HTMLDivElement>) => {
-    const timing = engine.getTiming(trackId, duration);
+    const timing = engine.getTiming(playbackKey, duration);
     if (!timing) return;
     const target: Record<string, number> = {
       ArrowLeft: timing.position - SEEK_STEP,
@@ -142,7 +142,7 @@ export function Waveform({
   };
 
   const seekTo = (event: MouseEvent<HTMLDivElement>) => {
-    const timing = engine.getTiming(trackId, duration);
+    const timing = engine.getTiming(playbackKey, duration);
     if (!timing) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));

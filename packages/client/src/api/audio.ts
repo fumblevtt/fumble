@@ -2,7 +2,12 @@ import { mutationKeys } from '@client/api/mutationKeys';
 import { apiError, responseData } from '@client/api/response';
 import i18n from '@client/lib/i18n';
 import { analyzeAudio } from '@client/utils/audioAnalysis';
-import { type AudioLibraryEntry, type AudioTrack, MAX_AUDIO_FILE_SIZE } from '@fumblevtt/shared';
+import {
+  type AudioLibraryEntry,
+  type AudioSettings,
+  type AudioTrack,
+  MAX_AUDIO_FILE_SIZE,
+} from '@fumblevtt/shared';
 import { queryClient } from '@client/lib/queryClient';
 import { TAB_ID } from '@client/utils/tabId';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -81,8 +86,18 @@ export function useSceneAudioMutation(roomId: string) {
     mutationKey: mutationKeys.room(roomId).audio.scene,
     mutationFn: async ({ sceneId, trackIds }: { sceneId: string; trackIds: string[] }) =>
       responseData(await audioApi(roomId).scenes({ sceneId }).put({ trackIds })),
-    onSuccess: (trackIds, { sceneId }) =>
-      queryClient.setQueryData(queryKeys.room(roomId).sceneAudio(sceneId), trackIds),
+    onSuccess: (tracks, { sceneId }) =>
+      queryClient.setQueryData(queryKeys.room(roomId).sceneAudio(sceneId), tracks),
+  });
+}
+
+export function useSceneTrackMutation(roomId: string, sceneId: string) {
+  return useMutation({
+    mutationKey: mutationKeys.room(roomId).audio.sceneTrack,
+    mutationFn: async ({ id, ...body }: { id: string } & Partial<AudioSettings>) =>
+      responseData(await audioApi(roomId).scenes({ sceneId })({ trackId: id }).patch(body)),
+    onSuccess: (tracks) =>
+      queryClient.setQueryData(queryKeys.room(roomId).sceneAudio(sceneId), tracks),
   });
 }
 

@@ -156,7 +156,7 @@ function SceneAudioIndicator({ sceneId }: { sceneId: string }) {
   const { t } = useTranslation();
   const { tracks } = useAudioEngineState();
   const playing = Object.values(tracks).some(
-    (status) => isPlaying(status) && status.sceneIds.includes(sceneId),
+    (status) => status.sceneId === sceneId && isPlaying(status),
   );
   if (!playing) return null;
   return (

@@ -1,8 +1,8 @@
 import { fetchAudioResponse } from '@client/api/audio';
-import type { AudioPlayback } from '@fumblevtt/shared';
+import { audioKey, type AudioPlayback } from '@fumblevtt/shared';
 import { type AudioOutput, useAudioOutputStore } from '@client/stores/audioOutput';
 import { claimAudioOutput } from './outputLock';
-import { isOutOfSync, targetPosition } from './playback';
+import { isOutOfSync, isPlaying, targetPosition } from './playback';
 
 const SYNC_TOLERANCE = 0.75;
 const FADE_OUT_SECONDS = 0.6;
@@ -29,13 +29,14 @@ export type AudioTrackStatus = {
   failed: boolean;
   /** Of this playback: a track played once does not loop, whatever its setting. */
   loop: boolean;
-  /** The scenes the track belongs to; none when started from the library. */
-  sceneIds: readonly string[];
+  /** The scene it plays in; null when played for the whole room. */
+  sceneId: string | null;
 };
 
 export type AudioEngineState = {
   blocked: boolean;
   elsewhere: boolean;
+  /** By audioKey: each scene plays its own copy of a track. */
   tracks: Readonly<Record<string, AudioTrackStatus>>;
 };
 
@@ -72,8 +73,8 @@ export class AudioEngine {
 
   getState = () => this.state;
 
-  getTiming(trackId: string, knownDuration: number | null) {
-    const channel = this.channels.get(trackId);
+  getTiming(key: string, knownDuration: number | null) {
+    const channel = this.channels.get(key);
     if (!channel) return null;
     const duration = channel.buffer?.duration ?? knownDuration;
     if (!duration) return null;
@@ -83,19 +84,18 @@ export class AudioEngine {
 
   apply(playback: readonly AudioPlayback[]) {
     const receivedAt = performance.now();
-    const current = new Set(playback.map((item) => item.trackId));
-    for (const [trackId, channel] of this.channels) {
-      if (!current.has(trackId)) this.release(trackId, channel, true);
+    const current = new Set(playback.map(audioKey));
+    for (const [key, channel] of this.channels) {
+      if (!current.has(key)) this.release(key, channel, true);
     }
     for (const item of playback) {
-      const channel = this.channels.get(item.trackId);
+      const channel = this.channels.get(audioKey(item));
       if (channel) {
         const retry = channel.failed;
         channel.playback = item;
         channel.receivedAt = receivedAt;
         channel.ended = false;
         channel.failed = false;
-        this.setGain(channel.gain, this.audibleVolume(item));
         if (retry) void this.load(channel);
       }
       this.align(channel ?? this.open(item, receivedAt));
@@ -106,9 +106,7 @@ export class AudioEngine {
   /** Tracks of other scenes keep playing, muted, so they stay in sync. */
   setScene(sceneId: string | null) {
     this.sceneId = sceneId;
-    for (const channel of this.channels.values()) {
-      this.setGain(channel.gain, this.audibleVolume(channel.playback));
-    }
+    this.updateGains();
   }
 
   unlock = () => {
@@ -121,7 +119,7 @@ export class AudioEngine {
   };
 
   dispose() {
-    for (const [trackId, channel] of this.channels) this.release(trackId, channel, false);
+    for (const [key, channel] of this.channels) this.release(key, channel, false);
     this.stopFollowingOutput?.();
     this.stopFollowingOutput = null;
     this.output?.release();
@@ -158,9 +156,22 @@ export class AudioEngine {
     return { context, master };
   }
 
-  private audibleVolume({ volume, sceneIds }: AudioPlayback) {
-    const heard = !sceneIds?.length || (this.sceneId !== null && sceneIds.includes(this.sceneId));
-    return heard ? volume : 0;
+  /** A track the scene plays itself is not heard a second time from the room. */
+  private audibleVolume({ trackId, sceneId, volume }: AudioPlayback) {
+    if (sceneId) return sceneId === this.sceneId ? volume : 0;
+    const own = this.channels.get(audioKey({ trackId, sceneId: this.sceneId }));
+    return own?.playback.sceneId && isPlaying(this.statusOf(own)) ? 0 : volume;
+  }
+
+  private updateGains() {
+    for (const channel of this.channels.values()) {
+      this.setGain(channel.gain, this.audibleVolume(channel.playback));
+    }
+  }
+
+  private statusOf({ playback, ended, failed }: Channel): AudioTrackStatus {
+    const { paused, loop, sceneId } = playback;
+    return { paused, ended, failed, loop, sceneId };
   }
 
   private masterGain() {
@@ -187,22 +198,23 @@ export class AudioEngine {
       ended: false,
       failed: false,
     };
-    this.channels.set(playback.trackId, channel);
+    this.channels.set(audioKey(playback), channel);
     void this.load(channel);
     return channel;
   }
 
   private async load(channel: Channel) {
     const { trackId } = channel.playback;
+    const key = audioKey(channel.playback);
     try {
       const buffer = await this.decode(trackId);
-      if (this.channels.get(trackId) !== channel) return;
+      if (this.channels.get(key) !== channel) return;
       channel.buffer = buffer;
       channel.failed = false;
       this.align(channel);
       this.publish();
     } catch (error) {
-      if (this.channels.get(trackId) !== channel) return;
+      if (this.channels.get(key) !== channel) return;
       channel.failed = true;
       this.publish();
       console.error(`Failed to load audio track ${trackId}`, error);
@@ -240,8 +252,9 @@ export class AudioEngine {
   private enforceBudget() {
     let total = 0;
     for (const { buffer } of this.buffers.values()) total += bytesOf(buffer);
+    const used = new Set([...this.channels.values()].map(({ playback }) => playback.trackId));
     const idle = [...this.buffers]
-      .filter(([trackId]) => !this.channels.has(trackId))
+      .filter(([trackId]) => !used.has(trackId))
       .toSorted(([, a], [, b]) => a.usedAt - b.usedAt);
     for (const [trackId, { buffer }] of idle) {
       if (total <= DECODED_AUDIO_BUDGET_BYTES) return;
@@ -315,8 +328,8 @@ export class AudioEngine {
     }
   }
 
-  private release(trackId: string, channel: Channel, fade: boolean) {
-    this.channels.delete(trackId);
+  private release(key: string, channel: Channel, fade: boolean) {
+    this.channels.delete(key);
     const stop = () => {
       this.stopSource(channel);
       channel.gain.disconnect();
@@ -344,19 +357,9 @@ export class AudioEngine {
     this.state = {
       blocked,
       elsewhere: !!this.output && !this.playsHere,
-      tracks: Object.fromEntries(
-        channels.map(([trackId, channel]) => [
-          trackId,
-          {
-            paused: channel.playback.paused,
-            ended: channel.ended,
-            failed: channel.failed,
-            loop: channel.playback.loop,
-            sceneIds: channel.playback.sceneIds ?? [],
-          },
-        ]),
-      ),
+      tracks: Object.fromEntries(channels.map(([key, channel]) => [key, this.statusOf(channel)])),
     };
+    this.updateGains();
     this.awaitGesture(blocked);
     for (const listener of this.listeners) listener();
   }

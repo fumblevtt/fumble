@@ -4,6 +4,7 @@ import { formatTime, isOutOfSync, targetPosition } from './playback';
 
 const playback: AudioPlayback = {
   trackId: 'rain',
+  sceneId: null,
   volume: 1,
   loop: false,
   paused: false,

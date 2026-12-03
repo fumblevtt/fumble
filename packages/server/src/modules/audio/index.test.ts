@@ -1,6 +1,11 @@
 import { SceneHosts } from '@server/board/scene-host';
 import { treaty } from '@elysiajs/eden';
-import { type AudioPlayback, Permission, WebsocketEvents } from '@fumblevtt/shared';
+import {
+  type AudioAction,
+  type AudioPlayback,
+  Permission,
+  WebsocketEvents,
+} from '@fumblevtt/shared';
 import { PlayerAuthentication } from '@server/auth/player';
 import { STORAGE } from '@server/config/storage';
 import { Trash } from '@server/storage/trash';
@@ -237,7 +242,7 @@ describe('room playback', () => {
         loop: true,
         paused: false,
         position: expect.any(Number),
-        sceneIds: [],
+        sceneId: null,
       },
     ]);
 
@@ -253,7 +258,7 @@ describe('room playback', () => {
         loop: true,
         paused: true,
         position: expect.any(Number),
-        sceneIds: [],
+        sceneId: null,
       },
     ]);
 
@@ -329,7 +334,7 @@ describe('scene audio', () => {
       { trackIds: [shared.id, combat.id] },
       { headers },
     );
-    expect(linked).toEqual([shared.id, combat.id]);
+    expect(linked?.map((track) => track.trackId)).toEqual([shared.id, combat.id]);
     expect((await scenes({ sceneId: battle }).get({ headers })).data).toEqual(linked);
     await scenes({ sceneId }).put({ trackIds: [market.id, shared.id] }, { headers });
     AudioService.control(roomId, ['play', global.id]);
@@ -342,14 +347,13 @@ describe('scene audio', () => {
     expect(playing()).toEqual([global.id]);
     const player = await connect((await member(Permission.Player)).token);
     expect(playing()).toEqual([market.id, shared.id, global.id].toSorted());
-    const before = AudioStore.snapshot(roomId).find((track) => track.trackId === shared.id);
-    expect((await sync(player)).find((track) => track.trackId === global.id)?.sceneIds).toEqual([]);
+    expect((await sync(player)).find((track) => track.trackId === global.id)?.sceneId).toBeNull();
 
-    await Bun.sleep(20);
     await SceneService.activate({ roomId, sceneId: battle });
     expect(playing()).toEqual([shared.id, combat.id, global.id].toSorted());
-    const after = AudioStore.snapshot(roomId).find((track) => track.trackId === shared.id);
-    expect(after?.position).toBeGreaterThan(before?.position ?? Infinity);
+    expect(AudioStore.snapshot(roomId)).toContainEqual(
+      expect.objectContaining({ trackId: shared.id, sceneId: battle }),
+    );
 
     player.disconnect();
     // The server notices the disconnect a moment later.
@@ -370,8 +374,8 @@ describe('scene audio', () => {
       AudioStore.snapshot(roomId).map(({ trackId, paused }) => ({ trackId, paused }));
 
     const first = await connect(player);
-    AudioService.control(roomId, ['pause', paused.id]);
-    AudioService.control(roomId, ['stop', stopped.id]);
+    AudioService.control(roomId, ['pause', paused.id], sceneId);
+    AudioService.control(roomId, ['stop', stopped.id], sceneId);
     first.disconnect();
     for (let tries = 0; tries < 50 && SocketStore.getRoomSockets(roomId).length; tries++) {
       await Bun.sleep(10);
@@ -384,7 +388,7 @@ describe('scene audio', () => {
     AudioService.followScenes(roomId, sceneId);
     expect(tracks()).toEqual([]);
 
-    AudioService.control(roomId, ['play', stopped.id]);
+    AudioService.control(roomId, ['play', stopped.id], sceneId);
     expect(tracks()).toContainEqual({ trackId: stopped.id, paused: false });
   });
 
@@ -398,15 +402,114 @@ describe('scene audio', () => {
       { trackIds: [playing.id, paused.id, kept.id] },
       { headers: gm.headers },
     );
-    AudioService.control(roomId, ['play', playing.id]);
-    AudioService.control(roomId, ['play', paused.id]);
-    AudioService.control(roomId, ['pause', paused.id]);
-    AudioService.control(roomId, ['play', kept.id]);
+    AudioService.control(roomId, ['play', playing.id], sceneId);
+    AudioService.control(roomId, ['play', paused.id], sceneId);
+    AudioService.control(roomId, ['pause', paused.id], sceneId);
+    AudioService.control(roomId, ['play', kept.id], sceneId);
     const playerClient = await connect((await member(Permission.Player)).token);
 
     const stopped = waitFor<AudioPlayback[]>(playerClient, WebsocketEvents.AUDIO_STATE);
     await scenes({ sceneId }).put({ trackIds: [kept.id] }, { headers: gm.headers });
     expect((await stopped).map((track) => track.trackId)).toEqual([kept.id]);
+  });
+
+  describe('a track shared by two scenes', () => {
+    async function sharedTrack() {
+      const gm = await member(Permission.Gamemaster, gmId);
+      const track = await upload(gm.headers);
+      const crypt = crypto.randomUUID();
+      SceneService.create({ roomId, sceneId: crypt, name: 'Crypt' });
+      const scenes = api.rooms({ id: roomId }).audio.scenes;
+      for (const id of [sceneId, crypt]) {
+        await scenes({ sceneId: id }).put({ trackIds: [track.id] }, { headers: gm.headers });
+      }
+      const listen = async (id: string) => {
+        const player = await member(Permission.Player);
+        db.query('UPDATE player SET scene_id = ? WHERE id = ?').run(id, player.userId);
+        return connect(player.token);
+      };
+      const playback = (id: string) =>
+        AudioStore.snapshot(roomId).find((item) => item.sceneId === id);
+      return { gm, track, crypt, scenes, listen, playback };
+    }
+
+    test('plays only in the scene someone is in', async () => {
+      const { crypt, listen, playback } = await sharedTrack();
+      await listen(sceneId);
+      expect(playback(sceneId)).toMatchObject({ paused: false });
+      expect(playback(crypt)).toBeUndefined();
+    });
+
+    test('is started, paused, sought and stopped in one scene without the other', async () => {
+      const { gm, track, crypt, listen, playback } = await sharedTrack();
+      const listener = await listen(sceneId);
+      await listen(crypt);
+      const gmClient = await connect(gm.token);
+      const control = async (action: AudioAction, scene: string = crypt) => {
+        const state = waitFor(listener, WebsocketEvents.AUDIO_STATE);
+        gmClient.emit(WebsocketEvents.AUDIO_CONTROL, action, scene);
+        await state;
+      };
+
+      await control(['pause', track.id]);
+      expect(playback(crypt)?.paused).toBe(true);
+      expect(playback(sceneId)?.paused).toBe(false);
+
+      await control(['seek', track.id, 500]);
+      expect(playback(crypt)?.position).toBe(500);
+      expect(playback(sceneId)?.position).toBeLessThan(100);
+
+      await control(['stop', track.id]);
+      expect(playback(crypt)).toBeUndefined();
+      expect(playback(sceneId)?.paused).toBe(false);
+
+      await control(['stop', track.id], sceneId);
+      await control(['play', track.id]);
+      expect(playback(crypt)?.paused).toBe(false);
+      expect(playback(sceneId)).toBeUndefined();
+    });
+
+    test('stopped in one scene still starts when the other is opened', async () => {
+      const { track, crypt, listen, playback } = await sharedTrack();
+      await listen(sceneId);
+      AudioService.control(roomId, ['stop', track.id], sceneId);
+      await listen(crypt);
+      expect(playback(crypt)?.paused).toBe(false);
+      await listen(sceneId);
+      expect(playback(sceneId)).toBeUndefined();
+    });
+
+    test('has its own volume and loop in each scene', async () => {
+      const { gm, track, crypt, scenes, listen, playback } = await sharedTrack();
+      await listen(sceneId);
+      await listen(crypt);
+      const { headers } = gm;
+      const { data } = await scenes({ sceneId: crypt })({ trackId: track.id }).patch(
+        { volume: 0.2, loop: false },
+        { headers },
+      );
+      expect(data).toEqual([{ trackId: track.id, volume: 0.2, loop: false }]);
+      expect(playback(crypt)).toMatchObject({ volume: 0.2, loop: false });
+      expect(playback(sceneId)).toMatchObject({ volume: 1, loop: true });
+
+      await api
+        .rooms({ id: roomId })
+        .audio({ trackId: track.id })
+        .patch({ volume: 0.6 }, { headers });
+      expect(playback(sceneId)?.volume).toBe(1);
+
+      await scenes({ sceneId: crypt }).put({ trackIds: [track.id] }, { headers });
+      expect((await scenes({ sceneId: crypt }).get({ headers })).data).toEqual(data);
+    });
+
+    test('played for the whole room is separate from both', async () => {
+      const { track, listen, playback } = await sharedTrack();
+      await listen(sceneId);
+      AudioService.control(roomId, ['play', track.id]);
+      AudioService.control(roomId, ['stopAll']);
+      expect(AudioStore.snapshot(roomId)).toHaveLength(1);
+      expect(playback(sceneId)?.paused).toBe(false);
+    });
   });
 
   test("only the room's tracks and scenes can be linked", async () => {
@@ -501,13 +604,16 @@ describe('audio trash', () => {
     await audio.scenes({ sceneId }).put({ trackIds: [gone.id, kept.id] }, { headers });
 
     const { data } = await audio.delete({ path: gone.path, tabId: 'tab' }, { headers });
-    expect((await audio.scenes({ sceneId }).get({ headers })).data).toEqual([kept.id]);
-    expect(AudioLibrary.trackScenes(roomId).has(gone.id)).toBe(false);
+    expect((await audio.scenes({ sceneId }).get({ headers })).data).toMatchObject([
+      { trackId: kept.id },
+    ]);
 
     await audio.scenes({ sceneId }).put({ trackIds: [kept.id] }, { headers });
     await audio.restore.post({ trashId: data?.trashId ?? '' }, { headers });
     const restoredIds = (await audio.scenes({ sceneId }).get({ headers })).data ?? [];
-    expect(restoredIds.toSorted()).toEqual([kept.id, gone.id].toSorted());
+    expect(restoredIds.map((track) => track.trackId).toSorted()).toEqual(
+      [kept.id, gone.id].toSorted(),
+    );
   });
 
   test('purging the trash removes the track', async () => {

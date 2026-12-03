@@ -1,9 +1,10 @@
 import { useRoomSocket } from '@client/api/socket/RoomSocketProvider';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { useAudioEngine } from '@client/features/audio/hooks/useRoomAudio';
+import { isPlaying } from '@client/features/audio/utils/playback';
 import { useSceneTabs } from '@client/hooks/useSceneTabs';
 import { useTabsStore } from '@client/stores/tabs';
-import { parseAppLink, parseElementLink, WebsocketEvents } from '@fumblevtt/shared';
+import { audioKey, parseAppLink, parseElementLink, WebsocketEvents } from '@fumblevtt/shared';
 import { asElementId } from '@drawback/core';
 import { useEffect, useEffectEvent, useRef } from 'react';
 import type { BoardEditor } from './boardEditor';
@@ -21,11 +22,13 @@ function centerWhenLoaded(editor: BoardEditor, sceneId: string, target: FocusTar
 export function useBoardLinks({
   editor,
   sceneId,
+  sceneTrackIds,
   mountedSceneId,
   focusElement,
 }: {
   editor: BoardEditor | undefined;
   sceneId: string | undefined;
+  sceneTrackIds: readonly string[];
   mountedSceneId: string | undefined;
   focusElement: string | undefined;
 }) {
@@ -43,9 +46,11 @@ export function useBoardLinks({
     if (kind === 'scene') {
       openScene(id, { preview: false });
     } else if (kind === 'audio') {
-      const status = audio.getState().tracks[id];
-      const isPlaying = !!status && !status.paused && !status.ended && !status.failed;
-      socket?.emit(WebsocketEvents.AUDIO_CONTROL, [isPlaying ? 'pause' : 'play', id]);
+      const scope = sceneTrackIds.includes(id) ? sceneId : undefined;
+      const status = audio.getState().tracks[audioKey({ trackId: id, sceneId: scope ?? null })];
+      const action = isPlaying(status) ? 'pause' : 'play';
+      if (scope) socket?.emit(WebsocketEvents.AUDIO_CONTROL, [action, id], scope);
+      else socket?.emit(WebsocketEvents.AUDIO_CONTROL, [action, id]);
     } else {
       tabs.getState().open(kind, id, { preview: false });
     }

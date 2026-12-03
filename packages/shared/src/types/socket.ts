@@ -52,7 +52,7 @@ export type ListenEventMap = {
   [WebsocketEvents.BOARD_RESYNC]: (callback: (snapshot: DocumentSnapshot | null) => void) => void;
   [WebsocketEvents.SCENE_SAVE]: (callback: (saved: boolean) => void) => void;
   [WebsocketEvents.AUDIO_SYNC]: (callback: (playback: AudioPlayback[]) => void) => void;
-  [WebsocketEvents.AUDIO_CONTROL]: (action: AudioAction) => void;
+  [WebsocketEvents.AUDIO_CONTROL]: (action: AudioAction, sceneId?: string) => void;
   [WebsocketEvents.NOTE_OPEN]: (
     noteId: string,
     callback: (session: NoteSession | null) => void,

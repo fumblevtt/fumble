@@ -44,6 +44,7 @@ const roomKeys = (roomId: string) => {
       upload: [...audio.all, 'upload'] as const,
       update: [...audio.all, 'update'] as const,
       scene: [...audio.all, 'scene'] as const,
+      sceneTrack: [...audio.all, 'sceneTrack'] as const,
     },
   };
 };

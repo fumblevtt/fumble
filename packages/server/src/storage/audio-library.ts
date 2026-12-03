@@ -1,4 +1,10 @@
-import { type AudioLibraryEntry, type AudioTrack, WAVEFORM_BARS } from '@fumblevtt/shared';
+import {
+  type AudioLibraryEntry,
+  type AudioSettings,
+  type AudioTrack,
+  type SceneAudioTrack,
+  WAVEFORM_BARS,
+} from '@fumblevtt/shared';
 import { STORAGE } from '@server/config/storage';
 import { db } from '@server/db/client';
 import { ResourceNotFoundError } from '@server/exceptions';
@@ -117,50 +123,50 @@ export abstract class AudioLibrary {
     return track;
   }
 
-  static sceneTrackIds(roomId: string, sceneId: string): string[] {
+  static sceneTracks(roomId: string, sceneId: string): SceneAudioTrack[] {
     return db
-      .query<{ id: string }, [string, string]>(
-        `SELECT track.id FROM scene_audio JOIN audio_track track ON track.id = scene_audio.track_id
+      .query<{ trackId: string; volume: number; loop: number }, [string, string]>(
+        `SELECT track.id AS trackId, scene_audio.volume, scene_audio.loop FROM scene_audio
+         JOIN audio_track track ON track.id = scene_audio.track_id
          WHERE scene_audio.scene_id = ? AND track.room_id = ? AND ${LIVE_TRACK} ORDER BY scene_audio.rowid`,
       )
       .all(sceneId, roomId)
-      .map((row) => row.id);
+      .map((row) => ({ ...row, loop: row.loop === 1 }));
   }
 
-  static trackScenes(roomId: string): Map<string, string[]> {
-    const scenes = new Map<string, string[]>();
-    const rows = db
-      .query<{ trackId: string; sceneId: string }, [string]>(
-        `SELECT scene_audio.track_id AS trackId, scene_audio.scene_id AS sceneId FROM scene_audio
-         JOIN audio_track track ON track.id = scene_audio.track_id
-         WHERE track.room_id = ? AND ${LIVE_TRACK}`,
-      )
-      .all(roomId);
-    for (const { trackId, sceneId } of rows)
-      scenes.set(trackId, [...(scenes.get(trackId) ?? []), sceneId]);
-    return scenes;
-  }
-
-  /** Rewritten in the given order, as the order is the rows'; tracks that stay keep being held. */
+  /** Rewritten in the given order, as the order is the rows'; tracks that stay keep their settings. */
   static setSceneTrackIds(sceneId: string, trackIds: readonly string[]) {
     db.transaction(() => {
-      const held = new Set(
+      const kept = new Map(
         db
-          .query<{ trackId: string }, [string]>(
-            'SELECT track_id AS trackId FROM scene_audio WHERE scene_id = ? AND held = 1',
+          .query<{ trackId: string; held: number; volume: number; loop: number }, [string]>(
+            'SELECT track_id AS trackId, held, volume, loop FROM scene_audio WHERE scene_id = ?',
           )
           .all(sceneId)
-          .map((row) => row.trackId),
+          .map((row) => [row.trackId, row]),
       );
       db.query(
         `DELETE FROM scene_audio WHERE scene_id = ? AND track_id IN
          (SELECT track.id FROM audio_track track WHERE ${LIVE_TRACK})`,
       ).run(sceneId);
       const insert = db.query(
-        'INSERT OR IGNORE INTO scene_audio (scene_id, track_id, held) VALUES (?, ?, ?)',
+        `INSERT OR IGNORE INTO scene_audio (scene_id, track_id, held, volume, loop)
+         SELECT ?, id, ?, COALESCE(?, volume), COALESCE(?, loop) FROM audio_track WHERE id = ?`,
       );
-      for (const trackId of trackIds) insert.run(sceneId, trackId, held.has(trackId) ? 1 : 0);
+      for (const trackId of trackIds) {
+        const row = kept.get(trackId);
+        insert.run(sceneId, row?.held ?? 0, row?.volume ?? null, row?.loop ?? null, trackId);
+      }
     })();
+  }
+
+  static saveSceneTrack(sceneId: string, trackId: string, { volume, loop }: AudioSettings) {
+    db.query('UPDATE scene_audio SET volume = ?, loop = ? WHERE scene_id = ? AND track_id = ?').run(
+      volume,
+      loop ? 1 : 0,
+      sceneId,
+      trackId,
+    );
   }
 
   static heldTrackIds(roomId: string, sceneId: string): Set<string> {
@@ -175,13 +181,13 @@ export abstract class AudioLibrary {
     );
   }
 
-  static hold(roomId: string, trackIds: readonly string[], held: boolean) {
+  static hold(roomId: string, sceneId: string, trackIds: readonly string[], held: boolean) {
     const update = db.query(
-      `UPDATE scene_audio SET held = ? WHERE track_id = ?
+      `UPDATE scene_audio SET held = ? WHERE scene_id = ? AND track_id = ?
        AND track_id IN (SELECT id FROM audio_track WHERE room_id = ?)`,
     );
     db.transaction(() => {
-      for (const trackId of trackIds) update.run(held ? 1 : 0, trackId, roomId);
+      for (const trackId of trackIds) update.run(held ? 1 : 0, sceneId, trackId, roomId);
     })();
   }
 

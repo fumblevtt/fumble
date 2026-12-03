@@ -1,11 +1,11 @@
 import {
   type AudioAction,
   type AudioLibraryEntry,
-  type AudioPlayback,
+  type AudioSettings,
   type TreeEntry,
   WebsocketEvents,
 } from '@fumblevtt/shared';
-import { BadRequestError } from '@server/exceptions';
+import { BadRequestError, ResourceNotFoundError } from '@server/exceptions';
 import { notifyRoomAdmins, socketServerRef } from '@server/socket-server';
 import { AudioLibrary } from '@server/storage/audio-library';
 import { AudioStore } from '@server/store/audio';
@@ -53,7 +53,15 @@ export abstract class AudioService {
     AudioLibrary.save(roomId, trackId, updated);
 
     const { volume, loop, duration } = updated;
-    if (AudioStore.update(roomId, trackId, { volume, loop, duration })) this.broadcast(roomId);
+    const playbacks = AudioStore.snapshot(roomId).filter((item) => item.trackId === trackId);
+    for (const playback of playbacks) {
+      AudioStore.update(
+        roomId,
+        playback,
+        playback.sceneId ? { duration } : { volume, loop, duration },
+      );
+    }
+    if (playbacks.length) this.broadcast(roomId);
     this.notify(roomId);
     return withTrack(roomId, tree.getEntryById(roomId, trackId));
   }
@@ -77,7 +85,8 @@ export abstract class AudioService {
     const trashId = tabId ? tree.trash(roomId, { path }, tabId) : null;
     if (!trashId) await tree.delete(roomId, { path });
 
-    const stopped = ids.filter((id) => AudioStore.stop(roomId, id));
+    const stopped = AudioStore.snapshot(roomId).filter((item) => ids.includes(item.trackId));
+    for (const playback of stopped) AudioStore.stop(roomId, playback);
     if (stopped.length) this.broadcast(roomId);
     this.notify(roomId);
     return trashId;
@@ -94,88 +103,109 @@ export abstract class AudioService {
     return { path, type: audioTypeOf(path) };
   }
 
-  static control(roomId: string, action: AudioAction) {
-    const [kind] = action;
-    if (kind === 'play' || kind === 'playOnce') AudioLibrary.hold(roomId, [action[1]], false);
-    if (kind === 'pause' || kind === 'stop') AudioLibrary.hold(roomId, [action[1]], true);
-    if (kind === 'stopAll') {
-      const trackIds = AudioStore.snapshot(roomId).map((track) => track.trackId);
-      AudioLibrary.hold(roomId, trackIds, true);
-    }
-    if (this.apply(roomId, action)) this.broadcast(roomId);
+  static control(roomId: string, action: AudioAction, sceneId: string | null = null) {
+    if (sceneId) this.hold(roomId, action, sceneId);
+    if (this.apply(roomId, action, sceneId)) this.broadcast(roomId);
   }
 
   static sceneTracks(roomId: string, sceneId: string) {
-    return AudioLibrary.sceneTrackIds(roomId, sceneId);
+    return AudioLibrary.sceneTracks(roomId, sceneId);
   }
 
   static setSceneTracks(roomId: string, sceneId: string, trackIds: readonly string[]) {
     for (const trackId of trackIds) AudioLibrary.get(roomId, trackId);
-    const removed = this.sceneTracks(roomId, sceneId).filter((id) => !trackIds.includes(id));
+    const removed = this.sceneTracks(roomId, sceneId).filter(
+      ({ trackId }) => !trackIds.includes(trackId),
+    );
     AudioLibrary.setSceneTrackIds(sceneId, trackIds);
 
-    const stopped = removed.filter((id) => AudioStore.stop(roomId, id));
+    const stopped = removed.filter(({ trackId }) => AudioStore.stop(roomId, { trackId, sceneId }));
     if (stopped.length) this.broadcast(roomId);
     this.followScenes(roomId, sceneId);
     this.notify(roomId);
     return this.sceneTracks(roomId, sceneId);
   }
 
-  /** Scene tracks play while someone is in one of their scenes; a paused or stopped one stays so. */
+  static updateSceneTrack(
+    roomId: string,
+    sceneId: string,
+    trackId: string,
+    change: Partial<AudioSettings>,
+  ) {
+    const track = this.sceneTracks(roomId, sceneId).find((item) => item.trackId === trackId);
+    if (!track) throw new ResourceNotFoundError('Track not found');
+    AudioLibrary.saveSceneTrack(sceneId, trackId, { ...track, ...change });
+    if (AudioStore.update(roomId, { trackId, sceneId }, change)) this.broadcast(roomId);
+    this.notify(roomId);
+    return this.sceneTracks(roomId, sceneId);
+  }
+
+  /** Scene tracks play while someone is in their scene; a paused or stopped one stays so. */
   static followScenes(roomId: string, openedSceneId?: string) {
     const occupied = new Set(
       SocketStore.getRoomSockets(roomId)
         .filter((socket) => !socket.data.viewer)
         .map((socket) => socket.data.sceneId),
     );
-    const scenes = AudioLibrary.trackScenes(roomId);
     let changed = false;
-    for (const { trackId, paused } of AudioStore.snapshot(roomId)) {
-      const sceneIds = scenes.get(trackId);
-      if (!paused && sceneIds && !sceneIds.some((id) => occupied.has(id))) {
-        changed = AudioStore.stop(roomId, trackId) || changed;
+    for (const playback of AudioStore.snapshot(roomId)) {
+      if (!playback.paused && playback.sceneId && !occupied.has(playback.sceneId)) {
+        changed = AudioStore.stop(roomId, playback) || changed;
       }
     }
     if (openedSceneId && occupied.has(openedSceneId)) {
-      const playing = new Set(AudioStore.snapshot(roomId).map((track) => track.trackId));
+      const playing = new Set(this.playingIn(roomId, openedSceneId));
       const held = AudioLibrary.heldTrackIds(roomId, openedSceneId);
-      for (const trackId of this.sceneTracks(roomId, openedSceneId)) {
+      for (const { trackId } of this.sceneTracks(roomId, openedSceneId)) {
         if (playing.has(trackId) || held.has(trackId)) continue;
-        changed = this.apply(roomId, ['play', trackId]) || changed;
+        changed = this.apply(roomId, ['play', trackId], openedSceneId) || changed;
       }
     }
     if (changed) this.broadcast(roomId);
   }
 
-  /** With each track's scenes, so clients mute those of scenes they are not in. */
-  static snapshot(roomId: string): AudioPlayback[] {
-    const scenes = AudioLibrary.trackScenes(roomId);
-    return AudioStore.snapshot(roomId).map((track) => ({
-      ...track,
-      sceneIds: scenes.get(track.trackId) ?? [],
-    }));
+  private static playingIn(roomId: string, sceneId: string) {
+    return AudioStore.snapshot(roomId).flatMap((playback) =>
+      playback.sceneId === sceneId ? [playback.trackId] : [],
+    );
   }
 
-  private static apply(roomId: string, action: AudioAction): boolean {
+  private static hold(roomId: string, action: AudioAction, sceneId: string) {
     switch (action[0]) {
-      case 'stopAll':
-        return AudioStore.stopAll(roomId);
-      case 'stop':
-        return AudioStore.stop(roomId, action[1]);
+      case 'play':
+      case 'playOnce':
+        return AudioLibrary.hold(roomId, sceneId, [action[1]], false);
       case 'pause':
-        return AudioStore.pause(roomId, action[1]);
+      case 'stop':
+        return AudioLibrary.hold(roomId, sceneId, [action[1]], true);
+      case 'stopAll':
+        return AudioLibrary.hold(roomId, sceneId, this.playingIn(roomId, sceneId), true);
+    }
+  }
+
+  private static apply(roomId: string, action: AudioAction, sceneId: string | null): boolean {
+    if (action[0] === 'stopAll') return AudioStore.stopAll(roomId, sceneId);
+    const target = { trackId: action[1], sceneId };
+    switch (action[0]) {
+      case 'stop':
+        return AudioStore.stop(roomId, target);
+      case 'pause':
+        return AudioStore.pause(roomId, target);
       case 'seek':
-        return AudioStore.seek(roomId, action[1], action[2]);
+        return AudioStore.seek(roomId, target, action[2]);
       case 'play':
       case 'playOnce': {
-        const stored = AudioLibrary.find(roomId, action[1]);
-        if (!stored) return false;
+        const stored = AudioLibrary.find(roomId, target.trackId);
+        const settings = sceneId
+          ? this.sceneTracks(roomId, sceneId).find((item) => item.trackId === target.trackId)
+          : stored;
+        if (!stored || !settings) return false;
         const once = action[0] === 'playOnce';
         // From the start, whatever is playing, without changing the track's own loop.
-        if (once) AudioStore.stop(roomId, action[1]);
-        AudioStore.play(roomId, action[1], {
-          volume: stored.volume,
-          loop: stored.loop && !once,
+        if (once) AudioStore.stop(roomId, target);
+        AudioStore.play(roomId, target, {
+          volume: settings.volume,
+          loop: settings.loop && !once,
           duration: stored.duration,
         });
         return true;
@@ -188,6 +218,8 @@ export abstract class AudioService {
   }
 
   private static broadcast(roomId: string) {
-    socketServerRef.current?.to(roomId).emit(WebsocketEvents.AUDIO_STATE, this.snapshot(roomId));
+    socketServerRef.current
+      ?.to(roomId)
+      .emit(WebsocketEvents.AUDIO_STATE, AudioStore.snapshot(roomId));
   }
 }

@@ -21,7 +21,23 @@ export function initializeDatabase() {
   db = new Database(join(root, 'database.sqlite'), { readwrite: true, create: true });
   dropNotesWithoutOwner();
   db.run(schema);
+  addSceneAudioSettings(db);
   seedAdministrator();
+}
+
+export function addSceneAudioSettings(database: Database) {
+  const hasVolume = database
+    .query(`SELECT 1 FROM pragma_table_info('scene_audio') WHERE name = 'volume'`)
+    .get();
+  if (hasVolume) return;
+  database.transaction(() => {
+    database.run('ALTER TABLE scene_audio ADD COLUMN volume REAL NOT NULL DEFAULT 1');
+    database.run('ALTER TABLE scene_audio ADD COLUMN loop INTEGER NOT NULL DEFAULT 1');
+    database.run(
+      `UPDATE scene_audio SET volume = track.volume, loop = track.loop
+       FROM audio_track track WHERE track.id = scene_audio.track_id`,
+    );
+  })();
 }
 
 function dropNotesWithoutOwner() {
