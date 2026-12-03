@@ -1,72 +1,5 @@
 import { BadRequestError } from '@server/exceptions';
-
-export type DiceTerm = {
-  count: number;
-  sides: number;
-  sign: 1 | -1;
-  explode: boolean;
-  keep?: { mode: 'high' | 'low'; count: number };
-};
-export type ParsedDiceFormula = { terms: DiceTerm[]; modifier: number };
-
-const MAX_DICE = 100;
-const MAX_SIDES = 1000;
-const MAX_FORMULA_LENGTH = 256;
-const termPattern = /([+-]?)(\d+)d(\d+)(!?)(?:k([hl])(\d*))?|([+-]?\d+)/giy;
-
-export function parseDiceFormula(formula: string): ParsedDiceFormula {
-  if (formula.length > MAX_FORMULA_LENGTH) throw new BadRequestError('Formula is too long');
-  const compact = formula.replace(/\s+/g, '');
-  if (!compact) throw new BadRequestError('Formula is required');
-
-  const terms: DiceTerm[] = [];
-  let diceCount = 0;
-  let modifier = 0;
-  termPattern.lastIndex = 0;
-  while (termPattern.lastIndex < compact.length) {
-    const match = termPattern.exec(compact);
-    if (!match) throw new BadRequestError('Invalid dice formula');
-
-    const countText = match[2];
-    const sidesText = match[3];
-    if (countText !== undefined && sidesText !== undefined) {
-      const count = Number(countText);
-      const sides = Number(sidesText);
-      if (!Number.isSafeInteger(count) || count < 1 || diceCount + count > MAX_DICE) {
-        throw new BadRequestError(`A roll may contain at most ${MAX_DICE} dice`);
-      }
-      if (!Number.isSafeInteger(sides) || sides < 2 || sides > MAX_SIDES) {
-        throw new BadRequestError(`Dice must have between 2 and ${MAX_SIDES} sides`);
-      }
-      diceCount += count;
-      const term: DiceTerm = {
-        count,
-        sides,
-        sign: match[1] === '-' ? -1 : 1,
-        explode: match[4] === '!',
-      };
-      const mode = match[5]?.toLowerCase();
-      if (mode) {
-        const keep = match[6] ? Number(match[6]) : 1;
-        if (!Number.isSafeInteger(keep) || keep < 1 || keep > count) {
-          throw new BadRequestError('Keep between 1 and the number of dice');
-        }
-        term.keep = { mode: mode === 'h' ? 'high' : 'low', count: keep };
-      }
-      terms.push(term);
-      continue;
-    }
-
-    const constantText = match[7];
-    const constant = Number(constantText);
-    if (!Number.isSafeInteger(constant) || !Number.isSafeInteger(modifier + constant)) {
-      throw new BadRequestError('Formula modifier is out of range');
-    }
-    modifier += constant;
-  }
-
-  return { terms, modifier };
-}
+import { DICE_ERRORS, type DiceTerm, MAX_DICE, parseDiceFormula } from '@fumblevtt/shared';
 
 function rollDie(sides: number): number {
   const sample = new Uint32Array(1);
@@ -79,11 +12,19 @@ function rollDie(sides: number): number {
   }
 }
 
-function droppedDice(dice: readonly number[], keep: NonNullable<DiceTerm['keep']>): number[] {
+function droppedDice(
+  dice: readonly number[],
+  rerolled: ReadonlySet<number>,
+  pick: DiceTerm['pick'],
+): Set<number> {
+  if (!pick) return new Set(rerolled);
+  const lowestFirst = pick.mode === 'dl' || pick.mode === 'kh';
   const order = dice
     .map((value, index) => ({ value, index }))
-    .sort((a, b) => (keep.mode === 'high' ? b.value - a.value : a.value - b.value));
-  return order.slice(keep.count).map(({ index }) => index);
+    .filter(({ index }) => !rerolled.has(index))
+    .sort((a, b) => (lowestFirst ? a.value - b.value : b.value - a.value) || b.index - a.index);
+  const drop = pick.mode.startsWith('k') ? order.length - pick.count : pick.count;
+  return new Set([...rerolled, ...order.slice(0, drop).map(({ index }) => index)]);
 }
 
 export type DiceResult = {
@@ -96,15 +37,26 @@ export type DiceResult = {
 
 export function rollDice(formula: string, roll: (sides: number) => number = rollDie): DiceResult {
   const parsed = parseDiceFormula(formula);
+  if ('error' in parsed) throw new BadRequestError(DICE_ERRORS[parsed.error]);
   const dice: number[] = [];
   const dropped: number[] = [];
   const exploded: number[] = [];
   let total = parsed.modifier;
   for (const term of parsed.terms) {
     const termDice: number[] = [];
-    for (let die = 0; die < term.count; die += 1) {
+    const rerolled = new Set<number>();
+    const rollTermDie = () => {
       let value = roll(term.sides);
+      if (value <= (term.reroll ?? 0)) {
+        rerolled.add(termDice.length);
+        termDice.push(value);
+        value = roll(term.sides);
+      }
       termDice.push(value);
+      return value;
+    };
+    for (let die = 0; die < term.count; die += 1) {
+      let value = rollTermDie();
       // shortcut: explosions stop once the whole roll has MAX_DICE dice; fine for game use.
       const unrolled = term.count - die - 1;
       while (
@@ -113,11 +65,10 @@ export function rollDice(formula: string, roll: (sides: number) => number = roll
         dice.length + termDice.length + unrolled < MAX_DICE
       ) {
         exploded.push(dice.length + termDice.length - 1);
-        value = roll(term.sides);
-        termDice.push(value);
+        value = rollTermDie();
       }
     }
-    const termDropped = new Set(term.keep ? droppedDice(termDice, term.keep) : []);
+    const termDropped = droppedDice(termDice, rerolled, term.pick);
     termDice.forEach((value, index) => {
       if (termDropped.has(index)) dropped.push(dice.length + index);
       else total += term.sign * value;

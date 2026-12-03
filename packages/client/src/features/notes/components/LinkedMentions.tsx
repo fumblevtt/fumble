@@ -50,7 +50,8 @@ export function LinkedMentions() {
 
   return (
     <ExplorerSection
-      title={t('notes.linkedMentions.title', { count: noteId ? backlinks.length : 0 })}
+      title={t('notes.linkedMentions.title')}
+      count={noteId ? backlinks.length : undefined}
       open={open}
       onOpenChange={setOpen}
     >

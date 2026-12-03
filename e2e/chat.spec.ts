@@ -2,6 +2,7 @@ import {
   createRoom,
   expect,
   gamemaster,
+  gamemasterOn,
   openPanel,
   openRoom,
   type Page,
@@ -124,7 +125,8 @@ test('the gamemaster clears the chat for everyone', async ({ browser }) => {
   await expect(messages(gm.page)).toContainText('soon gone');
   await openPanel(gm.page, 'Chat');
   await chat(gm.page).getByRole('combobox', { name: 'Message' }).focus();
-  await chat(gm.page).getByRole('button', { name: 'Clear chat' }).click();
+  await chat(gm.page).getByRole('button', { name: 'More actions' }).click();
+  await gm.page.getByRole('menuitem', { name: 'Clear chat' }).click();
   await gm.page
     .getByRole('alertdialog')
     .getByRole('button', { name: /^Clear/ })
@@ -139,7 +141,7 @@ test('the dice panel rolls a built formula into the chat', async ({ browser }) =
   await page.getByRole('button', { name: 'Dice', exact: true }).first().click();
   const formula = page.getByRole('textbox', { name: 'Formula' });
   await formula.fill('1d2 + 1000');
-  await page.getByRole('textbox', { name: 'For (optional)' }).fill('Initiative');
+  await page.getByRole('textbox', { name: 'Name' }).fill('Initiative');
   await page.getByRole('button', { name: 'Roll', exact: true }).click();
   await expect(messages(page)).toContainText('Initiative');
   await expect(messages(page)).toContainText(/100[12]/);
@@ -148,7 +150,9 @@ test('the dice panel rolls a built formula into the chat', async ({ browser }) =
 test('the dice panel remembers recent rolls per room', async ({ browser }) => {
   const gm = await gamemaster(browser, 'Recent rolls');
   const { page } = gm;
-  const again = page.getByRole('button', { name: '1d2 + 1000', exact: true });
+  const again = page
+    .getByRole('region', { name: 'History' })
+    .getByRole('button', { name: /^Show 1d2 \+ 1000/ });
   await openPanel(page, 'Dice');
   await page.getByRole('textbox', { name: 'Formula' }).fill('1d2 + 1000');
   await page.getByRole('button', { name: 'Roll', exact: true }).click();
@@ -176,4 +180,67 @@ test('messages cannot run scripts or load images', async ({ browser }) => {
   await expect(messages(gm.page).locator('img')).toHaveCount(0);
   await expect(messages(gm.page).locator('a[href^="javascript"]')).toHaveCount(0);
   expect(await gm.page.evaluate(() => Reflect.get(window, '__pwned'))).toBeUndefined();
+});
+
+test('a refused message says why and comes back for correction', async ({ browser }) => {
+  const { page } = await gamemaster(browser, 'Refused');
+  await send(page, '/r nonsense');
+  const input = chat(page).getByRole('combobox', { name: 'Message' });
+  await expect(input).toHaveValue('/r nonsense');
+  await expect(chat(page).getByRole('alert')).not.toBeEmpty();
+  await expect(messages(page).getByRole('listitem')).toHaveCount(0);
+  await input.fill('/r 1d6');
+  await expect(chat(page).getByRole('alert')).toHaveCount(0);
+});
+
+test('quick messages all arrive, once each, in order', async ({ browser }) => {
+  const gm = await gamemaster(browser, 'Quick');
+  const input = chat(gm.page).getByRole('combobox', { name: 'Message' });
+  await openPanel(gm.page, 'Chat');
+  for (const text of ['one', 'two', 'three', 'four']) {
+    await input.fill(text);
+    await input.press('Enter');
+  }
+  await expect(messages(gm.page).getByRole('listitem')).toHaveCount(4);
+  await gm.page.waitForTimeout(800);
+  await expect(messages(gm.page).getByRole('article')).toHaveText([/one/, /two/, /three/, /four/]);
+  await expect(chat(gm.page)).not.toContainText('Sending');
+});
+
+test('a message the room never answers can be retried', async ({ page }) => {
+  let answering = true;
+  await page.routeWebSocket(/socket\.io/, (socket) => {
+    const server = socket.connectToServer();
+    socket.onMessage((message) => {
+      if (answering || !String(message).includes('chat:send')) server.send(message);
+    });
+  });
+  await gamemasterOn(page, 'Silent');
+  answering = false;
+  await send(page, 'anyone there?');
+  await expect(chat(page)).toContainText('Sending…');
+  await expect(chat(page)).toContainText('Not sent: The room did not answer', { timeout: 15_000 });
+  await expect(chat(page)).not.toContainText('Only you can see this');
+  answering = true;
+  await chat(page).getByRole('button', { name: 'Retry' }).click();
+  await expect(chat(page)).not.toContainText('Not sent');
+  await expect(messages(page).getByRole('article')).toHaveText([/anyone there\?/]);
+});
+
+test('the chat says when the connection is lost, and when it is back', async ({ page }) => {
+  let online = true;
+  const sockets = new Set<{ close: () => Promise<void> }>();
+  await page.routeWebSocket(/socket\.io/, async (socket) => {
+    if (!online) return socket.close();
+    sockets.add(socket);
+    socket.connectToServer();
+  });
+  await page.route(/socket\.io/, (route) => (online ? route.fallback() : route.abort()));
+  await gamemasterOn(page, 'Offline');
+  await openPanel(page, 'Chat');
+  online = false;
+  for (const socket of sockets) await socket.close();
+  await expect(chat(page)).toContainText('Connection lost. Reconnecting');
+  online = true;
+  await expect(chat(page)).not.toContainText('Connection lost', { timeout: 20_000 });
 });

@@ -183,10 +183,15 @@ export function explorer(page: Page, treeName: string) {
   const row = (name: string) =>
     tree.getByRole('treeitem').filter({ has: page.getByText(name, { exact: true }) });
   const names = async () =>
-    (await tree.getByRole('treeitem').allInnerTexts()).map((text) => text.trim());
+    (await tree.getByRole('treeitem').allInnerTexts()).map(
+      (text) => text.trim().split('\n')[0]?.trim() ?? '',
+    );
   const createInline = async (menuItem: string, name: string, parent?: string) => {
     if (parent) await row(parent).click({ button: 'right' });
-    else await tree.click({ button: 'right', position: { x: 5, y: 200 } });
+    else {
+      const height = (await tree.boundingBox())?.height ?? 0;
+      await tree.click({ button: 'right', position: { x: 5, y: Math.min(200, height - 12) } });
+    }
     await page.getByRole('menuitem', { name: menuItem, exact: true }).click();
     const input = tree.getByRole('textbox');
     await input.fill(name);

@@ -43,8 +43,10 @@ type DrawerState = {
   setWidth: (side: DrawerSide, width: number | null) => void;
   chatInputHeight: number | null;
   setChatInputHeight: (height: number) => void;
-  sectionWeights: Record<string, number>;
-  setSectionWeights: (weights: Record<string, number>) => void;
+  sectionHeights: Record<string, number>;
+  setSectionHeights: (heights: Record<string, number>) => void;
+  collapsedLibraries: string[];
+  setLibraryOpen: (id: string, open: boolean) => void;
 };
 
 export const useDrawerStore = create<DrawerState>()(
@@ -140,8 +142,16 @@ export const useDrawerStore = create<DrawerState>()(
       setWidth: (side, width) => set(side === 'left' ? { width } : { rightWidth: width }),
       chatInputHeight: null,
       setChatInputHeight: (chatInputHeight) => set({ chatInputHeight }),
-      sectionWeights: {},
-      setSectionWeights: (sectionWeights) => set({ sectionWeights }),
+      sectionHeights: {},
+      setSectionHeights: (heights) =>
+        set((state) => ({ sectionHeights: { ...state.sectionHeights, ...heights } })),
+      collapsedLibraries: [],
+      setLibraryOpen: (id, open) =>
+        set((state) => ({
+          collapsedLibraries: open
+            ? state.collapsedLibraries.filter((library) => library !== id)
+            : [...new Set([...state.collapsedLibraries, id])],
+        })),
     }),
     {
       name: 'SCENES_DRAWER',
@@ -156,7 +166,8 @@ export const useDrawerStore = create<DrawerState>()(
         width: state.width,
         rightWidth: state.rightWidth,
         chatInputHeight: state.chatInputHeight,
-        sectionWeights: state.sectionWeights,
+        sectionHeights: state.sectionHeights,
+        collapsedLibraries: state.collapsedLibraries,
       }),
     },
   ),

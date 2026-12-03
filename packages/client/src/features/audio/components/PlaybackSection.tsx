@@ -1,7 +1,7 @@
 import { useTrackWaveform } from '@client/api/audio';
 import { ContextMenu, type ContextMenuPosition } from '@client/components/Explorer/ContextMenu';
 import { CopyLinkMenuItem } from '@client/components/Explorer/CopyLinkMenuItem';
-import { ExplorerMessage, ExplorerSection } from '@client/components/Explorer/Explorer';
+import { ExplorerSection } from '@client/components/Explorer/Explorer';
 import { IconAction } from '@client/components/IconAction';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { type AudioAction, type AudioLibraryEntry, debounce } from '@fumblevtt/shared';
@@ -316,10 +316,16 @@ export function PlaybackSection({
   const active = Object.entries(statuses).filter(
     ([, status]) => !status.ended && !status.sceneIds.length,
   );
+  if (!active.length) return null;
+  const names = active
+    .map(([trackId]) => entriesById.get(trackId)?.name ?? t('audio.untitled'))
+    .join(', ');
 
   return (
     <ExplorerSection
-      title={t('audio.playback.title', { count: active.length })}
+      title={t('audio.playback.title')}
+      count={active.length}
+      summary={names}
       open={open}
       onOpenChange={playback.getState().setOpen}
       placement="top"
@@ -333,26 +339,22 @@ export function PlaybackSection({
         )
       }
     >
-      {active.length ? (
-        <ul
-          className={classes.list}
-          aria-label={t('audio.playback.title', { count: active.length })}
-        >
-          {active.map(([trackId, status]) => (
-            <PlaybackItem
-              key={trackId}
-              trackId={trackId}
-              entry={entriesById.get(trackId)}
-              status={status}
-              onControl={onControl}
-              onUpdate={onUpdate}
-              onReveal={onReveal}
-            />
-          ))}
-        </ul>
-      ) : (
-        <ExplorerMessage>{t('audio.playback.empty')}</ExplorerMessage>
-      )}
+      <ul
+        className={classes.list}
+        aria-label={t('audio.playback.title')}
+      >
+        {active.map(([trackId, status]) => (
+          <PlaybackItem
+            key={trackId}
+            trackId={trackId}
+            entry={entriesById.get(trackId)}
+            status={status}
+            onControl={onControl}
+            onUpdate={onUpdate}
+            onReveal={onReveal}
+          />
+        ))}
+      </ul>
     </ExplorerSection>
   );
 }

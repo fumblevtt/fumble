@@ -1,12 +1,23 @@
 import {
+  Button,
   DrawerBody,
   FlatTree,
+  Menu,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
   SearchBox,
   makeStyles,
   mergeClasses,
+  shorthands,
   tokens,
 } from '@fluentui/react-components';
-import { ChevronRightRegular, FolderOpenRegular } from '@fluentui/react-icons';
+import {
+  ArrowUploadRegular,
+  ChevronRightRegular,
+  ErrorCircleRegular,
+  FolderOpenRegular,
+} from '@fluentui/react-icons';
 import { useDrawerStore } from '@client/stores/drawer';
 import {
   Children,
@@ -15,6 +26,7 @@ import {
   type HTMLAttributes,
   type KeyboardEvent,
   isValidElement,
+  type ReactElement,
   type ReactNode,
   type Ref,
   useEffect,
@@ -22,6 +34,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Sash } from '@client/components/Sash';
 import { ContextMenu, type ContextMenuPosition } from './ContextMenu';
@@ -31,11 +44,17 @@ import {
   type StickyFolder,
   type StickyTreeItem,
 } from './tree';
+import { MIN_PANE_HEIGHT, type Pane, resizePanes } from './panes';
 import { DROP_TARGET_BACKGROUND, TREE_INDENT, treeVars } from './TreeRow';
 
 const ACTIONS_DISPLAY = '--explorer-actions';
-const PANE_WEIGHT = '--explorer-pane-weight';
-const MIN_PANE_HEIGHT = 66;
+const TOUCH = '@media (hover: none)';
+const TOUCH_TARGET = '32px';
+
+const touchActions = {
+  [ACTIONS_DISPLAY]: 'flex',
+  '& [data-explorer-actions] button': { minWidth: TOUCH_TARGET, height: TOUCH_TARGET },
+};
 
 const useStyles = makeStyles({
   root: {
@@ -46,6 +65,7 @@ const useStyles = makeStyles({
     ':hover': { [ACTIONS_DISPLAY]: 'flex' },
     ':focus-within': { [ACTIONS_DISPLAY]: 'flex' },
     ':has([data-explorer-actions] [aria-expanded="true"])': { [ACTIONS_DISPLAY]: 'flex' },
+    [TOUCH]: touchActions,
   },
   header: {
     position: 'relative',
@@ -79,10 +99,17 @@ const useStyles = makeStyles({
     paddingLeft: '20px',
   },
   searchInput: { width: '100%', maxWidth: 'none' },
+  searchCount: {
+    flexShrink: 0,
+    whiteSpace: 'nowrap',
+    fontSize: tokens.fontSizeBase100,
+    color: tokens.colorNeutralForeground3,
+  },
   message: {
     flexShrink: 0,
     paddingTop: tokens.spacingVerticalS,
     paddingRight: tokens.spacingHorizontalL,
+    paddingBottom: tokens.spacingVerticalS,
     paddingLeft: '20px',
     color: tokens.colorNeutralForeground3,
   },
@@ -103,6 +130,39 @@ const useStyles = makeStyles({
     [ACTIONS_DISPLAY]: 'none',
     ':hover': { [ACTIONS_DISPLAY]: 'flex' },
     ':focus-within': { [ACTIONS_DISPLAY]: 'flex' },
+    [TOUCH]: touchActions,
+  },
+  sectionFirst: { borderTop: 'none' },
+  sectionDroppable: {
+    '&:has([data-explorer-root-drop]) > [data-explorer-section-header]': {
+      backgroundImage: DROP_TARGET_BACKGROUND,
+      outline: `1px solid ${tokens.colorBrandStroke1}`,
+      outlineOffset: '-1px',
+    },
+  },
+  sectionTitle: {
+    minWidth: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+  sectionSummary: {
+    paddingBottom: tokens.spacingVerticalXS,
+    paddingLeft: '22px',
+    paddingRight: tokens.spacingHorizontalS,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    fontSize: tokens.fontSizeBase200,
+    color: tokens.colorNeutralForeground3,
+  },
+  sectionCount: {
+    flexShrink: 0,
+    paddingLeft: tokens.spacingHorizontalS,
+    paddingRight: tokens.spacingHorizontalXS,
+    whiteSpace: 'nowrap',
+    fontSize: tokens.fontSizeBase200,
+    color: tokens.colorNeutralForeground3,
   },
   sectionHeaderRow: {
     display: 'flex',
@@ -112,22 +172,43 @@ const useStyles = makeStyles({
     paddingRight: tokens.spacingHorizontalS,
   },
   panes: {
+    position: 'relative',
     display: 'flex',
     flexDirection: 'column',
     flex: 1,
     minHeight: 0,
-    // Hidden also takes the sash out of the tab order and pointer hits.
-    '& > :has([data-collapsed]) + [role="separator"], & > [role="separator"]:has(+ * [data-collapsed])':
-      { visibility: 'hidden' },
+    overflowX: 'hidden',
+    overflowY: 'auto',
+    '& > [role="separator"]': { visibility: 'hidden' },
+    '& > div:has(> section:not([data-collapsed])) ~ [role="separator"]:has(~ div > section:not([data-collapsed]))':
+      { visibility: 'visible' },
   },
   pane: {
     display: 'flex',
     flexDirection: 'column',
-    flexGrow: `var(${PANE_WEIGHT}, 1)`,
     flexShrink: 1,
-    flexBasis: 0,
     minHeight: `${MIN_PANE_HEIGHT}px`,
-    ':has([data-collapsed])': { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', minHeight: 0 },
+    ':has(> [data-collapsed])': {
+      flexGrow: '0 !important',
+      flexShrink: 0,
+      flexBasis: 'auto !important',
+      minHeight: 0,
+    },
+  },
+  fitMessage: {
+    ':has(> :not([data-collapsed]) [data-explorer-message])': {
+      minHeight: 'auto',
+      maxHeight: 'none !important',
+    },
+    '& > section:not([data-collapsed]):has([data-explorer-message])': {
+      flexShrink: 0,
+      minHeight: `${MIN_PANE_HEIGHT}px`,
+    },
+    '& [data-explorer-scroll]:has(> [data-explorer-message])': {
+      flexShrink: 0,
+      minHeight: 'auto',
+      overflowY: 'visible',
+    },
   },
   topSection: {
     flex: 'none',
@@ -163,12 +244,163 @@ const useStyles = makeStyles({
   },
   chevron: {
     display: 'flex',
+    flexShrink: 0,
     fontSize: '16px',
     transitionProperty: 'transform',
     transitionDuration: tokens.durationFaster,
   },
   chevronOpen: { transform: 'rotate(90deg)' },
   sectionBody: { flexGrow: 1, minHeight: 0, overflowX: 'hidden', overflowY: 'auto' },
+  sectionBodyFlush: {
+    display: 'flex',
+    flexDirection: 'column',
+    flexGrow: 1,
+    minHeight: 0,
+    '&[hidden]': { display: 'none' },
+  },
+  empty: {
+    containerType: 'inline-size',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: tokens.spacingVerticalS,
+    paddingTop: tokens.spacingVerticalXXL,
+    paddingRight: tokens.spacingHorizontalL,
+    paddingBottom: tokens.spacingVerticalL,
+    paddingLeft: '20px',
+    textAlign: 'center',
+  },
+  emptyIcon: {
+    display: 'grid',
+    placeItems: 'center',
+    flexShrink: 0,
+    width: '48px',
+    height: '48px',
+    marginBottom: tokens.spacingVerticalXS,
+    borderRadius: tokens.borderRadiusCircular,
+    backgroundColor: tokens.colorBrandBackground2,
+    color: tokens.colorBrandForeground2,
+    fontSize: '24px',
+  },
+  emptyTitle: {
+    margin: 0,
+    fontSize: tokens.fontSizeBase300,
+    fontWeight: tokens.fontWeightSemibold,
+    overflowWrap: 'anywhere',
+  },
+  emptyBody: {
+    margin: 0,
+    maxWidth: '260px',
+    fontSize: tokens.fontSizeBase200,
+    lineHeight: tokens.lineHeightBase200,
+    color: tokens.colorNeutralForeground3,
+  },
+  cards: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignSelf: 'stretch',
+    gap: tokens.spacingVerticalSNudge,
+    marginTop: tokens.spacingVerticalS,
+  },
+  card: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalMNudge,
+    width: '100%',
+    minWidth: 0,
+    boxSizing: 'border-box',
+    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalMNudge}`,
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    borderRadius: tokens.borderRadiusLarge,
+    backgroundColor: tokens.colorNeutralBackground1,
+    color: tokens.colorNeutralForeground1,
+    fontFamily: 'inherit',
+    textAlign: 'left',
+    cursor: 'pointer',
+    ':hover': {
+      backgroundColor: tokens.colorNeutralBackground1Hover,
+      ...shorthands.borderColor(tokens.colorNeutralStroke1Hover),
+    },
+    ':focus-visible': {
+      outline: `2px solid ${tokens.colorStrokeFocus2}`,
+      outlineOffset: '1px',
+    },
+  },
+  cardIcon: {
+    display: 'grid',
+    placeItems: 'center',
+    flexShrink: 0,
+    width: '28px',
+    height: '28px',
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: tokens.colorBrandBackground2,
+    color: tokens.colorBrandForeground2,
+    fontSize: '16px',
+  },
+  cardText: { display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 },
+  cardLabel: {
+    fontSize: tokens.fontSizeBase300,
+    fontWeight: tokens.fontWeightSemibold,
+    overflowWrap: 'anywhere',
+  },
+  cardDescription: {
+    fontSize: tokens.fontSizeBase100,
+    color: tokens.colorNeutralForeground3,
+    '@container (max-width: 200px)': { display: 'none' },
+  },
+  cardChevron: { flexShrink: 0, fontSize: '14px', color: tokens.colorNeutralForeground3 },
+  links: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    columnGap: tokens.spacingHorizontalL,
+  },
+  link: { color: tokens.colorBrandForegroundLink },
+  dropZone: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    alignSelf: 'stretch',
+    gap: '2px',
+    marginTop: tokens.spacingVerticalS,
+    padding: tokens.spacingHorizontalMNudge,
+    border: `1px dashed ${tokens.colorNeutralStroke1}`,
+    borderRadius: tokens.borderRadiusLarge,
+    background: 'none',
+    color: tokens.colorNeutralForeground3,
+    fontFamily: 'inherit',
+    fontSize: tokens.fontSizeBase200,
+    lineHeight: tokens.lineHeightBase200,
+    cursor: 'pointer',
+    ':hover': {
+      ...shorthands.borderColor(tokens.colorBrandStroke1),
+      color: tokens.colorNeutralForeground2,
+    },
+    ':focus-visible': {
+      outline: `2px solid ${tokens.colorStrokeFocus2}`,
+      outlineOffset: '1px',
+    },
+  },
+  dropZoneIcon: { fontSize: '16px' },
+  dropZoneTitle: { color: tokens.colorNeutralForeground1, fontWeight: tokens.fontWeightSemibold },
+  dropZoneChoose: { color: tokens.colorBrandForegroundLink, fontWeight: tokens.fontWeightSemibold },
+  error: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: tokens.spacingHorizontalS,
+    marginTop: tokens.spacingVerticalXS,
+    marginRight: tokens.spacingHorizontalM,
+    marginBottom: tokens.spacingVerticalXS,
+    marginLeft: '20px',
+    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalS}`,
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: tokens.colorStatusDangerBackground1,
+    color: tokens.colorStatusDangerForeground1,
+    fontSize: tokens.fontSizeBase200,
+    lineHeight: tokens.lineHeightBase200,
+  },
+  errorIcon: { flexShrink: 0, fontSize: '16px' },
+  errorText: { flex: 1, minWidth: 0, overflowWrap: 'anywhere' },
 });
 
 export const useExplorerTreeStyles = makeStyles({
@@ -188,7 +420,10 @@ export const useExplorerTreeStyles = makeStyles({
       [treeVars.guides]: '1',
     },
   },
-  dropTarget: { backgroundImage: DROP_TARGET_BACKGROUND },
+  dropTarget: {
+    backgroundImage: DROP_TARGET_BACKGROUND,
+    boxShadow: `inset 0 0 0 1px ${tokens.colorBrandStroke1}`,
+  },
   sticky: {
     position: 'sticky',
     top: 0,
@@ -246,7 +481,24 @@ export const useExplorerTreeStyles = makeStyles({
 
 export function ExplorerMessage({ children }: { children: ReactNode }) {
   const classes = useStyles();
-  return <p className={classes.message}>{children}</p>;
+  return (
+    <p
+      className={classes.message}
+      data-explorer-message=""
+    >
+      {children}
+    </p>
+  );
+}
+
+export function openSectionsAround(element: Element) {
+  for (let body = element.closest('[hidden][id]'); body;) {
+    const toggle = document.querySelector<HTMLElement>(
+      `[aria-controls="${CSS.escape(body.id)}"][aria-expanded="false"]`,
+    );
+    flushSync(() => toggle?.click());
+    body = body.parentElement?.closest('[hidden][id]') ?? null;
+  }
 }
 
 export function revealTreeRow(
@@ -257,7 +509,10 @@ export function revealTreeRow(
 ) {
   const frame = requestAnimationFrame(() => {
     const row = tree?.querySelector<HTMLElement>(`[${attribute}="${CSS.escape(key)}"]`);
-    if (focus) row?.focus();
+    if (focus && row) {
+      openSectionsAround(row);
+      row.focus();
+    }
     row?.scrollIntoView({ block: 'nearest' });
   });
   return () => cancelAnimationFrame(frame);
@@ -273,6 +528,7 @@ export function ExplorerTree({
   onDeselect,
   rootMenu,
   empty,
+  indent = 0,
   onKeyDown,
   children,
 }: {
@@ -285,18 +541,18 @@ export function ExplorerTree({
   noMatches: boolean;
   onDeselect: () => void;
   rootMenu?: ReactNode;
+  indent?: number;
   empty?: ReactNode;
   children: ReactNode;
 }) {
   const classes = useExplorerTreeStyles();
-  const { t } = useTranslation();
   const [menuPosition, setMenuPosition] = useState<ContextMenuPosition | null>(null);
   const [stickyFolders, setStickyFolders] = useState<StickyFolder[]>([]);
   const treeContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const container = treeContainerRef.current;
-    const scrollArea = container?.parentElement;
+    const scrollArea = container?.closest('[data-explorer-scroll]');
     if (!container || !scrollArea) return;
 
     const rows = [...container.querySelectorAll<HTMLElement>('[data-explorer-row]')];
@@ -320,11 +576,10 @@ export function ExplorerTree({
 
     const update = () => {
       const viewportTop = scrollArea.getBoundingClientRect().top + scrollArea.clientTop;
-      const next = getStickyFolders(
-        items,
-        (item) => item.element.getBoundingClientRect().top,
-        viewportTop,
-      );
+      const scrolledPast = container.getBoundingClientRect().bottom <= viewportTop;
+      const next = scrolledPast
+        ? []
+        : getStickyFolders(items, (item) => item.element.getBoundingClientRect().top, viewportTop);
       setStickyFolders((current) =>
         current.length === next.length &&
         current.every(
@@ -341,7 +596,7 @@ export function ExplorerTree({
     return () => scrollArea.removeEventListener('scroll', update);
   }, [children, noMatches, openItems]);
 
-  if (noMatches) return <ExplorerMessage>{t('explorer.noMatches')}</ExplorerMessage>;
+  if (noMatches) return null;
   return (
     <>
       <div
@@ -359,7 +614,7 @@ export function ExplorerTree({
               <div
                 key={`${folder.level}:${folder.name}`}
                 className={classes.stickyRow}
-                style={{ paddingLeft: folder.level * TREE_INDENT }}
+                style={{ paddingLeft: (folder.level + indent) * TREE_INDENT }}
               >
                 <span className={classes.stickyTwistie}>
                   <ChevronRightRegular />
@@ -375,6 +630,7 @@ export function ExplorerTree({
           ref={ref}
           className={mergeClasses(classes.tree, dropTarget && classes.dropTarget)}
           aria-label={label}
+          data-explorer-root-drop={dropTarget ? '' : undefined}
           aria-multiselectable
           openItems={openItems}
           onOpenChange={(_, data) => onOpenItemChange(String(data.value), data.open)}
@@ -384,6 +640,7 @@ export function ExplorerTree({
           onContextMenu={(event) => {
             if (event.target !== event.currentTarget) return;
             event.preventDefault();
+            event.stopPropagation();
             onDeselect();
             if (rootMenu) setMenuPosition({ x: event.clientX, y: event.clientY });
           }}
@@ -414,6 +671,11 @@ export function ExplorerSection({
   placement = 'bottom',
   menu,
   actions,
+  count,
+  summary,
+  dropZone,
+  flush = false,
+  first = false,
   children,
 }: {
   title: string;
@@ -422,6 +684,11 @@ export function ExplorerSection({
   placement?: 'top' | 'bottom';
   menu?: ReactNode;
   actions?: ReactNode;
+  count?: ReactNode;
+  summary?: string;
+  dropZone?: HTMLAttributes<HTMLDivElement>;
+  flush?: boolean;
+  first?: boolean;
   children: ReactNode;
 }) {
   const classes = useStyles();
@@ -430,7 +697,12 @@ export function ExplorerSection({
   const [menuPosition, setMenuPosition] = useState<ContextMenuPosition | null>(null);
   return (
     <section
-      className={mergeClasses(classes.section, placement === 'top' && classes.topSection)}
+      className={mergeClasses(
+        classes.section,
+        placement === 'top' && classes.topSection,
+        first && classes.sectionFirst,
+        dropZone?.onDrop && classes.sectionDroppable,
+      )}
       aria-labelledby={headerId}
       data-collapsed={open ? undefined : ''}
       onContextMenu={(event) => {
@@ -447,7 +719,11 @@ export function ExplorerSection({
           {menu}
         </ContextMenu>
       )}
-      <div className={classes.sectionHeaderRow}>
+      <div
+        {...dropZone}
+        className={classes.sectionHeaderRow}
+        data-explorer-section-header=""
+      >
         <button
           id={headerId}
           type="button"
@@ -459,8 +735,14 @@ export function ExplorerSection({
           <span className={mergeClasses(classes.chevron, open && classes.chevronOpen)}>
             <ChevronRightRegular />
           </span>
-          {title}
+          <span
+            className={classes.sectionTitle}
+            title={title}
+          >
+            {title}
+          </span>
         </button>
+        {count !== undefined && <span className={classes.sectionCount}>{count}</span>}
         {actions && (
           <div
             className={classes.actions}
@@ -470,9 +752,18 @@ export function ExplorerSection({
           </div>
         )}
       </div>
+      {!open && summary && (
+        <span
+          className={classes.sectionSummary}
+          title={summary}
+        >
+          {summary}
+        </span>
+      )}
       <div
         id={bodyId}
-        className={classes.sectionBody}
+        className={flush ? classes.sectionBodyFlush : classes.sectionBody}
+        data-explorer-scroll={flush ? undefined : ''}
         hidden={!open}
       >
         {children}
@@ -488,6 +779,11 @@ export function Panel({ children, ...props }: HTMLAttributes<HTMLDivElement>) {
     <DrawerBody
       {...props}
       className="overflow-hidden p-0!"
+      onDragOver={(event) => {
+        if (event.defaultPrevented || !event.dataTransfer.types.includes('Files')) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'none';
+      }}
     >
       <div className={classes.root}>{children}</div>
     </DrawerBody>
@@ -527,80 +823,144 @@ export function PanelHeader({
   );
 }
 
+export function ExplorerSections({
+  id,
+  sections,
+  fill = 0,
+  fillOpen,
+  overlay,
+}: {
+  id: string;
+  sections: readonly { key: string; node: ReactNode }[];
+  fill?: number;
+  fillOpen: boolean;
+  overlay?: ReactNode;
+}) {
+  const classes = useStyles();
+  const { t } = useTranslation();
+  const savedHeights = useDrawerStore((state) => state.sectionHeights);
+  const saveHeights = useDrawerStore((state) => state.setSectionHeights);
+  const [dragHeights, setDragHeights] = useState<Record<string, number> | null>(null);
+  const paneElements = useRef(new Map<string, HTMLDivElement>());
+  const dragStart = useRef<Pane[]>([]);
+  const heightKey = (pane: string) => `${id}/${pane}`;
+  const heights = { ...savedHeights, ...dragHeights };
+
+  const measure = (): Pane[] =>
+    sections.map(({ key }) => {
+      const element = paneElements.current.get(key);
+      const top = element?.getBoundingClientRect().top ?? 0;
+      const message = element?.querySelector('[data-explorer-message]');
+      return {
+        key: heightKey(key),
+        height: element?.getBoundingClientRect().height ?? 0,
+        min: Math.max(MIN_PANE_HEIGHT, (message?.getBoundingClientRect().bottom ?? top) - top),
+        open: !!element && !element.querySelector(':scope > [data-collapsed]'),
+      };
+    });
+  const paneStyle = (key: string, index: number): CSSProperties => {
+    const height = heights[heightKey(key)];
+    return {
+      flexGrow: Math.max(1, 10 ** (8 - 4 * Math.abs(index - fill))),
+      flexBasis: index === fill ? 0 : (height ?? 'auto'),
+      maxHeight: index !== fill && fillOpen && height === undefined ? '40%' : undefined,
+    };
+  };
+
+  return (
+    <div className={classes.panes}>
+      {sections.map((pane, index) => (
+        <Fragment key={pane.key}>
+          {index > 0 && (
+            <Sash
+              label={t('explorer.resizeSections')}
+              onDragStart={() => {
+                dragStart.current = measure();
+              }}
+              onDrag={(delta) => setDragHeights(resizePanes(dragStart.current, index, delta))}
+              onDragEnd={() => {
+                if (dragHeights) saveHeights(dragHeights);
+                setDragHeights(null);
+              }}
+              onStep={(step) => saveHeights(resizePanes(measure(), index, step))}
+            />
+          )}
+          <div
+            ref={(element) => {
+              if (element) paneElements.current.set(pane.key, element);
+              else paneElements.current.delete(pane.key);
+            }}
+            className={mergeClasses(classes.pane, classes.fitMessage)}
+            style={paneStyle(pane.key, index)}
+          >
+            {pane.node}
+          </div>
+        </Fragment>
+      ))}
+      {overlay}
+    </div>
+  );
+}
+
 export function Explorer({
+  id,
   title,
   actions,
   search,
   onSearchChange,
+  resultCount,
   topSection,
   footer,
+  overlay,
+  libraryMenu,
   children,
   ...scrollAreaProps
 }: HTMLAttributes<HTMLDivElement> & {
+  id: string;
   title: string;
   actions: ReactNode;
   search: string;
   onSearchChange: (search: string) => void;
+  resultCount?: number;
   topSection?: ReactNode;
   footer?: ReactNode;
+  overlay?: ReactNode;
+  libraryMenu?: ReactNode;
 }) {
   const classes = useStyles();
   const { t } = useTranslation();
   const [scrolled, setScrolled] = useState(false);
+  const libraryOpen = useDrawerStore((state) => !state.collapsedLibraries.includes(id));
+  const setLibraryOpen = useDrawerStore((state) => state.setLibraryOpen);
+  const searching = search.trim() !== '';
   const panes = [
     {
       key: 'main',
       node: (
-        <div
-          {...scrollAreaProps}
-          className={classes.scrollArea}
-          onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 0)}
+        <ExplorerSection
+          title={t('explorer.library')}
+          open={libraryOpen || searching}
+          onOpenChange={(open) => setLibraryOpen(id, open)}
+          menu={libraryMenu}
+          dropZone={scrollAreaProps}
+          flush
+          first
         >
-          {children}
-        </div>
+          <div
+            {...scrollAreaProps}
+            className={classes.scrollArea}
+            data-explorer-scroll=""
+            onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 0)}
+          >
+            {children}
+          </div>
+        </ExplorerSection>
       ),
     },
     ...Children.toArray(footer)
       .filter(isValidElement)
       .map((node) => ({ key: String(node.key), node })),
   ];
-  // Remembered across reloads; while dragging, only this component updates, saved on release.
-  const savedWeights = useDrawerStore((state) => state.sectionWeights);
-  const saveWeights = useDrawerStore((state) => state.setSectionWeights);
-  const [dragWeights, setDragWeights] = useState<Record<string, number> | null>(null);
-  const weights = dragWeights ?? savedWeights;
-  const paneElements = useRef(new Map<string, HTMLDivElement>());
-  const dragHeights = useRef(new Map<string, number>());
-  const known = Object.values(weights);
-  const defaultWeight = known.length ? known.reduce((a, b) => a + b, 0) / known.length : 1;
-
-  const measure = () =>
-    new Map([...paneElements.current].map(([key, el]) => [key, el.getBoundingClientRect().height]));
-  const resize = (index: number, delta: number, heights: Map<string, number>) => {
-    const above = panes[index - 1]?.key;
-    const below = panes[index]?.key;
-    if (!above || !below) return null;
-    const collapsed = (key: string) =>
-      !!paneElements.current.get(key)?.querySelector('[data-collapsed]');
-    if (collapsed(above) || collapsed(below)) return null;
-    const aboveHeight = heights.get(above) ?? 0;
-    const belowHeight = heights.get(below) ?? 0;
-    const clamped = Math.min(
-      Math.max(delta, MIN_PANE_HEIGHT - aboveHeight),
-      belowHeight - MIN_PANE_HEIGHT,
-    );
-    return {
-      ...Object.fromEntries(heights),
-      [above]: aboveHeight + clamped,
-      [below]: belowHeight - clamped,
-    };
-  };
-  const endDrag = () => {
-    if (!dragWeights) return;
-    saveWeights(dragWeights);
-    setDragWeights(null);
-  };
-
   return (
     <Panel>
       <PanelHeader
@@ -616,6 +976,16 @@ export function Explorer({
           value={search}
           placeholder={t('explorer.search')}
           aria-label={t('explorer.search')}
+          contentAfter={
+            searching && resultCount !== undefined ? (
+              <span
+                className={classes.searchCount}
+                role="status"
+              >
+                {t('explorer.results', { count: resultCount })}
+              </span>
+            ) : undefined
+          }
           onChange={(_, data) => onSearchChange(data.value)}
           onKeyDown={(event) => {
             if (event.key === 'Escape' && search) {
@@ -625,44 +995,164 @@ export function Explorer({
           }}
         />
       </div>
-      <div className={classes.panes}>
-        {panes.map((pane, index) => {
-          const style: CSSProperties & Record<typeof PANE_WEIGHT, number> = {
-            [PANE_WEIGHT]: weights[pane.key] ?? defaultWeight,
-          };
-          return (
-            <Fragment key={pane.key}>
-              {index > 0 && (
-                <Sash
-                  label={t('explorer.resizeSections')}
-                  onDragStart={() => {
-                    dragHeights.current = measure();
-                  }}
-                  onDrag={(delta) => {
-                    const next = resize(index, delta, dragHeights.current);
-                    if (next) setDragWeights(next);
-                  }}
-                  onDragEnd={endDrag}
-                  onStep={(step) => {
-                    const next = resize(index, step, measure());
-                    if (next) saveWeights(next);
-                  }}
-                />
-              )}
-              <div
-                ref={(element) => {
-                  if (element) paneElements.current.set(pane.key, element);
-                  else paneElements.current.delete(pane.key);
-                }}
-                className={classes.pane}
-                style={style}
-              >
-                {pane.node}
-              </div>
-            </Fragment>
-          );
-        })}
-      </div>
+      <ExplorerSections
+        id={id}
+        sections={panes}
+        fillOpen={libraryOpen}
+        overlay={overlay}
+      />
     </Panel>
+  );
+}
+
+export type ExplorerCard = {
+  key: string;
+  icon: ReactElement;
+  label: string;
+  description: string;
+  onClick?: () => void;
+  menu?: ReactNode;
+};
+
+function ActionCard({ card }: { card: ExplorerCard }) {
+  const classes = useStyles();
+  const button = (
+    <button
+      type="button"
+      className={classes.card}
+      aria-haspopup={card.menu ? 'menu' : undefined}
+      onClick={card.onClick}
+    >
+      <span
+        className={classes.cardIcon}
+        aria-hidden
+      >
+        {card.icon}
+      </span>
+      <span className={classes.cardText}>
+        <span className={classes.cardLabel}>{card.label}</span>
+        <span className={classes.cardDescription}>{card.description}</span>
+      </span>
+      {card.menu && (
+        <ChevronRightRegular
+          className={classes.cardChevron}
+          aria-hidden
+        />
+      )}
+    </button>
+  );
+  if (!card.menu) return button;
+  return (
+    <Menu positioning="after-top">
+      <MenuTrigger disableButtonEnhancement>{button}</MenuTrigger>
+      <MenuPopover>
+        <MenuList>{card.menu}</MenuList>
+      </MenuPopover>
+    </Menu>
+  );
+}
+
+export type ExplorerDrop = { title: string; description: string; onChoose: () => void };
+
+export function ExplorerEmpty({
+  icon,
+  title,
+  body,
+  cards = [],
+  links = [],
+  drop,
+}: {
+  icon: ReactElement;
+  title: string;
+  body?: string;
+  cards?: readonly ExplorerCard[];
+  links?: readonly { label: string; onClick: () => void }[];
+  drop?: ExplorerDrop;
+}) {
+  const classes = useStyles();
+  const { t } = useTranslation();
+  return (
+    <div
+      className={classes.empty}
+      data-explorer-empty=""
+    >
+      <span
+        className={classes.emptyIcon}
+        aria-hidden
+      >
+        {icon}
+      </span>
+      <p
+        className={classes.emptyTitle}
+        role="status"
+      >
+        {title}
+      </p>
+      {body && <p className={classes.emptyBody}>{body}</p>}
+      {cards.length > 0 && (
+        <div className={classes.cards}>
+          {cards.map((card) => (
+            <ActionCard
+              key={card.key}
+              card={card}
+            />
+          ))}
+        </div>
+      )}
+      {links.length > 0 && (
+        <div className={classes.links}>
+          {links.map((link) => (
+            <Button
+              key={link.label}
+              className={classes.link}
+              appearance="transparent"
+              size="small"
+              onClick={link.onClick}
+            >
+              {link.label}
+            </Button>
+          ))}
+        </div>
+      )}
+      {drop && (
+        <button
+          type="button"
+          className={classes.dropZone}
+          onClick={drop.onChoose}
+        >
+          <ArrowUploadRegular
+            className={classes.dropZoneIcon}
+            aria-hidden
+          />
+          <span className={classes.dropZoneTitle}>{drop.title}</span>
+          <span>{drop.description}</span>
+          <span className={classes.dropZoneChoose}>{t('explorer.dropZone.choose')}</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function ExplorerError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const classes = useStyles();
+  const { t } = useTranslation();
+  return (
+    <div
+      className={classes.error}
+      role="alert"
+    >
+      <ErrorCircleRegular
+        className={classes.errorIcon}
+        aria-hidden
+      />
+      <span className={classes.errorText}>{message}</span>
+      <Button
+        appearance="transparent"
+        size="small"
+        onClick={onRetry}
+      >
+        {t('common.retry')}
+      </Button>
+    </div>
   );
 }

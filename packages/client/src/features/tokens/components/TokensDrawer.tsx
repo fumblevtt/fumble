@@ -1,12 +1,20 @@
 import { useTokenMutations, useTokens } from '@client/api/tokens';
 import { queryKeys } from '@client/api/queryKeys';
 import {
+  ExplorerDropOverlay,
   FileExplorerTree,
   useExplorerDropZone,
 } from '@client/components/Explorer/core/FileExplorerTree';
 import { itemKey } from '@client/components/Explorer/core/logic';
-import { Explorer, ExplorerMessage } from '@client/components/Explorer/Explorer';
-import { getTargetFolder } from '@client/components/Explorer/tree';
+import { Explorer, ExplorerEmpty, ExplorerError } from '@client/components/Explorer/Explorer';
+import {
+  countMatches,
+  getTargetFolder,
+  isSearching,
+  matchesSearch,
+} from '@client/components/Explorer/tree';
+import { displayName } from '@fumblevtt/shared';
+import { MenuItem } from '@fluentui/react-components';
 import { IconAction } from '@client/components/IconAction';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { showToast } from '@client/components/Toast/toast.service';
@@ -14,12 +22,14 @@ import { TOKENS_TREE, useTokensState } from '@client/features/tokens/stores/toke
 import type { TokenLibraryEntry, TokenTemplate } from '@fumblevtt/shared';
 import {
   ArrowClockwiseRegular,
+  BotRegular,
   FolderAddRegular,
   PersonAddRegular,
+  SearchRegular,
   SubtractSquareMultipleRegular,
 } from '@fluentui/react-icons';
 import { queryClient } from '@client/lib/queryClient';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PlayerTokensSection } from './PlayerTokensSection';
 import { type TokenEditorDraft, TokenEditor } from './TokenEditor';
@@ -45,6 +55,7 @@ export function TokensDrawer({
     (entry) => !entry.token?.playerId || !playerIds.has(entry.token.playerId),
   );
   const [draft, setDraft] = useState<TokenEditorDraft | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const explorer = useTokensExplorer({
     entries,
     onEdit: (entry) => setDraft({ entry, parentPath: entry.parentPath }),
@@ -53,6 +64,7 @@ export function TokensDrawer({
   });
   const { store } = explorer.adapter;
   const search = useTokensState((state) => state.search);
+  const creating = useTokensState((state) => state.pendingCreate !== null);
   const drop = useExplorerDropZone(explorer.adapter, explorer.actions, TOKENS_TREE, entries);
 
   const showError = (error: Error) =>
@@ -94,19 +106,59 @@ export function TokensDrawer({
     );
   };
 
+  const searching = isSearching(search);
+  const playerMatches = playerTokens.players.filter((player) =>
+    matchesSearch(displayName(player), search),
+  ).length;
+  const matches = countMatches(entries, search) + (searching ? playerMatches : 0);
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.room(roomId).tokens });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.room(roomId).users });
+  };
+
   return (
     <Explorer
       {...drop}
+      id="tokens"
       title={t('tokens.title')}
       search={search}
       onSearchChange={store.getState().setSearch}
-      footer={
-        <PlayerTokensSection
-          key="players"
-          playerTokens={playerTokens}
-          onPlace={onPlacePlayerToken}
-          onEdit={editPlayerToken}
+      resultCount={matches}
+      libraryMenu={
+        <>
+          <MenuItem
+            icon={<PersonAddRegular />}
+            onClick={() => setDraft({ parentPath: null })}
+          >
+            {t('tokens.new')}
+          </MenuItem>
+          <MenuItem
+            icon={<FolderAddRegular />}
+            onClick={() =>
+              store.getState().beginCreate({ tree: TOKENS_TREE, kind: 'folder', parentPath: null })
+            }
+          >
+            {t('tokens.newFolder')}
+          </MenuItem>
+        </>
+      }
+      overlay={
+        <ExplorerDropOverlay
+          store={store}
+          rootLabel={() => t('explorer.library')}
+          describe={(count) => t('tokens.drop.files', { count })}
+          rejected={t('tokens.drop.rejected')}
         />
+      }
+      footer={
+        searching && playerMatches === 0 ? undefined : (
+          <PlayerTokensSection
+            key="players"
+            playerTokens={playerTokens}
+            onPlace={onPlacePlayerToken}
+            onEdit={editPlayerToken}
+          />
+        )
       }
       actions={
         <>
@@ -127,10 +179,7 @@ export function TokensDrawer({
           <IconAction
             label={t('common.refresh')}
             icon={<ArrowClockwiseRegular />}
-            onClick={() => {
-              void queryClient.invalidateQueries({ queryKey: queryKeys.room(roomId).tokens });
-              void queryClient.invalidateQueries({ queryKey: queryKeys.room(roomId).users });
-            }}
+            onClick={refresh}
           />
           <IconAction
             label={t('tokens.collapse')}
@@ -140,8 +189,74 @@ export function TokensDrawer({
         </>
       }
     >
-      {isError && <ExplorerMessage>{t('tokens.errors.load')}</ExplorerMessage>}
-      {isSuccess && !entries.length && <ExplorerMessage>{t('tokens.empty')}</ExplorerMessage>}
+      <input
+        ref={fileInput}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        onChange={(event) => {
+          const files = [...(event.currentTarget.files ?? [])];
+          event.currentTarget.value = '';
+          void explorer.actions.upload(TOKENS_TREE, files, null);
+        }}
+      />
+      {isError && (
+        <ExplorerError
+          message={t('tokens.errors.load')}
+          onRetry={refresh}
+        />
+      )}
+      {isSuccess && !entries.length && !searching && !creating && (
+        <ExplorerEmpty
+          icon={<BotRegular />}
+          title={t('tokens.empty.title')}
+          body={t('tokens.empty.body')}
+          cards={[
+            {
+              key: 'token',
+              icon: <PersonAddRegular />,
+              label: t('tokens.new'),
+              description: t('tokens.empty.newTokenHint'),
+              onClick: () => setDraft({ parentPath: null }),
+            },
+            {
+              key: 'folder',
+              icon: <FolderAddRegular />,
+              label: t('tokens.newFolder'),
+              description: t('tokens.empty.newFolderHint'),
+              onClick: () =>
+                store
+                  .getState()
+                  .beginCreate({ tree: TOKENS_TREE, kind: 'folder', parentPath: null }),
+            },
+          ]}
+          drop={{
+            title: t('tokens.empty.dropTitle'),
+            description: t('tokens.empty.dropHint'),
+            onChoose: () => fileInput.current?.click(),
+          }}
+        />
+      )}
+      {searching && matches === 0 && (
+        <ExplorerEmpty
+          icon={<SearchRegular />}
+          title={t('tokens.noResults', { query: search.trim() })}
+          body={t('tokens.noResultsBody')}
+          cards={[
+            {
+              key: 'create',
+              icon: <PersonAddRegular />,
+              label: t('tokens.createNamed', { name: search.trim() }),
+              description: t('tokens.createNamedHint'),
+              onClick: () => setDraft({ parentPath: null, name: search.trim() }),
+            },
+          ]}
+          links={[
+            { label: t('explorer.clearSearch'), onClick: () => store.getState().setSearch('') },
+          ]}
+        />
+      )}
       <FileExplorerTree
         adapter={explorer.adapter}
         actions={explorer.actions}

@@ -10,6 +10,7 @@ import {
   test,
   uploadFile,
 } from './fixtures';
+import { box } from './layout';
 
 const MP3 = [0x49, 0x44, 0x33, 0x04, 0, 0, 0, 0, 0, 0, 0xff, 0xfb, 0x90, 0x64, 0, 0, 7, 7, 7, 7];
 
@@ -76,7 +77,7 @@ test('playing a track for everyone lists it under now playing', async ({ page })
     .getByRole('button', { name: /Stop/ })
     .first()
     .click();
-  await expect(page.getByRole('region', { name: /^Now playing/ })).not.toContainText('Battle');
+  await expect(page.getByRole('region', { name: /^Now playing/ })).toHaveCount(0);
 });
 
 test('a track dropped from the computer uploads into the folder under the pointer', async ({
@@ -115,6 +116,18 @@ function silentWav(seconds: number) {
   return [...bytes];
 }
 
+async function uploadWav(gm: Session, name: string) {
+  const { status, text } = await uploadFile(
+    gm.page,
+    `/api/rooms/${gm.roomId}/audio`,
+    {},
+    { name, type: 'audio/wav', bytes: silentWav(30) },
+  );
+  expect(status).toBe(200);
+  const track: { id: string } = JSON.parse(text);
+  return track.id;
+}
+
 test('the tab of a scene shows when its audio plays', async ({ page }) => {
   const gm = await gamemasterOn(page, 'Audio');
   const { status, text } = await uploadFile(
@@ -141,4 +154,36 @@ test('the tab of a scene shows when its audio plays', async ({ page }) => {
 
   expect((await api(page, 'PUT', sceneAudio, { trackIds: [] })).status).toBe(200);
   await expect(indicator).toHaveCount(0);
+});
+
+test('a long track name leaves room for its duration', async ({ page }) => {
+  const gm = await openAudio(page);
+  const name = '14999_259475_Cello_in_The_Middle_East-16-bit_master_final_version';
+  for (const file of [`${name}.wav`, 'Rain.wav']) {
+    const path = `/api/rooms/${gm.roomId}/audio/${await uploadWav(gm, file)}`;
+    expect((await api(page, 'PATCH', path, { duration: 30 })).status).toBe(200);
+  }
+  for (const width of [160, 400]) {
+    await page.evaluate((value) => {
+      const saved = JSON.parse(localStorage.getItem('SCENES_DRAWER') ?? '{}');
+      saved.state.width = value;
+      localStorage.setItem('SCENES_DRAWER', JSON.stringify(saved));
+    }, width);
+    await page.reload();
+    const long = audio(page).row(name);
+    const ends = async () =>
+      Promise.all(
+        [long, audio(page).row('Rain')].map(async (row) => {
+          const duration = row.getByText('0:30', { exact: true });
+          expect(await duration.evaluate((text) => text.scrollWidth - text.clientWidth)).toBe(0);
+          const { x, width: wide } = await box(duration);
+          return Math.round(x + wide);
+        }),
+      );
+    await expect(long).toBeVisible();
+    const [longEnd, shortEnd] = await ends();
+    expect(longEnd, 'durations line up').toBe(shortEnd);
+    await long.hover();
+    expect((await ends())[0], 'also with the play button showing').toBe(shortEnd);
+  }
 });

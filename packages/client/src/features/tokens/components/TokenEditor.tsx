@@ -51,6 +51,7 @@ const useStyles = makeStyles({
 export type TokenEditorDraft = {
   entry?: TokenLibraryEntry;
   parentPath: string | null;
+  name?: string;
 };
 
 export function TokenEditor({
@@ -70,7 +71,7 @@ export function TokenEditor({
   const [token, setToken] = useState<TokenTemplate>(() => ({
     ...DEFAULT_TOKEN,
     ...draft.entry?.token,
-    name: draft.entry?.token?.name ?? draft.entry?.name ?? '',
+    name: draft.entry?.token?.name ?? draft.entry?.name ?? draft.name ?? '',
   }));
   const [loadingImage, setLoadingImage] = useState(false);
   const busy = pending || loadingImage;

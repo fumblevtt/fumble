@@ -10,6 +10,7 @@ import {
   type ExplorerAdapter,
   useExplorerActions,
 } from '@client/components/Explorer/core/useExplorerActions';
+import { isNoteFile } from '@client/components/Explorer/files';
 import { isInFolder } from '@client/components/Explorer/paths';
 import { useDialog } from '@client/components/Dialog/DialogProvider';
 import { useRoomId } from '@client/components/Room/RoomContext';
@@ -153,6 +154,7 @@ export function useNotesExplorer() {
       });
       return results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
     },
+    acceptsFile: isNoteFile,
     clipboard: ['cut', 'copy'],
     crossTree: true,
     linkKind: 'note',

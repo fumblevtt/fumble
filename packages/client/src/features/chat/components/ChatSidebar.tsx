@@ -24,7 +24,13 @@ import {
   DialogSurface,
   DialogTitle,
   makeStyles,
+  Menu,
   MenuItem,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
+  MessageBar,
+  MessageBarBody,
   mergeClasses,
   Spinner,
   tokens,
@@ -32,16 +38,24 @@ import {
 } from '@fluentui/react-components';
 import {
   ArrowDownRegular,
-  ArrowUploadRegular,
   BroomRegular,
   ChatRegular,
+  ChevronDoubleUpRegular,
   DeleteRegular,
   EditRegular,
+  MoreHorizontalRegular,
 } from '@fluentui/react-icons';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isLocal, isOwnText, useChat, useChatDeletion, useLocalChat } from '../api/chat';
+import {
+  isLocal,
+  isOwnText,
+  useChat,
+  useChatDeletion,
+  useDeliver,
+  useLocalChat,
+} from '../api/chat';
 import { useUnreadChat } from '../stores/unread';
 import { audience, audienceLabel } from '../utils/audience';
 import { mentions } from '../utils/markdown';
@@ -210,7 +224,56 @@ const useStyles = makeStyles({
     color: tokens.colorNeutralForeground3,
     textAlign: 'center',
   },
-  emptyIcon: { fontSize: '32px' },
+  emptyIcon: {
+    display: 'grid',
+    placeItems: 'center',
+    width: '48px',
+    height: '48px',
+    marginBottom: tokens.spacingVerticalXS,
+    borderRadius: tokens.borderRadiusCircular,
+    backgroundColor: tokens.colorBrandBackground2,
+    color: tokens.colorBrandForeground2,
+    fontSize: '24px',
+  },
+  emptyTitle: { color: tokens.colorNeutralForeground1, fontWeight: tokens.fontWeightSemibold },
+  chips: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: tokens.spacingHorizontalSNudge,
+    marginTop: tokens.spacingVerticalS,
+  },
+  chip: { fontFamily: tokens.fontFamilyMonospace },
+  jumpLabel: { whiteSpace: 'nowrap' },
+  mentionChip: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    height: '16px',
+    marginLeft: tokens.spacingHorizontalXS,
+    padding: '0 6px',
+    borderRadius: tokens.borderRadiusCircular,
+    backgroundColor: tokens.colorNeutralBackground1,
+    color: tokens.colorBrandForeground1,
+    fontSize: tokens.fontSizeBase100,
+    fontWeight: tokens.fontWeightBold,
+    whiteSpace: 'nowrap',
+  },
+  banner: { flexShrink: 0, borderRadius: 0 },
+  pending: { opacity: 0.6 },
+  failed: {
+    display: 'flex',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    columnGap: tokens.spacingHorizontalXS,
+    gridColumn: '2',
+    color: tokens.colorStatusDangerForeground1,
+    fontSize: tokens.fontSizeBase200,
+  },
+  delivery: {
+    gridColumn: '2',
+    color: tokens.colorNeutralForeground3,
+    fontSize: tokens.fontSizeBase200,
+  },
   srOnly: {
     position: 'absolute',
     width: '1px',
@@ -234,6 +297,7 @@ function DayDivider({ label }: { label: string }) {
 }
 
 const MESSAGE_SOUND = '/sounds/chat-message.ogg';
+const CHIPS = ['/r 1d20', '/me ', '@', '/help'];
 const TOAST_TIMEOUT = 6000;
 
 export function ChatSidebar() {
@@ -243,8 +307,11 @@ export function ChatSidebar() {
   const canChat = useCan(roomId)(RolePermission.Chat);
   const { data: me } = usePlayerProfile(roomId);
   const isAdmin = !!me && isRoomAdmin(me.permission);
-  const { socket } = useRoomSocket();
+  const { socket, status } = useRoomSocket();
   const messages = useChat(roomId);
+  const deliver = useDeliver();
+  const delivery = useLocalChat((state) => state.delivery);
+  const requestPrefill = useLocalChat((state) => state.requestPrefill);
   const { remove, clear } = useChatDeletion(roomId);
   const [confirmClear, setConfirmClear] = useState(false);
   const [menu, setMenu] = useState<(ContextMenuPosition & { message: ChatMessage }) | null>(null);
@@ -434,6 +501,22 @@ export function ChatSidebar() {
     });
   };
 
+  const newCount =
+    awayAt === null
+      ? 0
+      : items.slice(awayAt).filter((message) => message.playerId !== me?.id).length;
+  const newMentions =
+    awayAt === null || !myName
+      ? 0
+      : items
+          .slice(awayAt)
+          .filter(
+            (message) =>
+              message.kind === 'text' &&
+              message.playerId !== me?.id &&
+              mentions(message.text, myName),
+          ).length;
+
   return (
     <Panel aria-label={t('chat.title')}>
       <PanelHeader
@@ -442,19 +525,47 @@ export function ChatSidebar() {
           <>
             <IconAction
               label={t('chat.toTop')}
-              icon={<ArrowUploadRegular />}
+              icon={<ChevronDoubleUpRegular />}
               onClick={() => virtualizer.scrollToIndex(0, { align: 'start' })}
             />
             {isAdmin && (
-              <IconAction
-                label={t('chat.clear')}
-                icon={<BroomRegular />}
-                onClick={() => setConfirmClear(true)}
-              />
+              <Menu>
+                <MenuTrigger disableButtonEnhancement>
+                  <Tooltip
+                    content={t('chat.more')}
+                    relationship="label"
+                  >
+                    <Button
+                      appearance="subtle"
+                      size="small"
+                      icon={<MoreHorizontalRegular />}
+                    />
+                  </Tooltip>
+                </MenuTrigger>
+                <MenuPopover>
+                  <MenuList>
+                    <MenuItem
+                      icon={<BroomRegular />}
+                      onClick={() => setConfirmClear(true)}
+                    >
+                      {t('chat.clear')}
+                    </MenuItem>
+                  </MenuList>
+                </MenuPopover>
+              </Menu>
             )}
           </>
         }
       />
+      {status === 'reconnecting' && (
+        <MessageBar
+          className={classes.banner}
+          intent="warning"
+          layout="multiline"
+        >
+          <MessageBarBody>{t('chat.reconnecting')}</MessageBarBody>
+        </MessageBar>
+      )}
       <div className={classes.viewport}>
         <div
           ref={scrollRef}
@@ -476,12 +587,37 @@ export function ChatSidebar() {
           {messages.isError && <Caption1 className="p-3">{messages.error.message}</Caption1>}
           {messages.isSuccess && items.length === 0 && (
             <div className={classes.empty}>
-              <ChatRegular
+              <span
                 className={classes.emptyIcon}
                 aria-hidden
-              />
-              <Body1>{t('chat.empty')}</Body1>
+              >
+                <ChatRegular />
+              </span>
+              <Body1 className={classes.emptyTitle}>{t('chat.empty')}</Body1>
               <Caption1>{t('chat.emptyHint')}</Caption1>
+              {canChat && (
+                <div className={classes.chips}>
+                  {CHIPS.map((chip) => (
+                    <Button
+                      key={chip}
+                      className={classes.chip}
+                      shape="circular"
+                      size="small"
+                      onClick={() => {
+                        requestPrefill(chip);
+                        requestAnimationFrame(() => {
+                          const input = document.getElementById(CHAT_INPUT_ID);
+                          if (!(input instanceof HTMLTextAreaElement)) return;
+                          input.focus();
+                          input.setSelectionRange(chip.length, chip.length);
+                        });
+                      }}
+                    >
+                      {chip}
+                    </Button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
           {stickyMessage && (
@@ -509,6 +645,7 @@ export function ChatSidebar() {
                 mentions(message.text, myName);
               const editable = isOwnText(message, me?.id) && message.kind === 'text';
               const deletable = canDelete(message);
+              const failure = delivery[message.id];
               return (
                 <li
                   key={row.key}
@@ -536,6 +673,7 @@ export function ChatSidebar() {
                       classes.row,
                       audienceLabel(message, t) !== null && classes.private,
                       mentioned && classes.mentioned,
+                      delivery[message.id]?.state === 'pending' && classes.pending,
                     )}
                   >
                     <Tooltip
@@ -558,6 +696,24 @@ export function ChatSidebar() {
                       newest={newestRolls.has(message.id)}
                       grouped={grouped}
                     />
+                    {delivery[message.id]?.state === 'pending' && (
+                      <span className={classes.delivery}>{t('chat.sending')}</span>
+                    )}
+                    {failure?.state === 'failed' && message.kind === 'text' && (
+                      <span
+                        className={classes.failed}
+                        role="alert"
+                      >
+                        {t('chat.sendFailed', { reason: failure.reason })}
+                        <Button
+                          appearance="transparent"
+                          size="small"
+                          onClick={() => void deliver(message)}
+                        >
+                          {t('common.retry')}
+                        </Button>
+                      </span>
+                    )}
                     {(editable || deletable) && (
                       <div className={mergeClasses(classes.actions, 'chat-row-actions')}>
                         {editable && (
@@ -585,13 +741,27 @@ export function ChatSidebar() {
         {awayAt !== null && items.length > 0 && (
           <Button
             className={classes.jump}
-            appearance={items.length > awayAt ? 'primary' : 'secondary'}
+            appearance={newCount > 0 ? 'primary' : 'secondary'}
             shape="circular"
             size="small"
             icon={<ArrowDownRegular />}
             onClick={scrollToEnd}
           >
-            {items.length > awayAt ? t('chat.newMessages') : t('chat.toBottom')}
+            {newCount > 0 ? (
+              <>
+                <span className={classes.jumpLabel}>{t('chat.newCount', { count: newCount })}</span>
+                {newMentions > 0 && (
+                  <span
+                    className={classes.mentionChip}
+                    aria-label={t('chat.newMentions', { count: newMentions })}
+                  >
+                    @ {newMentions}
+                  </span>
+                )}
+              </>
+            ) : (
+              t('chat.toBottom')
+            )}
           </Button>
         )}
       </div>

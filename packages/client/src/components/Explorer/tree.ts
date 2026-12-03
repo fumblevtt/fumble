@@ -66,6 +66,20 @@ export const isSearching = (search: string) => search.trim() !== '';
 export const matchesSearch = (name: string, search: string) =>
   name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
 
+export type NameMatch = { before: string; match: string; after: string };
+
+export function splitMatch(name: string, search: string): NameMatch | null {
+  const query = search.trim().toLocaleLowerCase();
+  if (!query) return null;
+  const start = name.toLocaleLowerCase().indexOf(query);
+  if (start < 0) return null;
+  const end = start + query.length;
+  return { before: name.slice(0, start), match: name.slice(start, end), after: name.slice(end) };
+}
+
+export const countMatches = (items: readonly Named[], search: string) =>
+  isSearching(search) ? items.filter((item) => matchesSearch(item.name, search)).length : 0;
+
 export function filterTreeItems<T extends TreeEntry>(items: readonly T[], search: string): T[] {
   if (!isSearching(search)) return [...items];
   const kept = new Set<string>();

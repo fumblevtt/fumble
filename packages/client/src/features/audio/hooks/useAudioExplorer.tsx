@@ -27,7 +27,8 @@ import { TrackPlayButton } from '../components/TrackPlayButton';
 import { type AudioUpload, UploadProgressRing } from '../components/UploadProgressRing';
 import { AUDIO_TREE, useAudioStore } from '../stores/audio';
 import { useAudioEngineState } from './useRoomAudio';
-import { isPlaying } from '../utils/playback';
+import { formatTime, isPlaying } from '../utils/playback';
+import { isAudioFile } from '@client/components/Explorer/files';
 
 export const AUDIO_DRAG_TYPE = 'application/x-fumblevtt-audio-item';
 
@@ -168,6 +169,9 @@ export function useAudioExplorer({
       return isPlaying(status) ? <MusicNote2Filled /> : <MusicNote2Regular />;
     },
     inert: (item) => item.path.startsWith(UPLOAD_PREFIX),
+    acceptsFile: isAudioFile,
+    description: (item) => (item.track?.duration ? formatTime(item.track.duration) : undefined),
+    fixedDescription: true,
     emphasize: (item) => !!item.id && isPlaying(statuses[item.id]),
     openLabel: t('audio.play'),
     open: ({ item }, { preview }) => {

@@ -3,6 +3,7 @@ import {
   type ExplorerAdapter,
   useExplorerActions,
 } from '@client/components/Explorer/core/useExplorerActions';
+import { isImageFile } from '@client/components/Explorer/files';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { DEFAULT_TOKEN, type TokenLibraryEntry } from '@fumblevtt/shared';
 import { readTokenImage } from '@client/utils/userAppearance';
@@ -76,6 +77,10 @@ export function useTokensExplorer({
         icon: <FolderAddRegular />,
       },
     ],
+    acceptsFile: isImageFile,
+    description: (item) =>
+      item.token && !item.isFolder ? `${item.token.width}×${item.token.height}` : undefined,
+    fixedDescription: true,
     clipboard: ['cut', 'copy'],
     crossTree: false,
     icon: (item, open) =>

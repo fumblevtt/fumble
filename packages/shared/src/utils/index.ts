@@ -7,3 +7,4 @@ export * from './color';
 export * from './mergePatch';
 export * from './links';
 export * from './noteLinks';
+export * from './dice';

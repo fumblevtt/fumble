@@ -5,7 +5,9 @@ import {
   type ExplorerAdapter,
   useExplorerActions,
 } from '@client/components/Explorer/core/useExplorerActions';
+import { isJsonFile } from '@client/components/Explorer/files';
 import { isInFolder } from '@client/components/Explorer/paths';
+import { useRoomModules } from '@client/api/modules';
 import { queryKeys } from '@client/api/queryKeys';
 import { queryClient } from '@client/lib/queryClient';
 import { fetchSheetModule } from '@client/hooks/useSheetModule';
@@ -41,6 +43,8 @@ export function useCharactersExplorer() {
   const openCharacter = useOpenCharacter();
   const canManage = useCanManageCharacters();
   const modules = useCharacterModules();
+  const { data: roomModules = NO_TREES } = useRoomModules(roomId);
+  const moduleTitles = new Map(roomModules.map((module) => [module.moduleId, module.title]));
   const { data: trees = NO_TREES } = useCharacterTrees(roomId);
   const mutations = useCharacterMutations(roomId);
   const exportCharacter = useExportCharacter(roomId);
@@ -182,6 +186,10 @@ export function useCharactersExplorer() {
       />
     ),
     canRename: (item) => item.isFolder,
+    description: (item) =>
+      item.isFolder || !item.moduleId ? undefined : (moduleTitles.get(item.moduleId) ?? undefined),
+    badge: (item) => (item.disabled ? t('characters.moduleRemoved') : undefined),
+    acceptsFile: isJsonFile,
     open: ({ item }, { preview }) => openCharacter(item, { preview, focus: !preview }),
     menuItems: (selected) => {
       const [single] = selected;

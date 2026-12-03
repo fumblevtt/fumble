@@ -1,12 +1,19 @@
 import { useAudioLibrary, useAudioMutations } from '@client/api/audio';
 import { queryKeys } from '@client/api/queryKeys';
 import {
+  ExplorerDropOverlay,
   FileExplorerTree,
   useExplorerDropZone,
 } from '@client/components/Explorer/core/FileExplorerTree';
 import { itemKey } from '@client/components/Explorer/core/logic';
-import { Explorer, ExplorerMessage, revealTreeRow } from '@client/components/Explorer/Explorer';
-import { getTargetFolder } from '@client/components/Explorer/tree';
+import {
+  Explorer,
+  ExplorerEmpty,
+  ExplorerError,
+  revealTreeRow,
+} from '@client/components/Explorer/Explorer';
+import { countMatches, getTargetFolder, isSearching } from '@client/components/Explorer/tree';
+import { MenuItem } from '@fluentui/react-components';
 import { IconAction } from '@client/components/IconAction';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { showToast } from '@client/components/Toast/toast.service';
@@ -16,6 +23,8 @@ import {
   ArrowClockwiseRegular,
   ArrowUploadRegular,
   FolderAddRegular,
+  MusicNote2Regular,
+  SearchRegular,
   SubtractSquareMultipleRegular,
 } from '@fluentui/react-icons';
 import { useRef } from 'react';
@@ -36,10 +45,11 @@ export function AudioDrawer() {
   };
   const { adapter, actions, treeItems, control } = useAudioExplorer({ chooseFiles });
   const { store } = adapter;
-  const { isError } = useAudioLibrary(roomId);
+  const { isError, isSuccess } = useAudioLibrary(roomId);
   const { update } = useAudioMutations(roomId);
   const { tracks: statuses } = useAudioEngineState();
   const search = useAudioState((state) => state.search);
+  const creating = useAudioState((state) => state.pendingCreate !== null);
   const drop = useExplorerDropZone(adapter, actions, AUDIO_TREE, treeItems);
   const entriesById = new Map(
     adapter.items.flatMap(({ item }) => (item.id ? [[item.id, item]] : [])),
@@ -60,12 +70,48 @@ export function AudioDrawer() {
     revealTreeRow(document.body, 'data-explorer-key', key);
   };
 
+  const searching = isSearching(search);
+  const matches = countMatches(
+    adapter.items.map(({ item }) => item),
+    search,
+  );
+  const refresh = () =>
+    void queryClient.invalidateQueries({ queryKey: queryKeys.room(roomId).audio });
+  const newFolder = () =>
+    store.getState().beginCreate({ tree: AUDIO_TREE, kind: 'folder', parentPath: null });
+
   return (
     <Explorer
       {...drop}
+      id="audio"
       title={t('audio.title')}
       search={search}
       onSearchChange={store.getState().setSearch}
+      resultCount={matches}
+      libraryMenu={
+        <>
+          <MenuItem
+            icon={<ArrowUploadRegular />}
+            onClick={() => chooseFiles(null)}
+          >
+            {t('audio.upload')}
+          </MenuItem>
+          <MenuItem
+            icon={<FolderAddRegular />}
+            onClick={newFolder}
+          >
+            {t('audio.newFolder')}
+          </MenuItem>
+        </>
+      }
+      overlay={
+        <ExplorerDropOverlay
+          store={store}
+          rootLabel={() => t('explorer.library')}
+          describe={(count) => t('audio.drop.files', { count })}
+          rejected={t('audio.drop.rejected')}
+        />
+      }
       topSection={
         <PlaybackSection
           entriesById={entriesById}
@@ -99,9 +145,7 @@ export function AudioDrawer() {
           <IconAction
             label={t('common.refresh')}
             icon={<ArrowClockwiseRegular />}
-            onClick={() =>
-              void queryClient.invalidateQueries({ queryKey: queryKeys.room(roomId).audio })
-            }
+            onClick={refresh}
           />
           <IconAction
             label={t('audio.collapse')}
@@ -123,6 +167,50 @@ export function AudioDrawer() {
           void actions.upload(AUDIO_TREE, files, uploadFolder.current);
         }}
       />
+      {isError && (
+        <ExplorerError
+          message={t('audio.errors.load')}
+          onRetry={refresh}
+        />
+      )}
+      {isSuccess && !treeItems.length && !searching && !creating && (
+        <ExplorerEmpty
+          icon={<MusicNote2Regular />}
+          title={t('audio.empty.title')}
+          body={t('audio.empty.body')}
+          cards={[
+            {
+              key: 'upload',
+              icon: <ArrowUploadRegular />,
+              label: t('audio.upload'),
+              description: t('audio.empty.uploadHint'),
+              onClick: () => chooseFiles(null),
+            },
+            {
+              key: 'folder',
+              icon: <FolderAddRegular />,
+              label: t('audio.newFolder'),
+              description: t('audio.empty.newFolderHint'),
+              onClick: newFolder,
+            },
+          ]}
+          drop={{
+            title: t('audio.empty.dropTitle'),
+            description: t('audio.empty.dropHint'),
+            onChoose: () => chooseFiles(null),
+          }}
+        />
+      )}
+      {searching && matches === 0 && (
+        <ExplorerEmpty
+          icon={<SearchRegular />}
+          title={t('audio.noResults', { query: search.trim() })}
+          body={t('explorer.noResults.body')}
+          links={[
+            { label: t('explorer.clearSearch'), onClick: () => store.getState().setSearch('') },
+          ]}
+        />
+      )}
       <FileExplorerTree
         adapter={adapter}
         actions={actions}
@@ -130,7 +218,6 @@ export function AudioDrawer() {
         items={treeItems}
         label={t('audio.title')}
       />
-      {isError && <ExplorerMessage>{t('audio.errors.load')}</ExplorerMessage>}
     </Explorer>
   );
 }
