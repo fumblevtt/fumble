@@ -1,12 +1,28 @@
+import { useAudioLibrary } from '@client/api/audio';
+import { useNotes } from '@client/api/notes';
+import { useCan } from '@client/api/permissions';
+import { usePlayerProfile } from '@client/api/player/useProfile';
 import { useRoomSocket } from '@client/api/socket/RoomSocketProvider';
 import { useRoomId } from '@client/components/Room/RoomContext';
+import { showToast } from '@client/components/Toast/toast.service';
 import { useAudioEngine } from '@client/features/audio/hooks/useRoomAudio';
 import { isPlaying } from '@client/features/audio/utils/playback';
+import { useCharacterTrees } from '@client/features/characters/api/characters';
+import { useScenes } from '@client/features/scenes/api/scenes';
 import { useSceneTabs } from '@client/hooks/useSceneTabs';
 import { useTabsStore } from '@client/stores/tabs';
-import { audioKey, parseAppLink, parseElementLink, WebsocketEvents } from '@fumblevtt/shared';
+import {
+  type AppLink,
+  audioKey,
+  isRoomAdmin,
+  parseAppLink,
+  parseElementLink,
+  RolePermission,
+  WebsocketEvents,
+} from '@fumblevtt/shared';
 import { asElementId } from '@drawback/core';
 import { useEffect, useEffectEvent, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { BoardEditor } from './boardEditor';
 
 type FocusTarget = { sceneId: string | undefined; elementId: string };
@@ -32,6 +48,7 @@ export function useBoardLinks({
   mountedSceneId: string | undefined;
   focusElement: string | undefined;
 }) {
+  const { t } = useTranslation();
   const roomId = useRoomId();
   const tabs = useTabsStore();
   const { openScene } = useSceneTabs();
@@ -39,9 +56,28 @@ export function useBoardLinks({
   const audio = useAudioEngine();
   const pending = useRef<FocusTarget | null>(null);
 
+  const { data: me } = usePlayerProfile(roomId);
+  const canNavigate = useCan(roomId)(RolePermission.NavigateScenes);
+  const { data: scenes } = useScenes(roomId, { enabled: canNavigate });
+  const { data: notes } = useNotes(roomId);
+  const { data: characterTrees } = useCharacterTrees(roomId);
+  const { data: tracks } = useAudioLibrary(roomId, { enabled: isRoomAdmin(me?.permission) });
+
+  const reportMissing = ({ kind, id }: AppLink) => {
+    const entries = {
+      scene: scenes,
+      note: notes,
+      character: characterTrees?.flatMap((tree) => tree.entries),
+      audio: tracks,
+    }[kind];
+    if (!entries || entries.some((entry) => entry.id === id)) return false;
+    showToast({ intent: 'warning', title: t('board.linkMissing') });
+    return true;
+  };
+
   const openAppLink = useEffectEvent((link: string) => {
     const target = parseAppLink(link);
-    if (!target) return;
+    if (!target || reportMissing(target)) return;
     const { kind, id } = target;
     if (kind === 'scene') {
       openScene(id, { preview: false });
@@ -67,6 +103,7 @@ export function useBoardLinks({
       window.open(link, '_blank', 'noopener,noreferrer');
       return;
     }
+    if (reportMissing({ kind: 'scene', id: target.sceneId })) return;
     pending.current = { sceneId: target.sceneId, elementId: target.elementId };
     if (target.sceneId === sceneId) focus();
     else openScene(target.sceneId, { preview: false });

@@ -61,8 +61,9 @@ async function uploadTrack(
   return response.value as AudioLibraryEntry;
 }
 
-export function useAudioLibrary(roomId: string) {
+export function useAudioLibrary(roomId: string, { enabled = true } = {}) {
   return useQuery({
+    enabled,
     queryKey: queryKeys.room(roomId).audio,
     queryFn: async () => responseData(await audioApi(roomId).get()),
   });

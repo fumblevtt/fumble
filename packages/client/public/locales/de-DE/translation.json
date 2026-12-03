@@ -77,6 +77,7 @@
   "auth.setup.wrongCode": "Falscher Setup-Code.",
   "board.connection.lost": "Verbindung unterbrochen.",
   "board.connection.reconnecting": "Verbindung wird wiederhergestellt…",
+  "board.linkMissing": "Das Ziel dieses Links wurde gelöscht oder ist nicht für dich freigegeben",
   "board.loadFailed": "Die Szene konnte nicht geladen werden",
   "board.notAllowed": "Nicht erlaubt",
   "board.onlinePlayers": "Spieler online",

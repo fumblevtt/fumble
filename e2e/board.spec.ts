@@ -200,6 +200,44 @@ test('a fumble:// link opens a note', async ({ browser }) => {
   await expect(gm.page.getByRole('tab', { name: /Lore/ })).toBeVisible();
 });
 
+test('links to missing items show a message and open no tab', async ({ browser }) => {
+  const gm = await gamemaster(browser);
+  const id = await gm.page.evaluate(() =>
+    (window as unknown as BoardWindow).__fumbleBoard.elements.create({
+      type: 'core.rectangle',
+      x: 100,
+      y: 100,
+      w: 120,
+      h: 80,
+      style: { fillStyle: 'solid', fillColor: '#ffec99' },
+    }),
+  );
+  const tabs = gm.page.getByRole('tab');
+  const tabCount = await tabs.count();
+  const message = gm.page
+    .locator('.fui-ToastTitle')
+    .filter({ hasText: 'This link leads to something that was deleted' });
+  const links = [
+    ...['note', 'character', 'scene', 'audio'].map((kind) => `fumble://${kind}/missing`),
+    new URL(`/room/${gm.roomId}/scene/missing?element=${id}`, gm.page.url()).href,
+  ];
+
+  for (const link of links) {
+    await gm.page.evaluate(
+      ([element, target]) =>
+        (window as unknown as BoardWindow).__fumbleBoard.links.set(element, target),
+      [id, link] as const,
+    );
+    const center = await screenOf(gm.page, id);
+    await gm.page.keyboard.down('Control');
+    await gm.page.mouse.click(center.x, center.y);
+    await gm.page.keyboard.up('Control');
+    await expect(message, link).toBeVisible();
+    await expect(tabs).toHaveCount(tabCount);
+    await expect(message).toHaveCount(0, { timeout: 10_000 });
+  }
+});
+
 async function centerOfView(page: Page) {
   return page.evaluate(() => {
     const editor = (window as unknown as Partial<BoardWindow>).__fumbleBoard;
