@@ -1,6 +1,7 @@
 import { PortraitEditor } from '@client/components/Appearance/PortraitEditor';
 import { UserColorField } from '@client/components/Appearance/UserColorField';
 import { showToast } from '@client/components/Toast/toast.service';
+import { WheelSlider } from '@client/components/WheelSlider';
 import { readTokenImage, usePaletteRgb } from '@client/utils/userAppearance';
 import {
   DEFAULT_TOKEN,
@@ -21,7 +22,6 @@ import {
   Field,
   Input,
   makeStyles,
-  Slider,
   Text,
   tokens,
 } from '@fluentui/react-components';
@@ -145,12 +145,12 @@ export function TokenEditor({
                   />
                 </Field>
                 <Field label={t('tokens.editor.ringWidth', { width: token.ringWidth })}>
-                  <Slider
+                  <WheelSlider
                     disabled={busy}
                     min={0}
                     max={32}
                     value={token.ringWidth}
-                    onChange={(_, data) => setToken({ ...token, ringWidth: data.value })}
+                    onChange={(ringWidth) => setToken({ ...token, ringWidth })}
                   />
                 </Field>
                 <div className={classes.dimensions}>

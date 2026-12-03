@@ -54,8 +54,16 @@ export function persistViewport(editor: BoardEditor, roomId: string, sceneId: st
   };
 }
 
-/** Restores the viewport saved for this scene, if any. Call once the canvas is mounted. */
+const FIT_PADDING = 48;
+
+/**
+ * Restores the viewport saved for this scene; a scene never shown here before opens on its
+ * content instead. Call once the canvas is mounted.
+ */
 export function restoreViewport(editor: BoardEditor, roomId: string, sceneId: string): void {
   const saved = load(roomId, sceneId);
-  if (saved) void editor.viewport.set(saved).catch(() => undefined);
+  const shown = saved
+    ? editor.viewport.set(saved)
+    : editor.viewport.zoomToFit({ padding: FIT_PADDING, maxZoom: 1 });
+  void shown.catch(() => undefined);
 }

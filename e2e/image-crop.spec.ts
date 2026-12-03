@@ -161,3 +161,31 @@ test('a profile picture is cropped in a circle, with the result beside it', asyn
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toHaveCount(0);
 });
+
+test('the wheel scrolls past the picture until its frame is picked', async ({ page }) => {
+  const { dialog } = await openGeneral(page);
+  await fileInput(dialog).setInputFiles(await picture(page));
+  const frame = dialog.getByRole('group', { name: 'Visible part of the room image' });
+  await expect(frame).toBeVisible();
+  await settled(page);
+  const before = await box(frame);
+  const scrollTop = () =>
+    frame.evaluate((element) => {
+      let parent = element.parentElement;
+      while (parent && parent.scrollHeight <= parent.clientHeight) parent = parent.parentElement;
+      return parent?.scrollTop ?? 0;
+    });
+
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.wheel(0, 200);
+  await expect.poll(scrollTop).toBeGreaterThan(0);
+  expect((await box(frame)).width).toBeCloseTo(before.width, 0);
+
+  await frame.click();
+  const picked = await box(frame);
+  const scrolled = await scrollTop();
+  await page.mouse.move(picked.x + picked.width / 2, picked.y + picked.height / 2);
+  await page.mouse.wheel(0, -200);
+  await expect.poll(async () => (await box(frame)).width).toBeLessThan(picked.width);
+  expect(await scrollTop()).toBe(scrolled);
+});

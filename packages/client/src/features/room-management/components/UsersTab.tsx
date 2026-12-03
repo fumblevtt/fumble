@@ -236,7 +236,10 @@ export function UsersSection({
     if (row.id && isRemoved(row)) {
       const userId = row.id;
       return (
-        <div className={classes.detail}>
+        <div
+          className={classes.detail}
+          data-scroll-memory="user"
+        >
           {header(null)}
           <Text>{t('users.remove.pending')}</Text>
           <div>
@@ -255,6 +258,7 @@ export function UsersSection({
       <div
         className={classes.detail}
         key={row.key}
+        data-scroll-memory="user"
       >
         {header(
           <Tooltip
@@ -382,9 +386,13 @@ export function UsersSection({
         </Button>
       }
     >
-      <div className={classes.users}>
+      <div
+        className={classes.users}
+        data-scroll-memory="users"
+      >
         <div
           className={classes.userList}
+          data-scroll-memory="user-list"
           role="group"
           aria-label={t('users.list')}
         >

@@ -1,3 +1,4 @@
+import { useDialog } from '@client/components/Dialog/DialogProvider';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { LANGUAGES } from '@client/lib/i18n';
 import { useThemeStore } from '@client/stores/theme';
@@ -12,7 +13,9 @@ import { useTranslation } from 'react-i18next';
 import type { BoardEditor } from '../neo/boardEditor';
 import { OwnerProperties } from '../neo/OwnerProperties';
 import { pingRenderer } from '../neo/pings';
+import { importSceneFile, readSceneFile, sceneHasContent } from '../neo/sceneImport';
 import { createTokenRenderer } from '../neo/tokenRenderer';
+import { ImportSceneDialog } from './ImportSceneDialog';
 import { RenderTopRightUI } from './RenderTopRightUI';
 
 const LONG_PRESS = 300;
@@ -73,6 +76,19 @@ export function Board({
   const theme = useThemeStore((state) => state.theme);
   const setTheme = useThemeStore((state) => state.setTheme);
   const [registry] = useState(createBoardRegistry);
+  const { openDialog } = useDialog();
+
+  const openFile = async (file: File) => {
+    const scene = await readSceneFile(editor, file);
+    if (sceneHasContent(editor)) {
+      const confirmed = await openDialog(ImportSceneDialog, {
+        fileName: file.name,
+        replaces: scene.fromScene,
+      });
+      if (!confirmed) return;
+    }
+    await importSceneFile(editor, scene);
+  };
 
   // "Copy link to object" and link badges use Fumble's scene links.
   useEffect(() => {
@@ -145,6 +161,7 @@ export function Board({
         minimapRenderers={renderers}
         slots={{ topRight: <RenderTopRightUI roomId={roomId} /> }}
         fileName={`scene-${sceneId}`}
+        onOpenFile={openFile}
         onMount={(mounted) => {
           view.current = mounted;
           onMount(mounted);

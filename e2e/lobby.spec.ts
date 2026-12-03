@@ -295,18 +295,22 @@ for (const [device, viewport] of DEVICES) {
       }
     });
 
-    test('schedules the next session a week ahead, and takes it off again', async ({ page }) => {
+    test('schedules the next session from the calendar, and takes it off again', async ({
+      page,
+    }) => {
       await registerAccount(page);
       const room = await createRoom(page, unique('Weekly'));
       await page.goto('/');
       const upNext = page.getByRole('link', { name: new RegExp(`^Up next: ${room.name}`) });
       await expect(upNext).toHaveCount(0);
+      const longDate = /\w+day, \w+ 15/;
 
       // In General, saved with the rest.
       let dialog = await manage(page, room.name);
       await expect(dialog.getByText('No session planned')).toBeVisible();
-      await dialog.getByRole('button', { name: '+1 week' }).click();
-      await expect(dialog.getByText('in 7 days')).toBeVisible();
+      await dialog.getByRole('button', { name: 'Next month' }).click();
+      await dialog.getByRole('button', { name: /^15, / }).click();
+      await expect(dialog.getByText(longDate)).toBeVisible();
       await expect(dialog.getByRole('status')).toContainText('Unsaved changes in General');
       await save(dialog);
       await expect(upNext).toBeVisible();
@@ -314,16 +318,13 @@ for (const [device, viewport] of DEVICES) {
       await expect(dialog).toHaveCount(0);
 
       dialog = await manage(page, room.name);
-      await expect(dialog.getByText('in 7 days')).toBeVisible();
-      // Counted from the planned session now.
-      await expect(dialog.getByText('From the planned session:')).toBeVisible();
+      await expect(dialog.getByText(longDate)).toBeVisible();
       const picked = dialog.getByRole('gridcell', { selected: true });
       await expect(picked).toHaveCount(1);
       await dialog.getByRole('button', { name: 'Take off the calendar' }).click();
       // Cleared in the calendar too, not only beside it.
       await expect(picked).toHaveCount(0);
       await expect(dialog.getByText('No session planned')).toBeVisible();
-      await expect(dialog.getByText('From today:')).toBeVisible();
       await save(dialog);
       // Saved without a date, it opens without one.
       await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
@@ -331,14 +332,7 @@ for (const [device, viewport] of DEVICES) {
       await expect(dialog.getByText('No session planned')).toBeVisible();
       await expect(picked).toHaveCount(0);
       await expect(upNext).toHaveCount(0);
-
-      // Or picked in the calendar, right there.
-      await dialog.getByRole('button', { name: 'Next month' }).click();
-      await dialog.getByRole('button', { name: /^15, / }).click();
-      await expect(dialog.getByText(/\w+day, \w+ 15/)).toBeVisible();
-      await expect(picked).toHaveCount(1);
-      await save(dialog);
-      await expect(upNext).toBeVisible();
+      await expect(dialog.getByRole('button', { name: 'Go to today' })).toBeVisible();
     });
 
     test('asks before replacing the invite link', async ({ page, context }) => {

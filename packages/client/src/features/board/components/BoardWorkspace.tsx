@@ -291,6 +291,8 @@ export function BoardWorkspace({ standalone }: { standalone: boolean }) {
                     pingColor={ownColor}
                     onMount={(mounted) => {
                       view.current = mounted;
+                      // Before the effect above gets to it: a first view fits what this user may see.
+                      applyBoardActor(editor, { userId: user.id, role, canDraw });
                       editors.restoreViewport(sceneId);
                       setMountedSceneId(sceneId);
                     }}

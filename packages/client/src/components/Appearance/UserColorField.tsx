@@ -13,42 +13,21 @@ import {
   ColorSlider,
   Input,
   makeStyles,
-  mergeClasses,
-  shorthands,
   Tab,
   TabList,
   tokens,
 } from '@fluentui/react-components';
-import {
-  BrightnessHighRegular,
-  ChevronDownRegular,
-  ColorRegular,
-  NumberSymbolRegular,
-} from '@fluentui/react-icons';
-import { useId, useState } from 'react';
+import { BrightnessHighRegular, ColorRegular, NumberSymbolRegular } from '@fluentui/react-icons';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const useStyles = makeStyles({
-  root: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS },
-  trigger: {
+  current: {
     display: 'flex',
     alignItems: 'center',
     gap: tokens.spacingHorizontalS,
-    width: '100%',
     minHeight: '32px',
-    boxSizing: 'border-box',
-    paddingLeft: tokens.spacingHorizontalS,
-    paddingRight: tokens.spacingHorizontalS,
-    border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke1}`,
-    borderBottomColor: tokens.colorNeutralStrokeAccessible,
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorNeutralBackground1,
-    color: tokens.colorNeutralForeground1,
-    fontFamily: 'inherit',
-    cursor: 'pointer',
-    ':hover': { ...shorthands.borderColor(tokens.colorNeutralStroke1Hover) },
-    ':focus-visible': { outline: `2px solid ${tokens.colorStrokeFocus2}` },
-    ':disabled': { cursor: 'not-allowed', color: tokens.colorNeutralForegroundDisabled },
+    color: tokens.colorNeutralForegroundDisabled,
   },
   swatch: {
     width: '20px',
@@ -57,14 +36,7 @@ const useStyles = makeStyles({
     borderRadius: tokens.borderRadiusCircular,
     boxShadow: `inset 0 0 0 1px ${tokens.colorNeutralStroke1}`,
   },
-  code: { flex: 1, textAlign: 'start', fontFamily: tokens.fontFamilyMonospace },
-  chevron: {
-    fontSize: '16px',
-    color: tokens.colorNeutralForeground3,
-    transitionProperty: 'transform',
-    transitionDuration: tokens.durationFaster,
-  },
-  chevronOpen: { transform: 'rotate(180deg)' },
+  code: { fontFamily: tokens.fontFamilyMonospace },
   panel: {
     display: 'flex',
     flexDirection: 'column',
@@ -107,13 +79,11 @@ export function UserColorField({
 }: UserColorFieldProps) {
   const classes = useStyles();
   const { t } = useTranslation();
-  const panelId = useId();
-  const [open, setOpen] = useState(false);
   const [picker, setPicker] = useState<PickerState>(() => {
     const chosen = parseColor(color);
     return {
       format: chosen?.format ?? 'hex',
-      input: chosen?.value ?? '',
+      input: chosen?.value ?? formatColor(defaultRgb, 'hex'),
       hsv: rgbToHsv(chosen?.rgb ?? defaultRgb),
     };
   });
@@ -128,17 +98,6 @@ export function UserColorField({
       input: formatColor(defaultRgb, picker.format),
     });
     onChange(null);
-  };
-
-  const toggle = () => {
-    if (!open && color === null) {
-      setPicker({
-        ...picker,
-        hsv: rgbToHsv(shownRgb),
-        input: formatColor(shownRgb, picker.format),
-      });
-    }
-    setOpen(!open);
   };
 
   const setHsv = (hsv: Hsv) => {
@@ -163,87 +122,71 @@ export function UserColorField({
     onChange(parsed.value);
   };
 
-  return (
-    <div className={classes.root}>
-      <button
-        type="button"
-        className={classes.trigger}
-        disabled={disabled}
-        aria-label={t('settings.color.change')}
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={toggle}
-      >
+  if (disabled) {
+    return (
+      <div className={classes.current}>
         <span
           className={classes.swatch}
           style={{ backgroundColor: formatColor(shownRgb, 'hex') }}
         />
         <span className={classes.code}>{color ?? formatColor(shownRgb, picker.format)}</span>
-        <ChevronDownRegular
-          className={mergeClasses(classes.chevron, open && classes.chevronOpen)}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={classes.panel}
+      role="group"
+      aria-label={t('settings.color.label')}
+    >
+      <ColorPicker
+        color={picker.hsv}
+        onColorChange={(_, data) => setHsv(data.color)}
+      >
+        <ColorArea
+          className={classes.area}
+          aria-label={t('settings.color.area')}
         />
-      </button>
-      {open && !disabled && (
-        <div
-          id={panelId}
-          className={classes.panel}
-          role="group"
-          aria-label={t('settings.color.label')}
-          onKeyDown={(event) => {
-            if (event.key !== 'Escape') return;
-            event.stopPropagation();
-            setOpen(false);
+        <ColorSlider aria-label={t('settings.color.hue')} />
+      </ColorPicker>
+      <div className={classes.codeRow}>
+        <TabList
+          size="small"
+          selectedValue={picker.format}
+          onTabSelect={(_, data) => {
+            const format = COLOR_FORMATS.find((format) => format === data.value);
+            if (format) setFormat(format);
           }}
+          aria-label={t('settings.color.format')}
         >
-          <ColorPicker
-            color={picker.hsv}
-            onColorChange={(_, data) => setHsv(data.color)}
-          >
-            <ColorArea
-              className={classes.area}
-              aria-label={t('settings.color.area')}
-            />
-            <ColorSlider aria-label={t('settings.color.hue')} />
-          </ColorPicker>
-          <div className={classes.codeRow}>
-            <TabList
-              size="small"
-              selectedValue={picker.format}
-              onTabSelect={(_, data) => {
-                const format = COLOR_FORMATS.find((format) => format === data.value);
-                if (format) setFormat(format);
-              }}
-              aria-label={t('settings.color.format')}
+          {COLOR_FORMATS.map((format) => (
+            <Tab
+              key={format}
+              value={format}
+              icon={FORMAT_ICONS[format]}
             >
-              {COLOR_FORMATS.map((format) => (
-                <Tab
-                  key={format}
-                  value={format}
-                  icon={FORMAT_ICONS[format]}
-                >
-                  {format.toUpperCase()}
-                </Tab>
-              ))}
-            </TabList>
-            <Input
-              className={classes.codeInput}
-              size="small"
-              aria-label={t('settings.color.code')}
-              value={picker.input}
-              onChange={(_, data) => setInput(data.value.trim())}
-            />
-          </div>
-          <Button
-            className={classes.reset}
-            size="small"
-            appearance="subtle"
-            disabled={color === null}
-            onClick={reset}
-          >
-            {t('settings.color.useFromName')}
-          </Button>
-        </div>
-      )}
+              {format.toUpperCase()}
+            </Tab>
+          ))}
+        </TabList>
+        <Input
+          className={classes.codeInput}
+          size="small"
+          aria-label={t('settings.color.code')}
+          value={picker.input}
+          onChange={(_, data) => setInput(data.value.trim())}
+        />
+      </div>
+      <Button
+        className={classes.reset}
+        size="small"
+        appearance="subtle"
+        disabled={color === null}
+        onClick={reset}
+      >
+        {t('settings.color.useFromName')}
+      </Button>
     </div>
   );
 }

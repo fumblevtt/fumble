@@ -4,7 +4,6 @@ import { Calendar } from '@fluentui/react-calendar-compat';
 import {
   Body1,
   Button,
-  Caption1,
   makeStyles,
   mergeClasses,
   Subtitle2,
@@ -13,9 +12,6 @@ import {
 import { CalendarCancel20Regular } from '@fluentui/react-icons';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-
-const WEEK_DAYS = 7;
-const QUICK_WEEKS = [1, 2, 4] as const;
 
 const useStyles = makeStyles({
   // The calendar, and beside it what was picked; stacked where there is no room for both.
@@ -49,20 +45,10 @@ const useStyles = makeStyles({
   },
   date: { display: 'block' },
   muted: { display: 'block', color: tokens.colorNeutralForeground3 },
-  quick: { display: 'flex', flexWrap: 'wrap', gap: tokens.spacingHorizontalS },
   clear: { marginLeft: `calc(-1 * ${tokens.spacingHorizontalS})` },
 });
 
-const addDays = (date: Date, days: number) => {
-  const next = new Date(date);
-  next.setDate(next.getDate() + days);
-  return next;
-};
-
-/**
- * The room's next session: a date picked from a calendar, or a week or a few later than the
- * session already planned, for weekly and fortnightly tables. null: none planned.
- */
+/** The room's next session, picked from a calendar. null: none planned. */
 export function NextSessionField({
   value,
   onChange,
@@ -75,8 +61,6 @@ export function NextSessionField({
   const calendarProps = useCalendarProps();
   const [today] = useState(() => new Date());
   const info = value ? getNextGameInfo(value, i18n.resolvedLanguage, today) : null;
-  // Counted from the session already planned, else from today.
-  const base = value && value >= today ? value : today;
 
   const calendarRef = useRef<HTMLDivElement>(null);
   // Nor is a day announced as picked. After every render: the calendar sets it on each.
@@ -86,8 +70,6 @@ export function NextSessionField({
       cell.setAttribute('aria-selected', 'false');
     }
   });
-
-  const quickLabel = t(base === today ? 'schedule.quickFromToday' : 'schedule.quickFromSession');
 
   return (
     <div className={classes.root}>
@@ -103,7 +85,7 @@ export function NextSessionField({
           value={value ?? undefined}
           onSelectDate={onChange}
           isMonthPickerVisible={false}
-          showGoToToday={false}
+          showGoToToday
           highlightSelectedMonth
         />
       </div>
@@ -121,22 +103,6 @@ export function NextSessionField({
         ) : (
           <Body1 className={classes.muted}>{t('schedule.none')}</Body1>
         )}
-        <Caption1 className={classes.muted}>{quickLabel}</Caption1>
-        <div
-          className={classes.quick}
-          role="group"
-          aria-label={quickLabel}
-        >
-          {QUICK_WEEKS.map((weeks) => (
-            <Button
-              key={weeks}
-              size="small"
-              onClick={() => onChange(addDays(base, weeks * WEEK_DAYS))}
-            >
-              {t('schedule.weeksLater', { count: weeks })}
-            </Button>
-          ))}
-        </div>
         {info && (
           <Button
             className={classes.clear}

@@ -32,7 +32,12 @@ export function SectionLayout({
         </div>
         {actions && <div className={classes.sectionActions}>{actions}</div>}
       </div>
-      <div className={flush ? classes.sectionBodyFlush : classes.sectionBody}>{children}</div>
+      <div
+        className={flush ? classes.sectionBodyFlush : classes.sectionBody}
+        data-scroll-memory="body"
+      >
+        {children}
+      </div>
     </>
   );
 }

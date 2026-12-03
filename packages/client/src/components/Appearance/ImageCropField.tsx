@@ -29,7 +29,15 @@ import {
   ZoomInRegular,
   ZoomOutRegular,
 } from '@fluentui/react-icons';
-import { type ReactNode, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 
 /** Smallest frame on screen, so its corners stay apart enough to grab. */
@@ -139,6 +147,12 @@ const useStyles = makeStyles({
     border: `${tokens.strokeWidthThick} solid ${tokens.colorPaletteRedBorder2}`,
     backgroundColor: tokens.colorPaletteRedBackground1,
   },
+  empty: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: tokens.spacingVerticalM,
+  },
   zoneIcon: { fontSize: '32px', color: tokens.colorNeutralForeground3 },
   errorIcon: { fontSize: '28px', color: tokens.colorPaletteRedForeground1 },
   errorText: { color: tokens.colorPaletteRedForeground1 },
@@ -154,6 +168,11 @@ const useStyles = makeStyles({
   danger: { color: tokens.colorPaletteRedForeground1 },
   hidden: { display: 'none' },
 });
+
+type Size = { width: number; height: number };
+
+/** Pictures already read: shown again, as after a discard, they keep their place at once. */
+const naturalSizes = new Map<string, Size>();
 
 type Gesture =
   | { kind: 'move'; pointerId: number; from: { x: number; y: number }; frame: Frame }
@@ -207,23 +226,24 @@ export function ImageCropField({
   const fileInput = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
-  const [natural, setNatural] = useState<{ src: string; width: number; height: number } | null>(
-    null,
-  );
+  const [natural, setNatural] = useState<(Size & { src: string }) | null>(null);
   const [available, setAvailable] = useState(0);
   const [dragOver, setDragOver] = useState(false);
   const [rejected, setRejected] = useState<string | null>(null);
 
-  useEffect(() => {
+  // Measured before the first paint, so the picture never shows at no size.
+  useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return;
+    setAvailable(root.clientWidth);
     const observer = new ResizeObserver(() => setAvailable(root.clientWidth));
     observer.observe(root);
     return () => observer.disconnect();
   }, []);
 
-  const size = natural?.src === image ? natural : null;
+  const size = natural?.src === image ? natural : image ? (naturalSizes.get(image) ?? null) : null;
   // Too narrow for every control with its words: Replace keeps only its icon.
   const narrow = available > 0 && available < 280;
   const scale = size ? Math.min(available / size.width, maxStageHeight / size.height) : 0;
@@ -252,8 +272,10 @@ export function ImageCropField({
       emit(scaleFrame(frame, factor, size.width, size.height, aspect, minWidth));
     }
   };
-  // The wheel resizes the frame; a passive listener could not keep the page from scrolling.
+  // The wheel resizes the frame only once it has focus: otherwise it scrolls the page past it.
+  // A passive listener could not keep the page from scrolling.
   const onWheel = useEffectEvent((event: WheelEvent) => {
+    if (document.activeElement !== frameRef.current) return;
     event.preventDefault();
     zoomBy(event.deltaY > 0 ? STEP : 1 / STEP);
   });
@@ -275,6 +297,9 @@ export function ImageCropField({
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!size || !frame || disabled || event.button !== 0) return;
+    // Pressed anywhere on the picture, the frame takes focus, and with it the wheel.
+    event.preventDefault();
+    frameRef.current?.focus({ preventScroll: true });
     const target = event.target as HTMLElement;
     const corner = target.dataset.corner as Corner | undefined;
     const point = toImage(event);
@@ -409,7 +434,7 @@ export function ImageCropField({
     );
   } else if (!image) {
     body = empty ? (
-      <>
+      <div className={classes.empty}>
         {empty}
         <Button
           size="small"
@@ -419,7 +444,7 @@ export function ImageCropField({
         >
           {t('image.choose')}
         </Button>
-      </>
+      </div>
     ) : (
       <div className={classes.zone}>
         <ImageAddRegular
@@ -465,16 +490,18 @@ export function ImageCropField({
               src={image}
               alt=""
               draggable={false}
-              onLoad={(event) =>
-                setNatural({
-                  src: image,
+              onLoad={(event) => {
+                const read = {
                   width: event.currentTarget.naturalWidth,
                   height: event.currentTarget.naturalHeight,
-                })
-              }
+                };
+                naturalSizes.set(image, read);
+                setNatural({ src: image, ...read });
+              }}
             />
             {frame && (
               <div
+                ref={frameRef}
                 className={mergeClasses(classes.frame, shape === 'circle' && classes.circle)}
                 data-frame="true"
                 role="group"

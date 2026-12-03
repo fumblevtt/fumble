@@ -22,7 +22,14 @@ import {
   Settings20Regular,
   ShieldKeyhole20Regular,
 } from '@fluentui/react-icons';
-import { type ReactElement, type ReactNode, useMemo, useRef, useState } from 'react';
+import {
+  type ReactElement,
+  type ReactNode,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RoomManagementProps } from '../types/RoomManagement.types';
 import { GeneralSection } from './GeneralSection';
@@ -57,6 +64,35 @@ const SECTION_ICONS: Record<SectionId, ReactElement> = {
   modules: <PuzzlePiece20Regular />,
 };
 
+type ScrollPositions = Record<string, number>;
+
+const SCROLLERS = '[data-scroll-memory]';
+
+function scrollPositions(panel: HTMLElement): ScrollPositions {
+  return Object.fromEntries(
+    [...panel.querySelectorAll<HTMLElement>(SCROLLERS)].map((element) => [
+      element.dataset.scrollMemory ?? '',
+      element.scrollTop,
+    ]),
+  );
+}
+
+/**
+ * Once the content has its final size, still before it is painted: a field that measures itself
+ * on mount changes the height after this commit.
+ */
+function restoreScroll(panel: HTMLElement, positions: ScrollPositions) {
+  for (const element of panel.querySelectorAll<HTMLElement>(SCROLLERS)) {
+    const top = positions[element.dataset.scrollMemory ?? ''];
+    if (!top) continue;
+    const observer = new ResizeObserver(() => {
+      element.scrollTop = top;
+      observer.disconnect();
+    });
+    observer.observe(element);
+  }
+}
+
 /** The same dialog in the room and on the start page; `scope` picks the API it acts through. */
 export function RoomManagementDialog({
   room,
@@ -83,6 +119,18 @@ export function RoomManagementDialog({
   const [versions, setVersions] = useState<Partial<Record<SectionId, number>>>({});
   const [saving, setSaving] = useState(false);
   const saves = useRef<Partial<Record<SectionId, SaveSection>>>({});
+  const panels = useRef<Partial<Record<SectionId, HTMLDivElement | null>>>({});
+  // Remounted sections come back where they were scrolled to.
+  const keptScroll = useRef<Partial<Record<SectionId, ScrollPositions>>>({});
+
+  useLayoutEffect(() => {
+    for (const id of SECTIONS) {
+      const positions = keptScroll.current[id];
+      const panel = panels.current[id];
+      if (positions && panel) restoreScroll(panel, positions);
+    }
+    keptScroll.current = {};
+  }, [versions]);
 
   const registry = useMemo(
     () => ({
@@ -98,11 +146,16 @@ export function RoomManagementDialog({
 
   const label = (id: SectionId) => t(`roomManagement.sections.${id}.title`);
   const changed = sections.filter((id) => dirty[id]);
-  const remount = (ids: SectionId[]) =>
+  const remount = (ids: SectionId[]) => {
+    for (const id of ids) {
+      const panel = panels.current[id];
+      if (panel) keptScroll.current[id] = scrollPositions(panel);
+    }
     setVersions((current) => ({
       ...current,
       ...Object.fromEntries(ids.map((id) => [id, (current[id] ?? 0) + 1])),
     }));
+  };
 
   const saveAll = async () => {
     setSaving(true);
@@ -125,6 +178,9 @@ export function RoomManagementDialog({
     sections.includes(id) && (
       <div
         key={`${id}-${versions[id] ?? 0}`}
+        ref={(element) => {
+          panels.current[id] = element;
+        }}
         className={id === section ? classes.panel : classes.hidden}
         role="tabpanel"
         aria-label={label(id)}

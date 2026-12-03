@@ -4,6 +4,7 @@ import { CopyLinkMenuItem } from '@client/components/Explorer/CopyLinkMenuItem';
 import { ExplorerSection } from '@client/components/Explorer/Explorer';
 import { IconAction } from '@client/components/IconAction';
 import { useRoomId } from '@client/components/Room/RoomContext';
+import { WheelSlider } from '@client/components/WheelSlider';
 import { type AudioAction, audioKey, type AudioLibraryEntry, debounce } from '@fumblevtt/shared';
 import {
   Button,
@@ -11,7 +12,6 @@ import {
   MenuDivider,
   MenuItem,
   mergeClasses,
-  Slider,
   ToggleButton,
   tokens,
   Tooltip,
@@ -35,6 +35,7 @@ import type { AudioTrackStatus } from '../utils/audioEngine';
 import { Waveform } from './Waveform';
 
 const VOLUME_COMMIT_DELAY = 150;
+const VOLUME_WHEEL_STEP = 5;
 
 const useStyles = makeStyles({
   list: { listStyle: 'none', margin: 0, padding: 0 },
@@ -111,17 +112,18 @@ function TrackVolume({
           }}
         />
       </Tooltip>
-      <Slider
+      <WheelSlider
         className={classes.slider}
         size="small"
         aria-label={label}
         min={0}
         max={100}
+        wheelStep={VOLUME_WHEEL_STEP}
         value={currentValue}
-        onChange={(_, data) => {
-          setDraft(data.value);
-          if (data.value > 0) lastAudibleVolume.current = data.value / 100;
-          commit(data.value / 100);
+        onChange={(next) => {
+          setDraft(next);
+          if (next > 0) lastAudibleVolume.current = next / 100;
+          commit(next / 100);
         }}
       />
     </div>

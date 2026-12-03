@@ -7,6 +7,7 @@ import {
   gamemaster,
   type Locator,
   newPage,
+  PNG_BYTES,
   openPanel,
   player,
   registerAccount,
@@ -254,4 +255,25 @@ test('turning off chat for players removes their message input', async ({ browse
   await box.click();
   await save(dialog);
   await expect(input).toBeEnabled();
+});
+
+test('discarding keeps the section where it was scrolled to', async ({ browser }) => {
+  const gm = await gamemaster(browser, 'Discard');
+  const { page } = gm;
+  await page.getByRole('button', { name: 'Room management' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Room management' });
+  await dialog
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'room.png', mimeType: 'image/png', buffer: Buffer.from(PNG_BYTES) });
+  await save(dialog);
+  await page.setViewportSize({ width: 1400, height: 600 });
+  const body = dialog.getByRole('tabpanel', { name: 'General' }).locator('[data-scroll-memory]');
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Renamed');
+  await body.evaluate((element) => (element.scrollTop = 300));
+  const kept = await body.evaluate((element) => element.scrollTop);
+  expect(kept).toBeGreaterThan(100);
+
+  await dialog.getByRole('button', { name: 'Discard' }).click();
+  await expect(dialog.getByRole('textbox', { name: 'Name' })).not.toHaveValue('Renamed');
+  expect(await body.evaluate((element) => element.scrollTop)).toBe(kept);
 });

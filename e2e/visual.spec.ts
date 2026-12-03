@@ -328,7 +328,7 @@ for (const [device, viewport] of DEVICES) {
         await expect(page.locator('.fui-Toast')).toHaveCount(0);
 
         dialog = await openManagement(page, name);
-        await dialog.getByRole('button', { name: '+2 weeks' }).scrollIntoViewIfNeeded();
+        await dialog.getByRole('button', { name: 'Go to today' }).scrollIntoViewIfNeeded();
         await shot(page, 'manage-next-session');
 
         await dialog.getByRole('button', { name: 'More invite link options' }).click();

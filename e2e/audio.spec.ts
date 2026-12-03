@@ -264,3 +264,29 @@ test('a long track name leaves room for its duration', async ({ page }) => {
     expect((await ends())[0], 'also with the play button showing').toBe(shortEnd);
   }
 });
+
+test('the wheel turns a track up or down and seeks in it', async ({ page }) => {
+  const gm = await openAudio(page);
+  const path = `/api/rooms/${gm.roomId}/audio/${await uploadWav(gm, 'Rain.wav')}`;
+  expect((await api(page, 'PATCH', path, { duration: 30 })).status).toBe(200);
+  await page.reload();
+  await audio(page).row('Rain').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Play for everyone' }).click();
+  const playing = page.getByRole('region', { name: /^Now playing/ });
+
+  const volume = playing.getByRole('slider', { name: 'Volume of Rain' });
+  await volume.hover();
+  await page.mouse.wheel(0, 100);
+  await expect(volume).toHaveValue('95');
+  await page.mouse.wheel(0, -100);
+  await expect(volume).toHaveValue('100');
+
+  const position = playing.getByRole('slider', { name: 'Position in Rain' });
+  const at = async () => Number(await position.getAttribute('aria-valuenow'));
+  await position.hover();
+  await page.mouse.wheel(0, -100);
+  await expect.poll(at).toBeGreaterThanOrEqual(5);
+  const ahead = await at();
+  await page.mouse.wheel(0, 100);
+  await expect.poll(at).toBeLessThan(ahead);
+});

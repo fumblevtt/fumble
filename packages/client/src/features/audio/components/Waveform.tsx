@@ -1,3 +1,4 @@
+import { useWheelSteps } from '@client/hooks/useWheelSteps';
 import { WAVEFORM_BARS } from '@fumblevtt/shared';
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { type KeyboardEvent, type MouseEvent, type Ref, useEffect, useRef } from 'react';
@@ -123,6 +124,12 @@ export function Waveform({
     draw();
     return () => cancelAnimationFrame(frame);
   }, [engine, playbackKey, duration, isPlaying, status]);
+
+  useWheelSteps(sliderRef, (direction) => {
+    const timing = engine.getTiming(playbackKey, duration);
+    if (!timing) return;
+    onSeek(Math.min(Math.max(0, timing.position + direction * SEEK_STEP), timing.duration));
+  });
 
   const seekBy = (event: KeyboardEvent<HTMLDivElement>) => {
     const timing = engine.getTiming(playbackKey, duration);

@@ -5,7 +5,6 @@ import {
   Popover,
   PopoverSurface,
   PopoverTrigger,
-  Slider,
   ToggleButton,
   tokens,
   Tooltip,
@@ -22,6 +21,7 @@ import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAudioEngine, useAudioEngineState } from '../hooks/useRoomAudio';
 import { useAudioOutputStore } from '@client/stores/audioOutput';
+import { WheelSlider } from '@client/components/WheelSlider';
 
 const useStyles = makeStyles({
   blocked: { color: tokens.colorPaletteMarigoldForeground1 },
@@ -52,6 +52,7 @@ const useStyles = makeStyles({
 });
 
 const MAGNET = 5;
+const VOLUME_WHEEL_STEP = 5;
 
 export function AudioOutputButton() {
   const classes = useStyles();
@@ -119,18 +120,20 @@ export function AudioOutputButton() {
               onClick={() => setMuted(!muted)}
             />
           </Tooltip>
-          <Slider
+          <WheelSlider
             className={classes.slider}
             aria-label={t('audio.output.volume')}
             min={0}
             max={200}
+            wheelStep={VOLUME_WHEEL_STEP}
             value={Math.round(volume * 100)}
-            // Only a drag snaps, so the arrow keys still step past 100%.
+            // Only a drag snaps, so the arrow keys and the wheel still step past 100%.
             onPointerDown={() => (dragging.current = true)}
+            onPointerUp={() => (dragging.current = false)}
             onKeyDown={() => (dragging.current = false)}
-            onChange={(_, data) => {
-              const snap = dragging.current && Math.abs(data.value - 100) <= MAGNET;
-              setVolume((snap ? 100 : data.value) / 100);
+            onChange={(next) => {
+              const snap = dragging.current && Math.abs(next - 100) <= MAGNET;
+              setVolume((snap ? 100 : next) / 100);
             }}
           />
           <Caption1

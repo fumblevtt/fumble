@@ -43,6 +43,7 @@ const useStyles = makeStyles({
     gridTemplateColumns: '240px 1fr',
     gap: tokens.spacingHorizontalXXL,
     alignItems: 'start',
+    alignContent: 'start',
     '@media (max-width: 600px)': { gridTemplateColumns: '1fr', justifyItems: 'center' },
   },
   fields: {

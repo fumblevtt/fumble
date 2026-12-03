@@ -232,7 +232,7 @@ export type BoardHandle = {
     delete(ids: readonly string[]): void;
   };
   layers: {
-    list(): { id: string; name: string }[];
+    list(): { id: string; name: string; parentId?: string }[];
     setActive(id: string): void;
     moveElements(ids: readonly string[], layerId: string): void;
   };
@@ -246,6 +246,7 @@ export type BoardHandle = {
   presence: { list(): { state: { cursor?: unknown } }[] };
   overlays: { list(filter: { kind: string }): unknown[] };
   links: { set(id: string, url: string): void };
+  io: { exportDocument(): unknown; stringify(file: unknown): string };
   snapping: { gridActive(): boolean };
 };
 
