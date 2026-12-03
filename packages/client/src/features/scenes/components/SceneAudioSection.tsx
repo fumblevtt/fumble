@@ -57,7 +57,14 @@ export function SceneAudioSection({ sceneId }: { sceneId: string }) {
               key={trackId}
               trackId={trackId}
               entry={entriesById.get(trackId)}
-              status={tracks[trackId] ?? { paused: true, ended: false, failed: false, scene: true }}
+              status={
+                tracks[trackId] ?? {
+                  paused: true,
+                  ended: false,
+                  failed: false,
+                  sceneIds: [sceneId],
+                }
+              }
               onControl={(action) => socket.emit(WebsocketEvents.AUDIO_CONTROL, action)}
               onUpdate={(change) => update.mutate(change, { onError: showError })}
               onRemove={() => remove(trackId)}

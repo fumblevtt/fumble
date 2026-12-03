@@ -29,8 +29,8 @@ export type AudioTrackStatus = {
   failed: boolean;
   /** Of this playback: a track played once does not loop, whatever its setting. */
   loop: boolean;
-  /** Started by a scene rather than from the library. */
-  scene: boolean;
+  /** The scenes the track belongs to; none when started from the library. */
+  sceneIds: readonly string[];
 };
 
 export type AudioEngineState = {
@@ -352,7 +352,7 @@ export class AudioEngine {
             ended: channel.ended,
             failed: channel.failed,
             loop: channel.playback.loop,
-            scene: !!channel.playback.sceneIds?.length,
+            sceneIds: channel.playback.sceneIds ?? [],
           },
         ]),
       ),

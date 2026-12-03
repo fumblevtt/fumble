@@ -11,6 +11,8 @@ import {
   SceneActionMenuItems,
   useSummonDialog,
 } from '@client/features/scenes/components/SceneActionMenuItems';
+import { useAudioEngineState } from '@client/features/audio/hooks/useRoomAudio';
+import { isPlaying } from '@client/features/audio/utils/playback';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { isStandaloneWindow, type Tab, tabKey, useTabs, useTabsStore } from '@client/stores/tabs';
 import {
@@ -28,6 +30,7 @@ import {
   DocumentTextRegular,
   ImageRegular,
   PinRegular,
+  Speaker2Regular,
   TextBulletListTreeRegular,
 } from '@fluentui/react-icons';
 import { isNoteImage, isNoteMarkdown, isRoomAdmin, RolePermission } from '@fumblevtt/shared';
@@ -146,6 +149,26 @@ function cycleStep(event: KeyboardEvent): 1 | -1 | 0 {
   if (event.key === 'PageDown') return 1;
   if (event.key === 'PageUp') return -1;
   return 0;
+}
+
+function SceneAudioIndicator({ sceneId }: { sceneId: string }) {
+  const classes = useStyles();
+  const { t } = useTranslation();
+  const { tracks } = useAudioEngineState();
+  const playing = Object.values(tracks).some(
+    (status) => isPlaying(status) && status.sceneIds.includes(sceneId),
+  );
+  if (!playing) return null;
+  return (
+    <span
+      className={classes.icon}
+      role="img"
+      aria-label={t('tabs.playingAudio')}
+      title={t('tabs.playingAudio')}
+    >
+      <Speaker2Regular />
+    </span>
+  );
 }
 
 export function TabBar() {
@@ -405,6 +428,7 @@ export function TabBar() {
             >
               {name}
             </span>
+            {tab.kind === 'scene' && <SceneAudioIndicator sceneId={tab.id} />}
             {isLocked(tab) ? (
               <span
                 className={classes.pin}

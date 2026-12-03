@@ -313,7 +313,9 @@ export function PlaybackSection({
   const { t } = useTranslation();
   const playback = usePlaybackStore();
   const open = usePlaybackState((state) => state.open);
-  const active = Object.entries(statuses).filter(([, status]) => !status.ended && !status.scene);
+  const active = Object.entries(statuses).filter(
+    ([, status]) => !status.ended && !status.sceneIds.length,
+  );
 
   return (
     <ExplorerSection

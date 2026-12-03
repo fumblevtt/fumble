@@ -483,6 +483,7 @@
   "tabs.menu.unpin": "Unpin",
   "tabs.openSceneFailed": "Unable to open scene",
   "tabs.pinned": "Pinned",
+  "tabs.playingAudio": "Playing audio",
   "tabs.unpin": "Unpin {{name}}",
   "tabs.untitledCharacter": "Character",
   "tabs.untitledNote": "Note",

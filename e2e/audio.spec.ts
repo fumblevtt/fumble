@@ -1,4 +1,6 @@
 import {
+  api,
+  apiJson,
   expect,
   explorer,
   gamemasterOn,
@@ -91,4 +93,52 @@ test('a track dropped from the computer uploads into the folder under the pointe
   await row('Ambience').dispatchEvent('dragover', { dataTransfer: transfer });
   await row('Ambience').dispatchEvent('drop', { dataTransfer: transfer });
   await expect(row('Wind')).toHaveAttribute('aria-level', '2');
+});
+
+function silentWav(seconds: number) {
+  const sampleRate = 8000;
+  const size = sampleRate * seconds;
+  const bytes = new Uint8Array(44 + size).fill(128, 44);
+  const view = new DataView(bytes.buffer);
+  bytes.set(new TextEncoder().encode('RIFF'), 0);
+  view.setUint32(4, 36 + size, true);
+  bytes.set(new TextEncoder().encode('WAVEfmt '), 8);
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate, true);
+  view.setUint16(32, 1, true);
+  view.setUint16(34, 8, true);
+  bytes.set(new TextEncoder().encode('data'), 36);
+  view.setUint32(40, size, true);
+  return [...bytes];
+}
+
+test('the tab of a scene shows when its audio plays', async ({ page }) => {
+  const gm = await gamemasterOn(page, 'Audio');
+  const { status, text } = await uploadFile(
+    page,
+    `/api/rooms/${gm.roomId}/audio`,
+    {},
+    { name: 'Rain.wav', type: 'audio/wav', bytes: silentWav(30) },
+  );
+  expect(status).toBe(200);
+  const track: { id: string } = JSON.parse(text);
+  const { activeSceneId } = await apiJson<{ activeSceneId: string }>(
+    page,
+    'GET',
+    `/api/rooms/${gm.roomId}`,
+  );
+  const sceneAudio = `/api/rooms/${gm.roomId}/audio/scenes/${activeSceneId}`;
+  const indicator = page
+    .locator(`[data-tab="scene:${activeSceneId}"]`)
+    .getByRole('img', { name: 'Playing audio' });
+  await expect(indicator).toHaveCount(0);
+
+  expect((await api(page, 'PUT', sceneAudio, { trackIds: [track.id] })).status).toBe(200);
+  await expect(indicator).toBeVisible();
+
+  expect((await api(page, 'PUT', sceneAudio, { trackIds: [] })).status).toBe(200);
+  await expect(indicator).toHaveCount(0);
 });
