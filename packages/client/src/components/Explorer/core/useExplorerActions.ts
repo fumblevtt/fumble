@@ -20,6 +20,7 @@ import {
   toError,
   topLevel,
 } from './logic';
+import type { DroppedFile } from '../files';
 import type { ExplorerStore, PendingCreate } from './store';
 
 export type CreateKind = {
@@ -52,8 +53,12 @@ export type ExplorerAdapter<T extends TreeEntry> = {
   deleteDetails?: (items: readonly Located<T>[]) => ReactNode;
   afterDelete?: () => Promise<Located<T>[]>;
   upload?: (tree: string, files: readonly File[], folder: string | null) => Promise<T[]>;
+  acceptsFile?: (file: DroppedFile) => boolean;
   readOnly?: boolean;
   emphasize?: (item: T) => boolean;
+  description?: (item: T) => string | undefined;
+  fixedDescription?: boolean;
+  badge?: (item: T) => string | undefined;
   RowExtras?: ComponentType<{ item: T }>;
 };
 

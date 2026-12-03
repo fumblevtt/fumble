@@ -7,7 +7,9 @@ function regionOf(document: Document) {
   region.setAttribute('role', 'status');
   region.setAttribute('aria-live', 'polite');
   Object.assign(region.style, {
-    position: 'absolute',
+    position: 'fixed',
+    top: '0',
+    left: '0',
     width: '1px',
     height: '1px',
     overflow: 'hidden',

@@ -66,10 +66,11 @@ export default defineSheetModule<Data>({
 - `Sheet` changes data with `onChange(current => next)` and rolls with
   `roll({ formula, label, data })`. The server rolls the dice; `data` is passed along to the chat
   untouched, e.g. a target number. If a roll fails, the host shows the error and the promise
-  rejects, so code after `await roll(…)` only runs for rolls that happened.- Formulas add and subtract dice and constants: `2d6 + 1d4 - 1`. A dice term can explode on its
-  maximum (`3d6!`) and keep its highest or lowest dice (`4d6kh3`, `2d20kl1`; the count defaults to
-  1), in that order: `5d10!kh2`. The roll's `dice` holds every die rolled, exploded ones included;
-  `dropped` lists the indices of the dice a keep left out of `total`.
+  rejects, so code after `await roll(…)` only runs for rolls that happened.- Formulas add and subtract dice and constants: `2d6 + 1d4 - 1`. A dice term can reroll
+  low results once (`2d6r2`, results up to 2), explode on its maximum (`3d6!`), and keep or drop its
+  highest or lowest dice (`4d6kh3`, `2d20kl1`, `4d6dl1`, `3d6dh1`), in that order: `5d10r1!kh2`.
+  Every count defaults to 1. The roll's `dice` holds every die rolled, rerolled and exploded ones
+  included; `dropped` lists the indices of the dice left out of `total`.
 - `ChatRoll` (optional) renders the body of the module's rolls, e.g. a roll's outcome from its `data`.
   The host renders the name, player and time above it, and renders plain text messages itself.
   The host uses it for rolls made from the module's sheets. Its `children` are the host's plain

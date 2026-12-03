@@ -8,6 +8,7 @@ const HISTORY_LIMIT = 100;
 
 export type PendingCreate = { tree: string; parentPath: string | null; kind: string };
 export type ExplorerDropTarget = { tree: string; folder: string | null };
+export type ExplorerFileDrag = { count: number; accepted: number };
 
 export type ExplorerState<T extends TreeEntry> = {
   openFolders: string[];
@@ -17,6 +18,7 @@ export type ExplorerState<T extends TreeEntry> = {
   pendingCreate: PendingCreate | null;
   dragged: Located<T>[] | null;
   dropTarget: ExplorerDropTarget | undefined;
+  fileDrag: ExplorerFileDrag | null;
   search: string;
   clipboard: ExplorerClipboard<T> | null;
   undo: Op[];
@@ -32,6 +34,7 @@ export type ExplorerState<T extends TreeEntry> = {
   endCreate: () => void;
   setDragged: (dragged: Located<T>[] | null) => void;
   setDropTarget: (target: ExplorerDropTarget | undefined) => void;
+  setFileDrag: (fileDrag: ExplorerFileDrag | null) => void;
   setSearch: (search: string) => void;
   setClipboard: (clipboard: ExplorerClipboard<T> | null) => void;
   record: (inverse: Op) => void;
@@ -53,6 +56,7 @@ export function createExplorerStore<T extends TreeEntry>(name: string) {
         pendingCreate: null,
         dragged: null,
         dropTarget: undefined,
+        fileDrag: null,
         search: '',
         clipboard: null,
         undo: [],
@@ -106,6 +110,13 @@ export function createExplorerStore<T extends TreeEntry>(name: string) {
         endCreate: () => set({ pendingCreate: null }),
         setDragged: (dragged) => set({ dragged }),
         setDropTarget: (dropTarget) => set({ dropTarget }),
+        setFileDrag: (fileDrag) =>
+          set((state) =>
+            state.fileDrag?.count === fileDrag?.count &&
+            state.fileDrag?.accepted === fileDrag?.accepted
+              ? state
+              : { fileDrag },
+          ),
         setSearch: (search) => set({ search }),
         setClipboard: (clipboard) => set({ clipboard }),
         record: (inverse) =>

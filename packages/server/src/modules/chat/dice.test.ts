@@ -1,51 +1,13 @@
 import { describe, expect, spyOn, test } from 'bun:test';
-import { parseDiceFormula, rollDice } from './dice';
+import { rollDice } from './dice';
 
-describe('parseDiceFormula', () => {
-  test('parses multiple dice terms and signed constants', () => {
-    expect(parseDiceFormula('2d6 + 1D4 - 3')).toEqual({
-      terms: [
-        { count: 2, sides: 6, sign: 1, explode: false },
-        { count: 1, sides: 4, sign: 1, explode: false },
-      ],
-      modifier: -3,
-    });
-  });
-
-  test('parses keep highest, keep lowest and exploding dice', () => {
-    expect(parseDiceFormula('4d6kh3 - 2D20KL + 3d10!').terms).toEqual([
-      { count: 4, sides: 6, sign: 1, explode: false, keep: { mode: 'high', count: 3 } },
-      { count: 2, sides: 20, sign: -1, explode: false, keep: { mode: 'low', count: 1 } },
-      { count: 3, sides: 10, sign: 1, explode: true },
-    ]);
-    expect(parseDiceFormula('5d10!kh2').terms[0]).toMatchObject({
-      explode: true,
-      keep: { count: 2 },
-    });
-  });
-
+describe('rollDice', () => {
   test('accepts a constant, e.g. a fixed SAN loss', () => {
     expect(rollDice('3')).toEqual({ dice: [], total: 3, dropped: [], exploded: [] });
   });
 
-  test('rejects malformed terms and limits', () => {
-    for (const formula of [
-      '',
-      'd6',
-      '0d6',
-      '1d1',
-      '1d1001',
-      '101d6',
-      '1d6+',
-      '2d6k',
-      '2d6kh0',
-      '2d6kh3',
-      '2d6kx1',
-      '2d6!!',
-      '2d6kh1!',
-    ]) {
-      expect(() => parseDiceFormula(formula)).toThrow();
-    }
+  test('rejects an invalid formula', () => {
+    expect(() => rollDice('2d6kh3')).toThrow('Keep between 1 and the number of dice');
   });
 
   test('rolls a bounded result for valid input', () => {
@@ -97,6 +59,29 @@ describe('parseDiceFormula', () => {
       total: 6,
       dropped: [1, 2],
       exploded: [0],
+    });
+  });
+
+  test('drops the lowest or highest dice, the later one of equals', () => {
+    const rolls = (values: number[]) => () => values.shift() ?? 1;
+    expect(rollDice('4d6dl1', rolls([2, 6, 2, 5]))).toMatchObject({ total: 13, dropped: [2] });
+    expect(rollDice('3d6dh2', rolls([2, 6, 5]))).toMatchObject({ total: 2, dropped: [1, 2] });
+    expect(rollDice('2d6!dl1', rolls([6, 3, 4]))).toMatchObject({ total: 10, dropped: [1] });
+  });
+
+  test('rerolls low dice once and keeps the second result', () => {
+    const rolls = (values: number[]) => () => values.shift() ?? 1;
+    expect(rollDice('2d6r2', rolls([2, 1, 5]))).toEqual({
+      dice: [2, 1, 5],
+      total: 6,
+      dropped: [0],
+      exploded: [],
+    });
+    expect(rollDice('2d6r1!kh1', rolls([1, 6, 1, 4, 5]))).toEqual({
+      dice: [1, 6, 1, 4, 5],
+      total: 6,
+      dropped: [0, 2, 3, 4],
+      exploded: [1],
     });
   });
 

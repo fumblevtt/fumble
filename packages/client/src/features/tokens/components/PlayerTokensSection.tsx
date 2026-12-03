@@ -31,6 +31,7 @@ export function PlayerTokensSection({
   return (
     <ExplorerSection
       title={t('tokens.players')}
+      count={shown.length}
       open={open}
       onOpenChange={setOpen}
     >
@@ -52,9 +53,7 @@ export function PlayerTokensSection({
           ))}
         </FlatTree>
       ) : (
-        <ExplorerMessage>
-          {players.length ? t('explorer.noMatches') : t('tokens.noPlayers')}
-        </ExplorerMessage>
+        <ExplorerMessage>{t('tokens.noPlayers')}</ExplorerMessage>
       )}
     </ExplorerSection>
   );

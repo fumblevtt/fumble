@@ -18,7 +18,7 @@ import {
 import { DismissRegular, SendRegular } from '@fluentui/react-icons';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useEditMessage, useLocalChat, useSendMessage } from '../api/chat';
+import { useDeliver, useEditMessage, useLocalChat } from '../api/chat';
 import { accept, type Member, suggest, type Suggestion } from '../utils/suggest';
 
 const INPUT_HEIGHT = 112;
@@ -97,13 +97,21 @@ export function ChatComposer() {
   const roomId = useRoomId();
   const { data: me } = usePlayerProfile(roomId);
   const { data: users } = useRoomUsers(roomId);
-  const send = useSendMessage();
+  const deliver = useDeliver();
   const edit = useEditMessage(roomId);
+  const [sendError, setSendError] = useState<Error | null>(null);
   const addLocal = useLocalChat((state) => state.add);
   const setEditing = useLocalChat((state) => state.setEditing);
   const editing = useLocalChat((state) => state.editing);
+  const prefill = useLocalChat((state) => state.prefill);
   const [text, setText] = useState('');
   const [caret, setCaret] = useState(0);
+  const [shownPrefill, setShownPrefill] = useState(prefill?.id ?? 0);
+  if (prefill && prefill.id !== shownPrefill) {
+    setShownPrefill(prefill.id);
+    setText(prefill.text);
+    setCaret(prefill.text.length);
+  }
   const [closedFor, setClosedFor] = useState<string | null>(null);
   const [active, setActive] = useState({ list: '', index: 0 });
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -171,7 +179,7 @@ export function ChatComposer() {
 
   const submit = () => {
     const value = text.trim();
-    if (!value || send.isPending || edit.isPending) return;
+    if (!value || edit.isPending) return;
     if (editing) {
       edit.mutate({ messageId: editing.id, text: value }, { onSuccess: () => setEditing(null) });
       return;
@@ -181,7 +189,18 @@ export function ChatComposer() {
       change('');
       return;
     }
-    send.mutate(value, { onSuccess: () => change('') });
+    const message: TextMessage = {
+      ...localMessage(me?.id ?? '', me ? me.alias || me.name : '', value),
+      recipients: undefined,
+    };
+    setSendError(null);
+    change('');
+    void deliver(message, (error) => {
+      if (inputRef.current?.value) return false;
+      setSendError(error);
+      change(value);
+      return true;
+    });
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -228,7 +247,7 @@ export function ChatComposer() {
     submit();
   };
 
-  const error = editing ? edit.error : send.error;
+  const error = editing ? edit.error : sendError;
   return (
     <>
       <Sash
@@ -312,6 +331,7 @@ export function ChatComposer() {
               placeholder={t('chat.placeholder')}
               onChange={(event, data) => {
                 setText(data.value);
+                setSendError(null);
                 setCaret(event.target.selectionStart);
               }}
               onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
@@ -323,7 +343,7 @@ export function ChatComposer() {
               size="small"
               icon={<SendRegular />}
               aria-label={editing ? t('chat.saveEdit') : t('chat.send')}
-              disabled={!text.trim() || send.isPending || edit.isPending}
+              disabled={!text.trim() || edit.isPending}
               onClick={submit}
             />
           </div>

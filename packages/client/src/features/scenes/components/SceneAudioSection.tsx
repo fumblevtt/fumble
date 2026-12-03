@@ -55,11 +55,12 @@ export function SceneAudioSection({ sceneId }: { sceneId: string }) {
       },
       { onError: showError },
     );
-  const title = t('audio.scene.title', { count: sceneTracks.length });
+  const title = t('audio.scene.title');
 
   return (
     <ExplorerSection
       title={title}
+      count={sceneTracks.length}
       open={open}
       onOpenChange={setOpen}
     >

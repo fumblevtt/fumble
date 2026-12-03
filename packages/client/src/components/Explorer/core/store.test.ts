@@ -92,4 +92,16 @@ describe('createExplorerStore', () => {
     explorer.getState().select([]);
     expect(explorer.getState().anchor).toBeNull();
   });
+
+  test('tracks a file drag and keeps the same state when nothing changed', () => {
+    const explorer = store();
+    explorer.getState().setFileDrag({ count: 3, accepted: 2 });
+    const first = explorer.getState();
+    explorer.getState().setFileDrag({ count: 3, accepted: 2 });
+    expect(explorer.getState()).toBe(first);
+    explorer.getState().setFileDrag({ count: 3, accepted: 0 });
+    expect(explorer.getState().fileDrag).toEqual({ count: 3, accepted: 0 });
+    explorer.getState().setFileDrag(null);
+    expect(explorer.getState().fileDrag).toBeNull();
+  });
 });

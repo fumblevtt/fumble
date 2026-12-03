@@ -13,22 +13,26 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import {
+  ArrowUploadRegular,
   ClipboardPasteRegular,
   CopyRegular,
   CutRegular,
   DeleteRegular,
+  DismissCircleRegular,
   EditRegular,
   OpenRegular,
   TextBulletListTreeRegular,
 } from '@fluentui/react-icons';
+import { showToast } from '@client/components/Toast/toast.service';
 import type { TreeEntry } from '@fumblevtt/shared';
 import { type DragEvent, Fragment, type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { useTranslation } from 'react-i18next';
 import { ContextMenu, type ContextMenuPosition } from '../ContextMenu';
 import { CopyLinkMenuItem } from '../CopyLinkMenuItem';
-import { ExplorerTree } from '../Explorer';
+import { ExplorerTree, openSectionsAround } from '../Explorer';
 import { OpenInNewWindowMenuItem } from '../OpenInNewWindowMenuItem';
+import { fileTypesOf } from '../files';
 import { activeGuideLevel, folderAncestry, folderKey, isInFolder, openFoldersOf } from '../paths';
 import {
   getTargetFolder,
@@ -36,6 +40,7 @@ import {
   isSearching,
   pendingCreateIndex,
   filterTreeItems,
+  splitMatch,
   toggleItem,
   type TreeItemPosition,
 } from '../tree';
@@ -50,6 +55,7 @@ import {
   resolveClipboard,
   toggleKey,
 } from './logic';
+import type { ExplorerStore } from './store';
 import type { ExplorerActions, ExplorerAdapter } from './useExplorerActions';
 
 const DRAG_TYPE = 'application/x-fumblevtt-explorer';
@@ -77,7 +83,7 @@ const useStyles = makeStyles({
     ':focus-within': { [ROW_ACTIONS_DISPLAY]: 'flex' },
   },
   name: {
-    flex: 1,
+    flex: '1 1 auto',
     minWidth: 0,
     overflow: 'hidden',
     textOverflow: 'ellipsis',
@@ -85,6 +91,72 @@ const useStyles = makeStyles({
   },
   emphasized: {
     fontWeight: tokens.fontWeightBold,
+  },
+  match: {
+    borderRadius: tokens.borderRadiusSmall,
+    backgroundColor: `color-mix(in srgb, ${tokens.colorBrandBackground} 38%, transparent)`,
+    color: 'inherit',
+  },
+  overlay: {
+    position: 'absolute',
+    zIndex: 3,
+    display: 'flex',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalMNudge,
+    boxSizing: 'border-box',
+    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalMNudge}`,
+    pointerEvents: 'none',
+  },
+  overlayBar: {
+    right: '6px',
+    bottom: '6px',
+    left: '6px',
+    border: `1px solid ${tokens.colorBrandStroke1}`,
+    borderRadius: tokens.borderRadiusLarge,
+    backgroundColor: tokens.colorBrandBackground2,
+    color: tokens.colorNeutralForeground1,
+    boxShadow: tokens.shadow8,
+  },
+  overlayRejected: {
+    inset: '6px',
+    flexDirection: 'column',
+    justifyContent: 'center',
+    textAlign: 'center',
+    border: `2px dashed ${tokens.colorStatusDangerBorder2}`,
+    borderRadius: tokens.borderRadiusXLarge,
+    backgroundColor: `color-mix(in srgb, ${tokens.colorStatusDangerBackground1} 92%, transparent)`,
+    color: tokens.colorNeutralForeground1,
+  },
+  overlayIcon: {
+    display: 'grid',
+    placeItems: 'center',
+    flexShrink: 0,
+    width: '28px',
+    height: '28px',
+    borderRadius: tokens.borderRadiusCircular,
+    backgroundColor: tokens.colorBrandBackground,
+    color: tokens.colorNeutralForegroundOnBrand,
+    fontSize: '16px',
+  },
+  overlayIconRejected: {
+    width: '40px',
+    height: '40px',
+    backgroundColor: tokens.colorStatusDangerBackground3,
+    fontSize: '22px',
+  },
+  overlayText: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 },
+  overlayTitle: {
+    fontSize: tokens.fontSizeBase300,
+    fontWeight: tokens.fontWeightSemibold,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+  overlayTitleRejected: { whiteSpace: 'normal', overflowWrap: 'anywhere' },
+  overlayDescription: {
+    fontSize: tokens.fontSizeBase200,
+    color: tokens.colorNeutralForeground2,
+    overflowWrap: 'anywhere',
   },
 });
 
@@ -94,6 +166,7 @@ type Props<T extends TreeEntry> = {
   tree: string;
   items: readonly T[];
   label: string;
+  levelOffset?: number;
 };
 
 type Positioned<T> = T & TreeItemPosition;
@@ -104,6 +177,7 @@ export function FileExplorerTree<T extends TreeEntry>({
   tree,
   items,
   label,
+  levelOffset = 0,
 }: Props<T>) {
   const { t } = useTranslation();
   const { store } = adapter;
@@ -429,6 +503,7 @@ export function FileExplorerTree<T extends TreeEntry>({
       adapter={adapter}
       actions={actions}
       tree={tree}
+      levelOffset={levelOffset}
     />
   );
 
@@ -446,6 +521,7 @@ export function FileExplorerTree<T extends TreeEntry>({
             .setOpenFolders((folders) => toggleItem(folders, folderKey(tree, path), open));
         }}
         dropTarget={isRootDropTarget}
+        indent={levelOffset}
         noMatches={searching && !visible.length}
         onDeselect={() => store.getState().select([])}
         rootMenu={adapter.readOnly ? undefined : rootMenu}
@@ -458,7 +534,8 @@ export function FileExplorerTree<T extends TreeEntry>({
               actions={actions}
               tree={tree}
               item={item}
-              searching={searching}
+              search={search}
+              levelOffset={levelOffset}
               onClick={(event) => onRowClick(event, item)}
               onContextMenu={(event) => onRowContextMenu(event, item)}
               onKeyDown={(event) => onRowKeyDown(event, item)}
@@ -495,7 +572,8 @@ function Row<T extends TreeEntry>({
   actions,
   tree,
   item,
-  searching,
+  search,
+  levelOffset,
   onClick,
   onContextMenu,
   onKeyDown,
@@ -505,7 +583,8 @@ function Row<T extends TreeEntry>({
   actions: ExplorerActions<T>;
   tree: string;
   item: Positioned<T>;
-  searching: boolean;
+  search: string;
+  levelOffset: number;
   onClick: (event: React.MouseEvent) => void;
   onContextMenu: (event: React.MouseEvent) => void;
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
@@ -517,6 +596,7 @@ function Row<T extends TreeEntry>({
   const { store } = adapter;
   const key = itemKey(tree, item);
   const rowRef = useRef<HTMLDivElement>(null);
+  const searching = isSearching(search);
   const open = useStore(
     store,
     (state) => searching || state.openFolders.includes(folderKey(tree, item.path)),
@@ -548,7 +628,12 @@ function Row<T extends TreeEntry>({
       ? isInFolder(item.path, state.dropTarget.folder)
       : false,
   );
+  const dropTargetFolder = useStore(
+    store,
+    (state) => state.dropTarget?.tree === tree && state.dropTarget.folder === item.path,
+  );
   const name = adapter.label?.(item) ?? item.name;
+  const match = searching ? splitMatch(name, search) : null;
   const { RowExtras } = adapter;
 
   const commitRename = (value: string) => {
@@ -569,15 +654,20 @@ function Row<T extends TreeEntry>({
       data-explorer-key={key}
       data-explorer-item={adapter.id}
       level={item.level}
+      indent={levelOffset}
       className={classes.row}
       aria-busy={pendingOperation || undefined}
+      description={adapter.description?.(item)}
+      fixedDescription={adapter.fixedDescription}
+      badge={adapter.badge?.(item)}
       isFolder={item.isFolder}
       open={item.isFolder && open}
       current={!!item.id && item.id === adapter.currentId}
       icon={adapter.icon(item, open)}
       selected={selected}
       cut={cut || pendingOperation}
-      dropTarget={dropTarget}
+      dropTarget={dropTarget && !dropTargetFolder}
+      dropTargetFolder={dropTargetFolder}
       rowProps={{
         draggable: !renaming && !searching && !adapter.readOnly && !adapter.inert?.(item),
         onDragStart: (event: DragEvent<HTMLDivElement>) => {
@@ -631,7 +721,15 @@ function Row<T extends TreeEntry>({
           <span
             className={mergeClasses(classes.name, adapter.emphasize?.(item) && classes.emphasized)}
           >
-            {name}
+            {match ? (
+              <>
+                {match.before}
+                <mark className={classes.match}>{match.match}</mark>
+                {match.after}
+              </>
+            ) : (
+              name
+            )}
           </span>
           {RowExtras && <RowExtras item={item} />}
         </>
@@ -651,10 +749,12 @@ function CreateRow<T extends TreeEntry>({
   adapter,
   actions,
   tree,
+  levelOffset,
 }: {
   adapter: ExplorerAdapter<T>;
   actions: ExplorerActions<T>;
   tree: string;
+  levelOffset: number;
 }) {
   const classes = useRenameInputStyles();
   const { store } = adapter;
@@ -684,6 +784,7 @@ function CreateRow<T extends TreeEntry>({
       aria-posinset={1}
       aria-setsize={1}
       level={level}
+      indent={levelOffset}
       isFolder={kind?.isFolder ?? false}
       icon={kind?.icon}
     >
@@ -691,7 +792,14 @@ function CreateRow<T extends TreeEntry>({
         className={classes.input}
         ref={(input) => {
           inputRef.current = input;
-          focusNameInput(input);
+          if (input?.closest('[hidden]')) {
+            requestAnimationFrame(() => {
+              openSectionsAround(input);
+              input.focus();
+            });
+          } else {
+            focusNameInput(input);
+          }
         }}
         type="text"
         aria-label={kind?.inputLabel}
@@ -763,6 +871,7 @@ export function useExplorerDropZone<T extends TreeEntry>(
   items: readonly T[],
   enabled = true,
 ) {
+  const { t } = useTranslation();
   const { store } = adapter;
   const active = enabled && !adapter.readOnly;
   const expandTimer = useRef<{ folder: string; timeout: number }>(undefined);
@@ -782,8 +891,17 @@ export function useExplorerDropZone<T extends TreeEntry>(
   const isFileDrop = (event: DragEvent) =>
     !!adapter.upload && event.dataTransfer.types.includes('Files');
 
+  const acceptsFile = adapter.acceptsFile ?? (() => true);
+
+  const trackFiles = (event: DragEvent) => {
+    const files = fileTypesOf(event.dataTransfer);
+    const accepted = files.filter(acceptsFile).length;
+    store.getState().setFileDrag({ count: files.length, accepted });
+    return files.length === 0 || accepted > 0;
+  };
+
   const accepts = (event: DragEvent, folder: string | null) => {
-    if (isFileDrop(event)) return true;
+    if (isFileDrop(event)) return trackFiles(event);
     const { dragged } = store.getState();
     if (!dragged || !event.dataTransfer.types.includes(DRAG_TYPE)) return false;
     return dragged.some(
@@ -796,6 +914,7 @@ export function useExplorerDropZone<T extends TreeEntry>(
   const reset = () => {
     cancelExpand();
     store.getState().setDropTarget(undefined);
+    store.getState().setFileDrag(null);
   };
 
   return {
@@ -805,7 +924,10 @@ export function useExplorerDropZone<T extends TreeEntry>(
       const folder = getTargetFolder(item);
       if (!accepts(event, folder)) {
         event.dataTransfer.dropEffect = 'none';
-        return reset();
+        cancelExpand();
+        store.getState().setDropTarget(undefined);
+        if (!isFileDrop(event)) store.getState().setFileDrag(null);
+        return;
       }
       event.preventDefault();
       event.dataTransfer.dropEffect = isFileDrop(event) ? 'copy' : 'move';
@@ -839,10 +961,87 @@ export function useExplorerDropZone<T extends TreeEntry>(
       if (!active || target?.tree !== tree) return;
       event.preventDefault();
       if (isFileDrop(event)) {
-        void actions.upload(tree, [...event.dataTransfer.files], target.folder);
+        const files = [...event.dataTransfer.files].filter((file) =>
+          acceptsFile({ type: file.type, name: file.name }),
+        );
+        const skipped = event.dataTransfer.files.length - files.length;
+        if (skipped) {
+          showToast({
+            intent: 'warning',
+            title: t('explorer.drop.wereSkipped', { count: skipped }),
+          });
+        }
+        if (files.length) void actions.upload(tree, files, target.folder);
       } else if (dragged) {
         void actions.move(dragged, target);
       }
     },
   };
+}
+
+const lastSegment = (path: string) => path.slice(path.lastIndexOf('/') + 1);
+
+export function ExplorerDropOverlay<T extends TreeEntry>({
+  store,
+  rootLabel,
+  describe,
+  rejected,
+}: {
+  store: ExplorerStore<T>;
+  rootLabel: (tree: string) => string;
+  describe: (count: number) => string;
+  rejected: string;
+}) {
+  const { t } = useTranslation();
+  const classes = useStyles();
+  const fileDrag = useStore(store, (state) => state.fileDrag);
+  const target = useStore(store, (state) => state.dropTarget);
+  if (!fileDrag || fileDrag.count === 0) return null;
+
+  if (fileDrag.accepted === 0) {
+    return (
+      <div
+        className={mergeClasses(classes.overlay, classes.overlayRejected)}
+        role="status"
+        data-explorer-drop="rejected"
+      >
+        <span
+          className={mergeClasses(classes.overlayIcon, classes.overlayIconRejected)}
+          aria-hidden
+        >
+          <DismissCircleRegular />
+        </span>
+        <span className={mergeClasses(classes.overlayTitle, classes.overlayTitleRejected)}>
+          {t('explorer.drop.rejected', { count: fileDrag.count })}
+        </span>
+        <span className={classes.overlayDescription}>{rejected}</span>
+      </div>
+    );
+  }
+
+  if (!target) return null;
+  const name = target.folder ? lastSegment(target.folder) : rootLabel(target.tree);
+  const skipped = fileDrag.count - fileDrag.accepted;
+  return (
+    <div
+      className={mergeClasses(classes.overlay, classes.overlayBar)}
+      role="status"
+      data-explorer-drop="accepted"
+    >
+      <span
+        className={classes.overlayIcon}
+        aria-hidden
+      >
+        <ArrowUploadRegular />
+      </span>
+      <span className={classes.overlayText}>
+        <span className={classes.overlayTitle}>{t('explorer.drop.into', { name })}</span>
+        <span className={classes.overlayDescription}>
+          {skipped > 0
+            ? `${describe(fileDrag.accepted)} · ${t('explorer.drop.skipped', { count: skipped })}`
+            : describe(fileDrag.accepted)}
+        </span>
+      </span>
+    </div>
+  );
 }

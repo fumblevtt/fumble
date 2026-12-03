@@ -71,7 +71,7 @@ test('typing saves the note', async ({ page }) => {
   await openNote(page, 'Journal');
   await editor(page).click();
   await page.keyboard.type('Day one: the crypt.');
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await expect(page.getByText('Saved', { exact: true }).filter({ visible: true })).toBeVisible();
   await expect
     .poll(
       async () =>
@@ -132,7 +132,9 @@ test('a wiki link to a missing note creates it and lists the mention', async ({ 
   await page.getByRole('link', { name: 'Gods' }).click();
   await expect(notes(page).row('Gods')).toBeVisible();
   await expect(page.getByRole('tab', { name: /Gods/ })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Linked mentions (1)' })).toContainText('Index');
+  const mentions = page.getByRole('region', { name: 'Linked mentions' });
+  await expect(mentions).toContainText('Index');
+  await expect(mentions).toContainText('1');
 });
 
 test('renaming a note rewrites the links to it', async ({ page }) => {

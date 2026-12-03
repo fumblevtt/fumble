@@ -280,3 +280,12 @@ export async function importTokenImage(url: string): Promise<string> {
   if (!response.ok) throw new Error(`Image request failed with ${response.status}`);
   return readTokenImage(await response.blob());
 }
+
+export function playerAvatarProps(
+  users: readonly (UserAppearance & { id: string })[] | undefined,
+  playerId: string,
+  fallbackName: string,
+): Pick<AvatarProps, 'name' | 'color' | 'image' | 'initials'> {
+  const user = users?.find((candidate) => candidate.id === playerId);
+  return user ? userAvatarProps(user) : { name: fallbackName, color: 'colorful' };
+}

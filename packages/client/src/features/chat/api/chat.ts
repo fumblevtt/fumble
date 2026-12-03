@@ -13,20 +13,68 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 
 /** Messages only this client shows, like /help, and the message being edited. */
+export type Delivery = { state: 'pending' } | { state: 'failed'; reason: string };
+
 export const useLocalChat = create<{
   messages: TextMessage[];
   editing: TextMessage | null;
-  add: (message: TextMessage) => void;
+  delivery: Record<string, Delivery>;
+  prefill: { text: string; id: number } | null;
+  add: (message: TextMessage, delivery?: Delivery) => void;
   remove: (messageId: string) => void;
+  setDelivery: (messageId: string, delivery: Delivery) => void;
   setEditing: (message: TextMessage | null) => void;
+  requestPrefill: (text: string) => void;
 }>()((set) => ({
   messages: [],
   editing: null,
-  add: (message) => set((state) => ({ messages: [...state.messages, message] })),
+  delivery: {},
+  prefill: null,
+  add: (message, delivery) =>
+    set((state) => ({
+      messages: [...state.messages, message],
+      delivery: delivery ? { ...state.delivery, [message.id]: delivery } : state.delivery,
+    })),
   remove: (messageId) =>
-    set((state) => ({ messages: state.messages.filter((message) => message.id !== messageId) })),
+    set((state) => ({
+      messages: state.messages.filter((message) => message.id !== messageId),
+      delivery: Object.fromEntries(
+        Object.entries(state.delivery).filter(([id]) => id !== messageId),
+      ),
+    })),
+  setDelivery: (messageId, delivery) =>
+    set((state) => ({ delivery: { ...state.delivery, [messageId]: delivery } })),
   setEditing: (editing) => set({ editing }),
+  requestPrefill: (text) =>
+    set((state) => ({ prefill: { text, id: (state.prefill?.id ?? 0) + 1 } })),
 }));
+
+const PENDING_DELAY = 400;
+
+export class NoAnswerError extends Error {}
+
+export function useDeliver() {
+  const { mutateAsync } = useSendMessage();
+  return async (message: TextMessage, onRejected?: (error: Error) => boolean) => {
+    const { add, remove, setDelivery } = useLocalChat.getState();
+    const isShown = () =>
+      useLocalChat.getState().messages.some((existing) => existing.id === message.id);
+    const show = (delivery: Delivery) =>
+      isShown() ? setDelivery(message.id, delivery) : add(message, delivery);
+    if (isShown()) show({ state: 'pending' });
+    const timer = setTimeout(() => show({ state: 'pending' }), PENDING_DELAY);
+    try {
+      await mutateAsync(message.text);
+      clearTimeout(timer);
+      remove(message.id);
+    } catch (error) {
+      clearTimeout(timer);
+      const reason = error instanceof Error ? error : new Error(String(error));
+      if (!(reason instanceof NoAnswerError) && onRejected?.(reason)) remove(message.id);
+      else show({ state: 'failed', reason: reason.message });
+    }
+  };
+}
 
 export const isLocal = (message: ChatMessage) => message.id.startsWith('local:');
 
@@ -78,7 +126,7 @@ export function useSendMessage() {
         socket
           .timeout(10_000)
           .emit(WebsocketEvents.CHAT_SEND, { text, whisper }, (timeout, result) => {
-            if (timeout) reject(new Error(i18n.t('chat.errors.noAnswer')));
+            if (timeout) reject(new NoAnswerError(i18n.t('chat.errors.noAnswer')));
             else if ('error' in result) reject(new Error(result.error));
             else resolve(result);
           });

@@ -14,6 +14,7 @@ const TWISTIE_SIZE = 16;
 
 const DROP_TARGET_COLOR = `color-mix(in srgb, ${tokens.colorBrandBackground} 18%, transparent)`;
 export const DROP_TARGET_BACKGROUND = `linear-gradient(${DROP_TARGET_COLOR}, ${DROP_TARGET_COLOR})`;
+const DROP_TARGET_STRONG = `color-mix(in srgb, ${tokens.colorBrandBackground} 32%, transparent)`;
 
 export const treeVars = {
   guides: '--explorer-tree-guides',
@@ -64,6 +65,10 @@ const useStyles = makeStyles({
   dropTarget: {
     backgroundImage: DROP_TARGET_BACKGROUND,
   },
+  dropTargetFolder: {
+    backgroundImage: `linear-gradient(${DROP_TARGET_STRONG}, ${DROP_TARGET_STRONG})`,
+    boxShadow: `inset 0 0 0 1px ${tokens.colorBrandStroke1}`,
+  },
   guide: {
     position: 'absolute',
     top: 0,
@@ -109,13 +114,30 @@ const useStyles = makeStyles({
     minWidth: 0,
   },
   description: {
-    flexShrink: 1,
+    flexShrink: 100,
     minWidth: 0,
+    marginLeft: 'auto',
+    paddingLeft: tokens.spacingHorizontalXS,
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
     fontSize: '12px',
     color: tokens.colorNeutralForeground3,
+  },
+  fixedDescription: { flexShrink: 0 },
+  badge: {
+    flexShrink: 0,
+    marginLeft: 'auto',
+    padding: '0 5px',
+    borderRadius: tokens.borderRadiusSmall,
+    fontSize: tokens.fontSizeBase100,
+    fontWeight: tokens.fontWeightBold,
+    lineHeight: '16px',
+    textTransform: 'uppercase',
+    letterSpacing: '0.04em',
+    whiteSpace: 'nowrap',
+    backgroundColor: tokens.colorStatusWarningBackground1,
+    color: tokens.colorStatusWarningForeground3,
   },
 });
 
@@ -146,6 +168,7 @@ export const focusAndSelectNameInput = (input: HTMLInputElement | null) => {
 export type TreeRowProps = Omit<FlatTreeItemProps, 'itemType' | 'aria-level' | 'children'> & {
   ref?: Ref<HTMLDivElement>;
   level: number;
+  indent?: number;
   isFolder: boolean;
   open?: boolean;
   icon: ReactNode;
@@ -153,15 +176,19 @@ export type TreeRowProps = Omit<FlatTreeItemProps, 'itemType' | 'aria-level' | '
   selected?: boolean;
   cut?: boolean;
   dropTarget?: boolean;
+  dropTargetFolder?: boolean;
   activeGuideLevel?: number;
   rowProps?: HTMLAttributes<HTMLDivElement> & { draggable?: boolean };
   description?: string;
+  fixedDescription?: boolean;
+  badge?: string;
   stickyLabel?: string;
   children: ReactNode;
 };
 
 export function TreeRow({
   level,
+  indent = 0,
   isFolder,
   open = false,
   icon,
@@ -169,9 +196,12 @@ export function TreeRow({
   selected = false,
   cut = false,
   dropTarget = false,
+  dropTargetFolder = false,
   activeGuideLevel,
   rowProps,
   description,
+  fixedDescription = false,
+  badge,
   stickyLabel,
   className,
   children,
@@ -194,9 +224,10 @@ export function TreeRow({
           selected && classes.selected,
           cut && classes.cut,
           dropTarget && classes.dropTarget,
+          dropTargetFolder && classes.dropTargetFolder,
           rowProps?.className,
         )}
-        style={{ paddingLeft: level * TREE_INDENT, ...rowProps?.style }}
+        style={{ paddingLeft: (level + indent) * TREE_INDENT, ...rowProps?.style }}
         data-explorer-row=""
         data-explorer-value={itemProps.value == null ? undefined : String(itemProps.value)}
         data-explorer-parent={
@@ -207,12 +238,12 @@ export function TreeRow({
         data-explorer-open={isFolder && open ? 'true' : undefined}
         data-explorer-name={stickyLabel}
       >
-        {Array.from({ length: level - 1 }, (_, index) => (
+        {Array.from({ length: level - 1 + indent }, (_, index) => (
           <span
             key={index}
             className={mergeClasses(
               classes.guide,
-              index + 1 === activeGuideLevel && classes.activeGuide,
+              index + 1 - indent === activeGuideLevel && classes.activeGuide,
             )}
             style={{ left: (index + 1) * TREE_INDENT + TWISTIE_SIZE / 2 }}
           />
@@ -223,7 +254,17 @@ export function TreeRow({
         <span className={classes.icon}>{icon}</span>
         <div className={classes.content}>
           {children}
-          {description && <span className={classes.description}>{description}</span>}
+          {badge && <span className={classes.badge}>{badge}</span>}
+          {description && !badge && (
+            <span
+              className={mergeClasses(
+                classes.description,
+                fixedDescription && classes.fixedDescription,
+              )}
+            >
+              {description}
+            </span>
+          )}
         </div>
       </div>
     </FlatTreeItem>
