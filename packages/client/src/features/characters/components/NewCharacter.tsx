@@ -26,7 +26,7 @@ export function useCharacterModules() {
   const roomId = useRoomId();
   const canManage = useCanManageCharacters();
   const { data: modules = [] } = useRoomModules(roomId);
-  return canManage ? modules : [];
+  return canManage ? modules.filter((module) => module.enabled) : [];
 }
 
 type ModulePickerProps = {

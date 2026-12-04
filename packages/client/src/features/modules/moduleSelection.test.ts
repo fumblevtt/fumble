@@ -14,6 +14,7 @@ import {
 const installed = [
   {
     moduleId: 'dg',
+    enabled: true,
     title: 'Delta Green',
     version: '1.0.0',
     url: 'https://github.com/owner/dg',
@@ -66,7 +67,7 @@ describe('moduleRows', () => {
 });
 
 describe('moduleChanges', () => {
-  test('installs checked downloads, uploads picked folders, removes unchecked modules', async () => {
+  test('installs checked downloads, uploads picked folders, disables unchecked modules', async () => {
     const folder = picked({ 'sheet/module.json': '{}' });
     let selection = addModule(emptyModuleSelection, download('coc', 'd1'));
     selection = addModule(selection, {
@@ -86,17 +87,27 @@ describe('moduleChanges', () => {
         uploads.push(paths);
         return { downloadId: 'u1', id: 'up', title: 'Up', version: '1.0.0' };
       }),
-    ).toEqual({ install: ['d1', 'u1'], remove: ['dg'] });
+    ).toEqual({ install: ['d1', 'u1'], remove: [], enabled: { dg: false } });
     expect(uploads).toEqual([['sheet/module.json']]);
-    expect(changes.remove.map((row) => row.title)).toEqual(['Delta Green']);
     // A picked folder has no download to discard: it was never uploaded.
     expect(downloadIds(selection)).toEqual(['d1']);
+  });
+
+  test('a disabled module starts unchecked, and checking it enables it', () => {
+    const disabled = installed.map((module) => ({ ...module, enabled: false }));
+    expect(moduleChanges(moduleRows(disabled, known, emptyModuleSelection)).enabled).toEqual({});
+    const checked = toggleModule(emptyModuleSelection, 'dg', true);
+    expect(moduleChanges(moduleRows(disabled, known, checked)).enabled).toEqual({ dg: true });
   });
 
   test('an unchecked download is not installed', async () => {
     const added = addModule(emptyModuleSelection, download('y', 'd1'));
     const changes = moduleChanges(moduleRows(installed, known, toggleModule(added, 'y', false)));
-    expect(await uploadModuleChanges(changes, noUploads)).toEqual({ install: [], remove: [] });
+    expect(await uploadModuleChanges(changes, noUploads)).toEqual({
+      install: [],
+      remove: [],
+      enabled: {},
+    });
   });
 });
 

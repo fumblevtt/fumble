@@ -41,6 +41,7 @@ type Row = {
   source: string;
   manifest: string;
   files: string | null;
+  enabled: number;
 };
 
 type Staged = {
@@ -268,6 +269,7 @@ function toDTO(roomId: string, row: Row): RoomModuleDTO {
     : null;
   return {
     moduleId: row.module_id,
+    enabled: row.enabled === 1,
     installId: row.install_id,
     url: folder === null && uploaded === null ? row.source : null,
     folder,
@@ -284,7 +286,7 @@ function toDTO(roomId: string, row: Row): RoomModuleDTO {
 function getRow(roomId: string, moduleId: string): Row | null {
   return db
     .query<Row, { $roomId: string; $moduleId: string }>(
-      `SELECT install_id, module_id, source, manifest, files FROM room_module
+      `SELECT install_id, module_id, source, manifest, files, enabled FROM room_module
        WHERE room_id = $roomId AND module_id = $moduleId`,
     )
     .get({ $roomId: roomId, $moduleId: moduleId });
@@ -430,6 +432,7 @@ export abstract class RoomModuleService {
         source: keepsLink ? previous.source : staged.source,
         manifest: JSON.stringify(staged.manifest),
         files: staged.files,
+        enabled: previous?.enabled ?? 1,
       };
       db.transaction(() => {
         db.query(`DELETE FROM room_module WHERE room_id = $roomId AND module_id = $moduleId`).run({
@@ -437,8 +440,8 @@ export abstract class RoomModuleService {
           $moduleId: row.module_id,
         });
         db.query(
-          `INSERT INTO room_module (install_id, room_id, module_id, source, manifest, files)
-           VALUES ($installId, $roomId, $moduleId, $source, $manifest, $files)`,
+          `INSERT INTO room_module (install_id, room_id, module_id, source, manifest, files, enabled)
+           VALUES ($installId, $roomId, $moduleId, $source, $manifest, $files, $enabled)`,
         ).run({
           $installId: row.install_id,
           $roomId: roomId,
@@ -446,6 +449,7 @@ export abstract class RoomModuleService {
           $source: row.source,
           $manifest: row.manifest,
           $files: row.files,
+          $enabled: row.enabled,
         });
       })();
       if (previous) await releaseFiles(previous.files);
@@ -465,6 +469,11 @@ export abstract class RoomModuleService {
       if (!installed.has(moduleId) && this.has(roomId, moduleId)) {
         await this.remove(roomId, moduleId);
       }
+    }
+    for (const [moduleId, enabled] of Object.entries(changes.enabled ?? {})) {
+      db.query(
+        `UPDATE room_module SET enabled = $enabled WHERE room_id = $roomId AND module_id = $moduleId`,
+      ).run({ $enabled: enabled ? 1 : 0, $roomId: roomId, $moduleId: moduleId });
     }
     return this.list(roomId);
   }
@@ -515,7 +524,7 @@ export abstract class RoomModuleService {
   static list(roomId: string): RoomModuleDTO[] {
     return db
       .query<Row, { $roomId: string }>(
-        `SELECT install_id, module_id, source, manifest, files FROM room_module
+        `SELECT install_id, module_id, source, manifest, files, enabled FROM room_module
          WHERE room_id = $roomId ORDER BY installed_at`,
       )
       .all({ $roomId: roomId })
@@ -524,6 +533,10 @@ export abstract class RoomModuleService {
 
   static has(roomId: string, moduleId: string): boolean {
     return getRow(roomId, moduleId) !== null;
+  }
+
+  static isEnabled(roomId: string, moduleId: string): boolean {
+    return getRow(roomId, moduleId)?.enabled === 1;
   }
 
   static known(): KnownModule[] {

@@ -201,6 +201,24 @@ describe('RoomModuleService', () => {
     expect(RoomModuleService.list(roomId)).toEqual(applied);
   });
 
+  test('a disabled module stays installed, also when updated, until it is enabled', async () => {
+    fakeGitHub([], githubZip());
+    const { roomId } = createRoomFixture(db);
+    await RoomModuleService.install(roomId, { url: SHEETS });
+    const apply = (enabled: boolean) =>
+      RoomModuleService.apply(roomId, { install: [], remove: [], enabled: { dg: enabled } });
+
+    expect(await apply(false)).toMatchObject([{ moduleId: 'dg', enabled: false }]);
+    expect(RoomModuleService.has(roomId, 'dg')).toBe(true);
+    expect(RoomModuleService.isEnabled(roomId, 'dg')).toBe(false);
+    expect(await RoomModuleService.install(roomId, { url: SHEETS })).toMatchObject({
+      enabled: false,
+    });
+
+    expect(await apply(true)).toMatchObject([{ moduleId: 'dg', enabled: true }]);
+    expect(RoomModuleService.isEnabled(roomId, 'dg')).toBe(true);
+  });
+
   test('installs a download without downloading again, and discards one not installed', async () => {
     const requests: string[] = [];
     fakeGitHub(requests, githubZip());

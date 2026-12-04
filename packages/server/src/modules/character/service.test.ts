@@ -128,6 +128,13 @@ describe('CharacterService', () => {
     expect((await charactersOf(roomId, playerId))[0]?.disabled).toBe(false);
   });
 
+  test('disables the characters of a disabled module', async () => {
+    const { roomId, playerId, id } = setup();
+    db.run('UPDATE room_module SET enabled = 0');
+    expect((await charactersOf(roomId, playerId))[0]?.disabled).toBe(true);
+    expect(CharacterService.get(roomId, id, playerId).disabled).toBe(true);
+  });
+
   test('finds the module of a file whose row is new, e.g. after a copy', async () => {
     const { roomId, playerId } = setup();
     await CharacterService.copy(roomId, playerId, { path: '/Agent Smith.json', parentPath: '/' });

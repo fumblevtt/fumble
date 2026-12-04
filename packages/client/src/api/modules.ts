@@ -9,7 +9,11 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 
 export type ModuleSource = { url?: string; folder?: string };
 
-export type ModuleChanges = { install: string[]; remove: string[] };
+export type ModuleChanges = {
+  install: string[];
+  remove: string[];
+  enabled: Record<string, boolean>;
+};
 
 const modulesApi = (roomId: string) => playerClient.rooms({ id: roomId }).modules;
 const accountModulesApi = (roomId: string) => accountClient.account.rooms({ id: roomId }).modules;

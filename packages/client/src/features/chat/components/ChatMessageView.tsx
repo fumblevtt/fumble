@@ -243,7 +243,7 @@ function RollBody({ roll, newest }: { roll: Roll; newest: boolean }) {
   const { data: me } = usePlayerProfile(roomId);
   const { data: modules } = useRoomModules(roomId);
   const module = roll.moduleId
-    ? modules?.find((candidate) => candidate.moduleId === roll.moduleId)
+    ? modules?.find((candidate) => candidate.enabled && candidate.moduleId === roll.moduleId)
     : undefined;
   const { data: sheetModule } = useSheetModule(module);
 

@@ -42,6 +42,7 @@ export namespace RoomModuleModel {
   export const changes = t.Object({
     install: t.Array(downloadId, { maxItems: 20 }),
     remove: t.Array(moduleId, { maxItems: 50 }),
+    enabled: t.Optional(t.Record(t.String(), t.Boolean())),
   });
 
   export const discard = t.Object({ downloads: t.Array(downloadId, { maxItems: 50 }) });
@@ -63,6 +64,7 @@ export namespace RoomModuleModel {
 
   export const dto = t.Object({
     moduleId: t.String(),
+    enabled: t.Boolean(),
     /** Changes with every install, so browsers never use an outdated file. */
     installId: t.String(),
     url: t.Nullable(t.String()),

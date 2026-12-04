@@ -183,14 +183,18 @@ export abstract class CharacterService {
   static async listEntries(key: CharacterTreeKey): Promise<CharacterTreeEntry[]> {
     const entries = await tree.list(key);
     const rows = new Map(listRows(key).map((row) => [row.id, row]));
-    const installed = new Set(RoomModuleService.list(key.roomId).map((module) => module.moduleId));
+    const enabled = new Set(
+      RoomModuleService.list(key.roomId)
+        .filter((module) => module.enabled)
+        .map((module) => module.moduleId),
+    );
     return entries.map((entry) => {
       const row = entry.id ? rows.get(entry.id) : undefined;
       const moduleId = row ? moduleOf(key, row) : null;
       return {
         ...entry,
         moduleId,
-        disabled: !entry.isFolder && (moduleId === null || !installed.has(moduleId)),
+        disabled: !entry.isFolder && (moduleId === null || !enabled.has(moduleId)),
       };
     });
   }
@@ -222,7 +226,7 @@ export abstract class CharacterService {
       name: entry.name,
       path: entry.path,
       moduleId: module,
-      disabled: module === null || !RoomModuleService.has(roomId, module),
+      disabled: module === null || !RoomModuleService.isEnabled(roomId, module),
       data,
     };
   }
@@ -241,8 +245,8 @@ export abstract class CharacterService {
     }
 
     if (!moduleId || !data) throw new BadRequestError('A character needs a module and sheet data');
-    if (!RoomModuleService.has(roomId, moduleId)) {
-      throw new BadRequestError(`The module "${moduleId}" is not installed in this room`);
+    if (!RoomModuleService.isEnabled(roomId, moduleId)) {
+      throw new BadRequestError(`The module "${moduleId}" is not active in this room`);
     }
     const name = toFileName(input.name);
     if (!name) throw new BadRequestError('Name cannot be empty');
@@ -317,10 +321,10 @@ export abstract class CharacterService {
     const entry = tree.restore(key, trashId);
     const row = entry.id ? listRows(key).find((candidate) => candidate.id === entry.id) : undefined;
     const moduleId = row ? moduleOf(key, row) : null;
-    const installed = RoomModuleService.has(roomId, moduleId ?? '');
+    const enabled = RoomModuleService.isEnabled(roomId, moduleId ?? '');
     return {
       ownerId: playerId,
-      entry: { ...entry, moduleId, disabled: !entry.isFolder && (moduleId === null || !installed) },
+      entry: { ...entry, moduleId, disabled: !entry.isFolder && (moduleId === null || !enabled) },
     };
   }
 
@@ -332,8 +336,8 @@ export abstract class CharacterService {
   ): { ownerId: string; renamed: boolean } {
     const key = this.access(roomId, characterId, userId);
     const current = readCharacter(tree.getFileById(key, characterId));
-    if (current.module === null || !RoomModuleService.has(roomId, current.module)) {
-      throw new ConflictError("The character's module is not installed");
+    if (current.module === null || !RoomModuleService.isEnabled(roomId, current.module)) {
+      throw new ConflictError("The character's module is not active");
     }
     const data = applyMergePatch(current.data, patch);
     if (!isJsonObject(data)) throw new BadRequestError('Character data must be an object');

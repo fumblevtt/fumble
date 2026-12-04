@@ -168,6 +168,7 @@ CREATE TABLE IF NOT EXISTS "room_module" (
 	-- '<module id>/<content hash>' under <storage>/modules, shared by rooms; null for a linked folder
 	"files"	TEXT,
 	"installed_at"	INTEGER NOT NULL DEFAULT (unixepoch('subsec')),
+	"enabled"	INTEGER NOT NULL DEFAULT 1,
 	PRIMARY KEY("install_id"),
 	FOREIGN KEY("room_id") REFERENCES "room"("id") ON UPDATE CASCADE ON DELETE CASCADE
 );

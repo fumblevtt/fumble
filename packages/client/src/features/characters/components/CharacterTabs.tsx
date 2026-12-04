@@ -91,8 +91,12 @@ export function CharacterView({ characterId }: { characterId: string }) {
 
   if (character.isError) return <Message>{character.error.message}</Message>;
   if (!character.data || !modules) return <Spinner className="mt-8" />;
-  if (character.data.disabled || !module) {
-    return <Message warning>{t('characters.disabled.text', { module: moduleId ?? '?' })}</Message>;
+  if (character.data.disabled || !module?.enabled) {
+    return (
+      <Message warning>
+        {t('characters.disabled.text', { module: module?.title ?? moduleId ?? '?' })}
+      </Message>
+    );
   }
   if (sheetModule.isError) {
     return (

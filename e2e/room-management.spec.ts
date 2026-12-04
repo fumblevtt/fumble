@@ -1,3 +1,6 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   addUser,
   api,
@@ -276,4 +279,63 @@ test('discarding keeps the section where it was scrolled to', async ({ browser }
   await dialog.getByRole('button', { name: 'Discard' }).click();
   await expect(dialog.getByRole('textbox', { name: 'Name' })).not.toHaveValue('Renamed');
   expect(await body.evaluate((element) => element.scrollTop)).toBe(kept);
+});
+
+test('discarding and saving keep the selected user open', async ({ browser }) => {
+  const gm = await gamemaster(browser, 'Selected');
+  await addUser(gm, 'Alice');
+  await addUser(gm, 'Bob');
+  await gm.page.getByRole('button', { name: 'Room management' }).click();
+  const dialog = gm.page.getByRole('dialog', { name: 'Room management' });
+  await dialog.getByRole('tab', { name: 'Users' }).click();
+  await dialog.getByRole('button', { name: /Bob/ }).click();
+  const name = dialog
+    .getByRole('tabpanel', { name: 'Users' })
+    .getByRole('textbox', { name: 'Name' });
+
+  await name.fill('Bobby');
+  await dialog.getByRole('button', { name: 'Discard' }).click();
+  await expect(name).toHaveValue('Bob');
+
+  await name.fill('Bobby');
+  await save(dialog);
+  await expect(name).toHaveValue('Bobby');
+});
+
+test('turning a module off keeps it installed; removing it asks first', async ({ browser }) => {
+  const gm = await gamemaster(browser, 'Modules');
+  const { page } = gm;
+  const folder = mkdtempSync(join(tmpdir(), 'fumblevtt-e2e-module-'));
+  const manifest = { id: 'sheet', title: 'Test Sheet', version: '1.0.0', esmodule: 'index.js' };
+  writeFileSync(join(folder, 'module.json'), JSON.stringify(manifest));
+  const url = `/api/rooms/${gm.roomId}/modules`;
+  const added = await apiJson<{ downloadId: string }>(page, 'POST', `${url}/downloads`, { folder });
+  await api(page, 'PUT', url, { install: [added.downloadId], remove: [] });
+  const installed = async () =>
+    (await apiJson<{ moduleId: string; enabled: boolean }[]>(page, 'GET', url)).map(
+      (module) => [module.moduleId, module.enabled] as const,
+    );
+
+  await page.getByRole('button', { name: 'Room management' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Room management' });
+  await dialog.getByRole('tab', { name: 'Modules' }).click();
+  const toggle = dialog.getByRole('switch', { name: 'Use Test Sheet in this room' });
+  await expect(toggle).toBeChecked();
+  await toggle.click();
+  await expect(dialog.getByText('Turned off when saved')).toBeVisible();
+  await save(dialog);
+  expect(await installed()).toEqual([['sheet', false]]);
+  await expect(toggle).not.toBeChecked();
+
+  const confirm = page.getByRole('alertdialog', { name: 'Remove “Test Sheet”?' });
+  await dialog.getByRole('button', { name: 'Remove Test Sheet' }).click();
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await expect(confirm).toHaveCount(0);
+  expect(await installed()).toEqual([['sheet', false]]);
+
+  await dialog.getByRole('button', { name: 'Remove Test Sheet' }).click();
+  await confirm.getByRole('button', { name: 'Remove' }).click();
+  await expect(toggle).toHaveCount(0);
+  expect(await installed()).toEqual([]);
+  await expect(dialog.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
 });

@@ -177,7 +177,7 @@ test.describe('empty panels', () => {
   test('a gamemaster without sheet modules is told how to get one', async ({ page }) => {
     await gamemasterOn(page, 'No modules');
     await openPanel(page, 'Characters');
-    await expect(emptyState(page)).toContainText('Add one in room management');
+    await expect(emptyState(page)).toContainText('Add one or turn one on in room management');
   });
 
   test('linked mentions stay hidden until there is a note to link to', async ({ page }) => {

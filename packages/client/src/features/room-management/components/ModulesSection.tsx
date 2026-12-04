@@ -11,16 +11,15 @@ import {
   emptyModuleSelection,
   hasModuleChanges,
   moduleChanges,
+  type ModuleRow,
+  toggleModule,
   uploadModuleChanges,
 } from '@client/features/modules/moduleSelection';
 import { useModuleRows } from '@client/features/modules/useModuleRows';
 import { ModuleTable } from '@client/features/modules/components/ModuleTable';
-import {
-  RemoveModulesDialog,
-  useConfirmModuleRemoval,
-} from '@client/features/modules/components/RemoveModulesDialog';
+import { RemoveModuleDialog } from '@client/features/modules/components/RemoveModuleDialog';
 
-/** The room's modules; changes wait for the room management's Save. */
+/** The room's modules; changes wait for the room management's Save, except removing one. */
 export function ModulesSection({
   title,
   roomId,
@@ -36,13 +35,30 @@ export function ModulesSection({
   const { apply } = useModuleMutations(roomId, scope);
   const [selection, setSelection] = useState(emptyModuleSelection);
   const [saving, setSaving] = useState(false);
-  const removal = useConfirmModuleRemoval();
+  const [removing, setRemoving] = useState<ModuleRow | null>(null);
   const downloads = roomModuleDownloads(roomId, scope);
   const rows = useModuleRows(installed, selection);
   const changes = moduleChanges(rows);
 
+  const showError = (error: unknown) =>
+    showToast({
+      intent: 'error',
+      title: t('modules.applyFailed'),
+      text: error instanceof Error ? error.message : undefined,
+    });
+
+  const remove = ({ key }: ModuleRow) => {
+    setRemoving(null);
+    apply.mutate(
+      { install: [], remove: [key], enabled: {} },
+      {
+        onSuccess: () => setSelection((current) => toggleModule(current, key, false)),
+        onError: showError,
+      },
+    );
+  };
+
   useSectionSave('modules', hasModuleChanges(changes), async () => {
-    if (!(await removal.confirm(changes.remove.map((row) => row.title)))) return false;
     setSaving(true);
     try {
       // Picked folders upload only now, then everything is applied at once.
@@ -50,11 +66,7 @@ export function ModulesSection({
       void downloads.discard(downloadIds(selection));
       return true;
     } catch (error) {
-      showToast({
-        intent: 'error',
-        title: t('modules.applyFailed'),
-        text: error instanceof Error ? error.message : undefined,
-      });
+      showError(error);
       return false;
     } finally {
       setSaving(false);
@@ -67,8 +79,9 @@ export function ModulesSection({
       selection={selection}
       onChange={setSelection}
       downloads={downloads}
+      onRemove={setRemoving}
       // Unknown installed modules would read as off: wait for them.
-      disabled={!modules.isSuccess || saving}
+      disabled={!modules.isSuccess || saving || apply.isPending}
       layout={({ add, list }) => (
         <SectionLayout
           title={title}
@@ -77,7 +90,13 @@ export function ModulesSection({
         >
           {modules.isError && <Caption1>{modules.error.message}</Caption1>}
           {list}
-          <RemoveModulesDialog {...removal.dialogProps} />
+          {removing && (
+            <RemoveModuleDialog
+              title={removing.title}
+              onConfirm={() => remove(removing)}
+              onClose={() => setRemoving(null)}
+            />
+          )}
         </SectionLayout>
       )}
     />

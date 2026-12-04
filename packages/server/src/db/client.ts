@@ -22,6 +22,7 @@ export function initializeDatabase() {
   dropNotesWithoutOwner();
   db.run(schema);
   addSceneAudioSettings(db);
+  addModuleEnabled(db);
   seedAdministrator();
 }
 
@@ -38,6 +39,15 @@ export function addSceneAudioSettings(database: Database) {
        FROM audio_track track WHERE track.id = scene_audio.track_id`,
     );
   })();
+}
+
+export function addModuleEnabled(database: Database) {
+  const hasEnabled = database
+    .query(`SELECT 1 FROM pragma_table_info('room_module') WHERE name = 'enabled'`)
+    .get();
+  if (!hasEnabled) {
+    database.run('ALTER TABLE room_module ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1');
+  }
 }
 
 function dropNotesWithoutOwner() {

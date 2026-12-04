@@ -26,6 +26,7 @@ export type ModuleRow = {
   source: ModuleSource;
   uploaded?: string;
   installed: boolean;
+  enabled: boolean;
   installedVersion?: string;
   downloadId?: string;
   upload?: PendingUpload;
@@ -34,7 +35,7 @@ export type ModuleRow = {
 
 type InstalledModule = Pick<
   RoomModule,
-  'moduleId' | 'title' | 'version' | 'description' | 'url' | 'folder' | 'uploaded'
+  'moduleId' | 'enabled' | 'title' | 'version' | 'description' | 'url' | 'folder' | 'uploaded'
 >;
 
 export const sourceText = (source: ModuleSource) => source.url ?? source.folder ?? '';
@@ -49,7 +50,7 @@ export function moduleRows(
 ): ModuleRow[] {
   const added = new Map(selection.added.map((module) => [module.id, module]));
   const installedIds = new Set(installed.map((module) => module.moduleId));
-  const addedRow = (module: AddedModule, isInstalled: boolean) => ({
+  const addedRow = (module: AddedModule, replaced?: InstalledModule) => ({
     key: module.id,
     title: module.title,
     version: module.version,
@@ -57,13 +58,15 @@ export function moduleRows(
     // The latest module added with an id counts; it replaces an installed one when saved.
     source: module.source,
     uploaded: module.uploaded,
-    installed: isInstalled,
+    installed: !!replaced,
+    enabled: !!replaced?.enabled,
+    installedVersion: replaced?.version,
     ...('downloadId' in module ? { downloadId: module.downloadId } : { upload: module.upload }),
   });
   const rows: Omit<ModuleRow, 'checked'>[] = [
     ...installed.map((module) => {
       const replacement = added.get(module.moduleId);
-      if (replacement) return { ...addedRow(replacement, true), installedVersion: module.version };
+      if (replacement) return addedRow(replacement, module);
       return {
         key: module.moduleId,
         title: module.title,
@@ -72,11 +75,12 @@ export function moduleRows(
         source: installedSource(module),
         uploaded: module.uploaded ?? undefined,
         installed: true,
+        enabled: module.enabled,
       };
     }),
     ...[...added.values()]
       .filter((module) => !installedIds.has(module.id))
-      .map((module) => addedRow(module, false)),
+      .map((module) => addedRow(module)),
     ...known
       .filter((module) => !installedIds.has(module.id) && !added.has(module.id))
       .map((module) => ({
@@ -85,11 +89,12 @@ export function moduleRows(
         description: module.description,
         source: { url: module.url },
         installed: false,
+        enabled: false,
       })),
   ];
   return rows
     .toSorted((a, b) => a.title.localeCompare(b.title) || a.key.localeCompare(b.key))
-    .map((row) => ({ ...row, checked: selection.toggled[row.key] ?? row.installed }));
+    .map((row) => ({ ...row, checked: selection.toggled[row.key] ?? row.enabled }));
 }
 
 export const addModule = (selection: ModuleSelection, module: AddedModule): ModuleSelection => ({
@@ -103,19 +108,25 @@ export const toggleModule = (
   checked: boolean,
 ): ModuleSelection => ({ ...selection, toggled: { ...selection.toggled, [key]: checked } });
 
-type Changes = { install: string[]; upload: PendingUpload[]; remove: ModuleRow[] };
+type Changes = { install: string[]; upload: PendingUpload[]; enabled: Record<string, boolean> };
 
 export function moduleChanges(rows: ModuleRow[]): Changes {
   const checked = rows.filter((row) => row.checked);
   return {
     install: checked.flatMap((row) => (row.downloadId ? [row.downloadId] : [])),
     upload: checked.flatMap((row) => (row.upload ? [row.upload] : [])),
-    remove: rows.filter((row) => !row.checked && row.installed),
+    enabled: Object.fromEntries(
+      rows
+        .filter((row) => row.installed && row.checked !== row.enabled)
+        .map((row) => [row.key, row.checked]),
+    ),
   };
 }
 
 export const hasModuleChanges = (changes: Changes) =>
-  changes.install.length > 0 || changes.upload.length > 0 || changes.remove.length > 0;
+  changes.install.length > 0 ||
+  changes.upload.length > 0 ||
+  Object.keys(changes.enabled).length > 0;
 
 // shortcut: when one upload fails, those done wait unused until the server discards them.
 export async function uploadModuleChanges(
@@ -127,7 +138,8 @@ export async function uploadModuleChanges(
   );
   return {
     install: [...changes.install, ...uploaded.map((module) => module.downloadId)],
-    remove: changes.remove.map((row) => row.key),
+    remove: [],
+    enabled: changes.enabled,
   };
 }
 

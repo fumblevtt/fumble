@@ -20,6 +20,7 @@ import {
   Add20Regular,
   AddRegular,
   ArrowSyncRegular,
+  DeleteRegular,
   FolderArrowUpRegular,
 } from '@fluentui/react-icons';
 import { useMutation } from '@tanstack/react-query';
@@ -105,6 +106,7 @@ type ModuleListProps = {
   selection: ModuleSelection;
   onChange: (selection: ModuleSelection) => void;
   downloads: ModuleDownloads;
+  onRemove?: (row: ModuleRow) => void;
   disabled?: boolean;
   /**
    * Places the add button apart from the list, e.g. in a section's header actions, where it is the
@@ -119,6 +121,7 @@ export function ModuleTable({
   selection,
   onChange,
   downloads,
+  onRemove,
   disabled,
   layout,
 }: ModuleListProps) {
@@ -162,7 +165,12 @@ export function ModuleTable({
   });
   const busy = download.isPending || upload.isPending || check.isPending;
   const canCheck = (row: ModuleRow) =>
-    !!downloads.check && row.installed && !row.uploaded && !row.downloadId && !row.upload;
+    !!downloads.check &&
+    row.installed &&
+    row.checked &&
+    !row.uploaded &&
+    !row.downloadId &&
+    !row.upload;
   const error = download.error?.message ?? upload.error?.message;
 
   // Downloads not saved by the time the list closes are cancelled; saved ones are skipped.
@@ -322,6 +330,19 @@ export function ModuleTable({
                 />
               </Tooltip>
             )}
+            {onRemove && row.installed && (
+              <Tooltip
+                content={t('modules.removeLabel', { title: row.title })}
+                relationship="label"
+              >
+                <Button
+                  appearance="subtle"
+                  icon={<DeleteRegular />}
+                  disabled={disabled || busy}
+                  onClick={() => onRemove(row)}
+                />
+              </Tooltip>
+            )}
             <Switch
               aria-label={t('modules.table.select', { title: row.title })}
               checked={row.checked}
@@ -356,7 +377,14 @@ function ModuleDetails({ row }: { row: ModuleRow }) {
   const { t } = useTranslation();
   const classes = useStyles();
   const replaced = row.installed && row.checked && !!(row.downloadId ?? row.upload);
-  const pending = row.checked !== row.installed || replaced;
+  const pending =
+    replaced || (!row.installed && row.checked)
+      ? 'willInstall'
+      : row.checked === row.enabled
+        ? null
+        : row.checked
+          ? 'willEnable'
+          : 'willDisable';
   const source = row.uploaded
     ? t('modules.uploaded', { name: row.uploaded })
     : sourceText(row.source);
@@ -375,11 +403,7 @@ function ModuleDetails({ row }: { row: ModuleRow }) {
           {source}
         </Caption1>
       )}
-      {pending && (
-        <Caption1 className={classes.pending}>
-          {row.checked ? t('modules.table.willInstall') : t('modules.table.willRemove')}
-        </Caption1>
-      )}
+      {pending && <Caption1 className={classes.pending}>{t(`modules.table.${pending}`)}</Caption1>}
     </div>
   );
 }
