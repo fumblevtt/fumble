@@ -7,7 +7,7 @@ import { PreferenceMenuItems } from '@client/components/Account/PreferenceMenuIt
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { useUserSettingsStore } from '@client/features/user-settings/stores/userSettings';
 import { userAvatarProps } from '@client/utils/userAppearance';
-import { displayName, RolePermission } from '@fumblevtt/shared';
+import { displayName, otherNames, RolePermission } from '@fumblevtt/shared';
 import {
   Avatar,
   Body1Strong,
@@ -58,6 +58,7 @@ export function RoomUserMenu({ children, positioning, onOpenChange }: RoomUserMe
   const roomId = useRoomId();
   const { data: me } = usePlayerProfile(roomId);
   const { data: account } = useAccountProfile();
+  const playedBy = me ? otherNames(me, account?.name).join(' · ') : '';
   const can = useCan(roomId);
   const settings = useUserSettingsStore();
   const logout = usePlayerLogout(roomId);
@@ -79,9 +80,9 @@ export function RoomUserMenu({ children, positioning, onOpenChange }: RoomUserMe
               />
               <div className={classes.identityText}>
                 <Body1Strong className={classes.truncate}>{displayName(me)}</Body1Strong>
-                {account && (
+                {playedBy && (
                   <Caption1 className={mergeClasses(classes.truncate, classes.muted)}>
-                    {t('settings.profile.playedBy', { name: account.name })}
+                    {t('settings.profile.playedBy', { name: playedBy })}
                   </Caption1>
                 )}
               </div>

@@ -1,4 +1,5 @@
 import { userAvatarProps } from '@client/utils/userAppearance';
+import { otherNames } from '@fumblevtt/shared';
 import { Avatar, Caption1, mergeClasses } from '@fluentui/react-components';
 import { LockClosed12Regular } from '@fluentui/react-icons';
 import type { PlayerDTO } from '@server/modules/player/model';
@@ -16,7 +17,7 @@ export interface JoinSeatProps {
 export function JoinSeat({ user, compact, selected, dimmed, onSelect }: JoinSeatProps) {
   const { t } = useTranslation();
   const classes = useRoomJoinStyles();
-  const caption = user.alias ?? t(`roles.${user.permission}`);
+  const caption = otherNames(user).length > 0 ? user.alias : t(`roles.${user.permission}`);
 
   return (
     <button

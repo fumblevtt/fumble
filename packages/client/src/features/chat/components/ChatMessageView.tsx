@@ -216,7 +216,7 @@ function ChatHeader({ message }: { message: ChatMessage }) {
 
   return (
     <header className={classes.header}>
-      {message.characterName ? (
+      {message.characterName && message.characterName !== message.playerName ? (
         // Who sent it: a gamemaster may roll for another player's character.
         <Tooltip
           content={message.playerName}

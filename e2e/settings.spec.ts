@@ -40,6 +40,8 @@ test('an alias is shown to the others in the room', async ({ browser }) => {
       .getByRole('list', { name: 'Online players' })
       .getByRole('img', { name: 'Lady Ashwood' }),
   ).toBeVisible();
+  await openSettingsMenu(alice.page);
+  await expect(alice.page.getByText('Played by Alice', { exact: true })).toBeVisible();
 });
 
 test('switching the language translates the interface', async ({ page }) => {

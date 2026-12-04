@@ -2,7 +2,7 @@ import { useCan } from '@client/api/permissions';
 import { usePlayerProfile } from '@client/api/player/useProfile';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { userAvatarProps, userCssColor } from '@client/utils/userAppearance';
-import { RolePermission } from '@fumblevtt/shared';
+import { displayName, otherNames, RolePermission } from '@fumblevtt/shared';
 import {
   Avatar,
   Button,
@@ -63,7 +63,7 @@ export function ChatUserCard({
   const send = useSendMessage();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
-  const name = user.alias || user.name;
+  const name = displayName(user);
   const isMe = user.id === me?.id;
 
   const whisper = () => {
@@ -109,7 +109,14 @@ export function ChatUserCard({
             >
               {name}
             </Text>
-            {user.alias && <Caption1 className={classes.muted}>{user.name}</Caption1>}
+            {otherNames(user).map((other) => (
+              <Caption1
+                key={other}
+                className={classes.muted}
+              >
+                {other}
+              </Caption1>
+            ))}
             <Caption1 className={classes.muted}>
               {t(`roles.${user.permission}`)} ·{' '}
               {user.isOnline ? t('users.status.online') : t('users.status.offline')}

@@ -50,6 +50,22 @@ export function displayName(user: { name: string; alias?: string | null }): stri
 }
 
 export function fullName(user: { name: string; alias?: string | null }): string {
-  const alias = user.alias?.trim();
-  return alias ? `${alias} (${user.name})` : user.name;
+  const [name] = otherNames(user);
+  return name ? `${displayName(user)} (${name})` : displayName(user);
+}
+
+const nameKey = (name: string) => name.trim().toLocaleLowerCase();
+
+/** The names behind the displayed one, without repeating any. */
+export function otherNames(
+  user: { name: string; alias?: string | null },
+  accountName = '',
+): string[] {
+  const seen = new Set(['', nameKey(displayName(user))]);
+  return [user.name, accountName].filter((name) => {
+    const key = nameKey(name);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }

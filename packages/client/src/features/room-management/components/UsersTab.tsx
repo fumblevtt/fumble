@@ -5,7 +5,7 @@ import { roomApi, type RoomScope } from '@client/api/room/roomApi';
 import { useRoomUsers } from '@client/api/room/useRoomUsers';
 import { showToast } from '@client/components/Toast/toast.service';
 import { queryClient } from '@client/lib/queryClient';
-import { isNullOrWhitespace, Permission } from '@fumblevtt/shared';
+import { isNullOrWhitespace, otherNames, Permission } from '@fumblevtt/shared';
 import {
   Badge,
   Button,
@@ -204,7 +204,10 @@ export function UsersSection({
       keptRows.filter((other) => other.permission === Permission.Gamemaster).length === 1;
     const cannotRemove = isMe || isLocked || isLastGamemaster;
     const status = saved
-      ? [saved.alias, saved.isOnline ? t('users.status.online') : t('users.status.offline')]
+      ? [
+          otherNames(saved).length > 0 && saved.alias,
+          saved.isOnline ? t('users.status.online') : t('users.status.offline'),
+        ]
           .filter(Boolean)
           .join(' · ')
       : t('users.status.new');
