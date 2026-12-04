@@ -144,3 +144,28 @@ test('an empty scene takes a file without asking', async ({ browser }) => {
   await expect.poll(async () => (await boardElements(gm.page)).length).toBe(1);
   await expect(gm.page.getByRole('alertdialog')).toHaveCount(0);
 });
+
+test('resetting a scene leaves only the empty board layers', async ({ browser }) => {
+  const gm = await gamemaster(browser, 'Reset');
+  await gm.page.evaluate(() => {
+    const editor = (window as unknown as BoardWindow).__fumbleBoard;
+    const drawing = editor.layers.create({ name: 'Drawing', parentId: 'gm' });
+    const nested = editor.layers.create({ name: 'Layer 1', parentId: drawing });
+    for (const layerId of ['token', 'background', nested]) {
+      const shape = { type: 'core.rectangle', layerId, x: 0, y: 0, w: 100, h: 100 };
+      editor.elements.create({ ...shape, locked: true });
+    }
+  });
+
+  gm.page.once('dialog', (dialog) => void dialog.accept());
+  await gm.page.getByTestId('main-menu').click();
+  await gm.page.getByTestId('menu-item-reset').click();
+  await expect.poll(async () => (await boardElements(gm.page)).length).toBe(0);
+  const boardLayers = ['background', 'gm', 'token'];
+  expect((await layers(gm.page)).map((layer) => layer.id).sort()).toEqual(boardLayers);
+
+  await openRoom(gm.page, gm.roomId);
+  await gm.page.waitForFunction(() => Reflect.get(window, '__fumbleBoard') !== undefined);
+  expect(await boardElements(gm.page)).toHaveLength(0);
+  expect((await layers(gm.page)).map((layer) => layer.id).sort()).toEqual(boardLayers);
+});

@@ -233,6 +233,7 @@ export type BoardHandle = {
   };
   layers: {
     list(): { id: string; name: string; parentId?: string }[];
+    create(options: { name: string; parentId: string }): string;
     setActive(id: string): void;
     moveElements(ids: readonly string[], layerId: string): void;
   };
