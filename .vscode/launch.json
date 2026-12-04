@@ -1,14 +1,44 @@
 {
   "version": "0.2.0",
+  "compounds": [
+    {
+      "name": "Fumble",
+      "configurations": ["Server", "Client"],
+      "stopAll": true,
+      "presentation": { "order": 1 }
+    }
+  ],
   "configurations": [
     {
-      "type": "msedge",
+      "name": "Server",
+      "type": "bun",
       "request": "launch",
-      "name": "Debug HV-Tool with Edge",
+      "program": "${workspaceFolder}/packages/server/src/index.ts",
+      "cwd": "${workspaceFolder}/packages/server",
+      "runtimeArgs": [
+        "--conditions=source",
+        "--preload=${workspaceFolder}/packages/server/scripts/free-inspector-socket.ts"
+      ],
+      "watchMode": true
+    },
+    {
+      "name": "Client",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "bun run dev",
+      "cwd": "${workspaceFolder}/packages/client",
+      "serverReadyAction": {
+        "pattern": "Local:\\s+(https?://\\S+)",
+        "uriFormat": "%s",
+        "action": "openExternally"
+      }
+    },
+    {
+      "name": "Fumble: browser breakpoints",
+      "type": "editor-browser",
+      "request": "launch",
       "url": "http://localhost:5173",
-      "webRoot": "${workspaceFolder}/packages/@corner4/web-app",
-      "preLaunchTask": "web:dev",
-      "postDebugTask": "terminate web:dev"
+      "webRoot": "${workspaceFolder}/packages/client"
     }
   ]
 }
