@@ -67,6 +67,7 @@ export function createBoardEditor(roomId: string, document: DocumentSnapshot): B
     editor.commands.register({
       id,
       label: `Layer: ${layerId}`,
+      category: 'Fumble',
       canRun: () => editor.permissions.can('core.create', { layer: layerId }),
       run: () => editor.layers.setActive(layerId),
     });

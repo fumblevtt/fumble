@@ -1,5 +1,5 @@
 import { BOARD_LAYER_IDS, BoardLayer } from '@fumblevtt/shared';
-import type { DocumentRecord, ImportOptions } from '@drawback/core';
+import { convertExcalidraw, type DocumentRecord, type ImportOptions } from '@drawback/core';
 import type { BoardEditor } from './boardEditor';
 
 const BUNDLE_FORMAT = 'interactive-canvas-bundle';
@@ -26,13 +26,13 @@ function hasBoardLayers(records: readonly DocumentRecord[]) {
 
 /** Reads and checks a document or bundle file, without changing the scene. */
 export async function readSceneFile(editor: BoardEditor, file: File): Promise<SceneFile> {
-  const parsed: unknown = JSON.parse(await file.text());
+  const parsed = convertExcalidraw(JSON.parse(await file.text()));
   const bundle = isBundle(parsed);
   const records = bundle
     ? editor.io.parseBundle(parsed).file.document.records
     : editor.io.parse(parsed).document.records;
   return {
-    name: file.name.replace(/(\.bundle)?\.json$/i, ''),
+    name: file.name.replace(/\.(drawback|excalidraw|(bundle\.)?json)$/i, ''),
     fromScene: hasBoardLayers(records),
     merge: async (options) =>
       bundle ? editor.io.importBundle(parsed, options) : editor.io.importDocument(parsed, options),
