@@ -118,6 +118,7 @@ export function RoomManagementDialog({
   // from the unchanged one.
   const [versions, setVersions] = useState<Partial<Record<SectionId, number>>>({});
   const [saving, setSaving] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<string | null>(null);
   const saves = useRef<Partial<Record<SectionId, SaveSection>>>({});
   const panels = useRef<Partial<Record<SectionId, HTMLDivElement | null>>>({});
   // Remounted sections come back where they were scrolled to.
@@ -279,6 +280,8 @@ export function RoomManagementDialog({
                 meId={meId}
                 isGamemaster={isGamemaster}
                 editUser={editUser}
+                selectedKey={selectedUser}
+                onSelect={setSelectedUser}
               />,
             )}
             {panel(

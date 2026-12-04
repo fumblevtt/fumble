@@ -60,6 +60,8 @@ export function UsersSection({
   meId,
   isGamemaster,
   editUser,
+  selectedKey,
+  onSelect,
 }: {
   title: string;
   roomId: string;
@@ -67,12 +69,13 @@ export function UsersSection({
   meId?: string;
   isGamemaster: boolean;
   editUser?: UserEditing;
+  selectedKey: string | null;
+  onSelect: (key: string | null) => void;
 }) {
   const { t } = useTranslation();
   const classes = useRoomManagementStyles();
   const { data: users } = useRoomUsers(roomId, scope);
   const usersById = useMemo(() => new Map(users?.map((u) => [u.id, u])), [users]);
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
 
   const saveUsers = useMutation({
@@ -151,7 +154,7 @@ export function UsersSection({
     // Only the selected user's fields are shown; an empty name elsewhere is shown here.
     const unnamed = kept(userForm.state.values).find((row) => isNullOrWhitespace(row.name));
     if (unnamed) {
-      setSelectedKey(unnamed.key);
+      onSelect(unnamed.key);
       return false;
     }
     try {
@@ -170,7 +173,7 @@ export function UsersSection({
       password: '',
       permission: Permission.Player,
     });
-    setSelectedKey(key);
+    onSelect(key);
   };
 
   // Saved users stay listed until the form is saved, so a removal can be undone.
@@ -178,7 +181,7 @@ export function UsersSection({
     const row = userForm.getFieldValue(`users[${index}]`);
     if (!row?.id) {
       void userForm.removeFieldValue('users', index);
-      setSelectedKey(null);
+      onSelect(null);
       return;
     }
     // A cleared name must not block saving a user that is going away.
@@ -413,7 +416,7 @@ export function UsersSection({
                   classes.userItem,
                   row === selected && classes.userItemActive,
                 )}
-                onClick={() => setSelectedKey(row.key)}
+                onClick={() => onSelect(row.key)}
               >
                 <UserAvatar
                   user={saved}
