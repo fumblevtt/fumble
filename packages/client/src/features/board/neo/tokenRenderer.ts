@@ -37,13 +37,15 @@ export function createTokenRenderer(ringRgb: (ringColor: string) => Rgb) {
       context.arc(cx, cy, inner, 0, Math.PI * 2);
       context.clip();
       if (image?.source) {
+        // The crop is in natural pixels; `source` may be a downscaled copy.
         const region = cropRegion(image.width, image.height, appearance.crop);
+        const s = image.scale;
         context.drawImage(
           image.source,
-          region.x,
-          region.y,
-          region.width,
-          region.height,
+          region.x * s,
+          region.y * s,
+          region.width * s,
+          region.height * s,
           cx - inner,
           cy - inner,
           inner * 2,
