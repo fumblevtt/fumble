@@ -54,8 +54,8 @@ test('refuses mismatched passwords on registration', async ({ page }) => {
 
 test('welcomes visitors and sends them to log in', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Fumble virtual tabletop' })).toBeVisible();
-  await page.getByRole('main').getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByRole('heading', { name: /get ready to fumble/ })).toBeVisible();
+  await page.getByRole('main').getByRole('link', { name: 'Log in' }).click();
   await expect(page).toHaveURL(/\/login/);
 });
 
@@ -70,5 +70,5 @@ test('logs out and back into the welcome page', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Admin' }).click();
   await page.getByRole('button', { name: /log out/i }).click();
-  await expect(page.getByRole('heading', { name: 'Fumble virtual tabletop' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /get ready to fumble/ })).toBeVisible();
 });

@@ -40,15 +40,7 @@ export const useAuthStyles = makeStyles({
     textAlign: 'center',
   },
   mark: {
-    display: 'grid',
-    placeItems: 'center',
-    width: '48px',
-    height: '48px',
     marginBottom: tokens.spacingVerticalXS,
-    borderRadius: tokens.borderRadiusXLarge,
-    backgroundColor: tokens.colorBrandBackground,
-    color: tokens.colorNeutralForegroundOnBrand,
-    fontSize: '24px',
   },
   title: {
     margin: 0,

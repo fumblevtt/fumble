@@ -1,125 +1,190 @@
-import { Body1, Button, Caption1, Image, Subtitle2 } from '@fluentui/react-components';
-import {
-  Edit24Regular,
-  Layer24Regular,
-  Link16Regular,
-  Link24Regular,
-  PeopleTeam24Regular,
-} from '@fluentui/react-icons';
-import { useNavigate } from '@tanstack/react-router';
-import type React from 'react';
-import { useTranslation } from 'react-i18next';
+import { mergeClasses } from '@fluentui/react-components';
+import { Link } from '@tanstack/react-router';
+import type { MouseEvent } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { useAuthOptions } from '@client/api/account/useAuthOptions';
-import { AppHeader } from '@client/components/AppHeader/AppHeader';
+import boardDark from '@client/assets/welcome/board-dark.webp';
+import boardLight from '@client/assets/welcome/board-light.webp';
+import joinDark from '@client/assets/welcome/join-dark.webp';
+import joinLight from '@client/assets/welcome/join-light.webp';
+import lobbyDark from '@client/assets/welcome/lobby-dark.webp';
+import lobbyLight from '@client/assets/welcome/lobby-light.webp';
+import sheetDark from '@client/assets/welcome/sheet-dark.webp';
+import sheetLight from '@client/assets/welcome/sheet-light.webp';
+import { LogoMark, Wordmark } from '@client/components/Logo';
+import { ThemeSplit } from './ThemeSplit';
 import { useWelcomeStyles } from './Welcome.styles';
 
-const FEATURES: { icon: React.ReactNode; title: string; text: string }[] = [
-  {
-    icon: <Edit24Regular />,
-    title: 'welcome.features.draw.title',
-    text: 'welcome.features.draw.text',
-  },
-  {
-    icon: <Layer24Regular />,
-    title: 'welcome.features.scenes.title',
-    text: 'welcome.features.scenes.text',
-  },
-  {
-    icon: <Link24Regular />,
-    title: 'welcome.features.invites.title',
-    text: 'welcome.features.invites.text',
-  },
-  {
-    icon: <PeopleTeam24Regular />,
-    title: 'welcome.features.roles.title',
-    text: 'welcome.features.roles.text',
-  },
-];
+/** A session night as a turn order: each step rolls lower, and the last one is a fumble. */
+const STEPS = [
+  { id: 'prepare', roll: 20, dark: lobbyDark, light: lobbyLight },
+  { id: 'modules', roll: 14, dark: sheetDark, light: sheetLight },
+  { id: 'invite', roll: 9, dark: joinDark, light: joinLight },
+  { id: 'play', roll: 1, dark: boardDark, light: boardLight },
+] as const;
+
+const sectionId = (id: string) => `welcome-${id}`;
+
+/** Scrolls inside the page's own scroll area instead of changing the route's URL. */
+function jumpTo(event: MouseEvent<HTMLAnchorElement>, id: string) {
+  const target = document.getElementById(sectionId(id));
+  if (!target) return;
+  event.preventDefault();
+  target.scrollIntoView({ block: 'start' });
+  target.focus({ preventScroll: true });
+}
 
 export function Welcome() {
   const { t } = useTranslation();
   const classes = useWelcomeStyles();
-  const navigate = useNavigate();
   const signUpEnabled = useAuthOptions().data?.signUpEnabled ?? false;
+
+  const primaryAction = signUpEnabled ? (
+    <Link
+      to="/register"
+      className={classes.primary}
+    >
+      {t('welcome.register')}
+    </Link>
+  ) : (
+    <Link
+      to="/login"
+      className={classes.primary}
+    >
+      {t('welcome.login')}
+    </Link>
+  );
 
   return (
     <div className={classes.page}>
-      <AppHeader
-        actions={
-          <Button
-            appearance="subtle"
-            onClick={() => navigate({ to: '/login' })}
-          >
-            {t('welcome.login')}
-          </Button>
-        }
-      />
+      <header className={classes.header}>
+        <Link
+          to="/"
+          className={classes.brand}
+          aria-label={t('welcome.home')}
+        >
+          <LogoMark size={36} />
+          <Wordmark suffixClassName={classes.brandSuffix} />
+        </Link>
+        <Link
+          to="/login"
+          className={classes.headerLogin}
+        >
+          {t('welcome.login')}
+        </Link>
+      </header>
 
       <main className={classes.main}>
-        <div className={classes.content}>
-          <section className={classes.hero}>
-            <div className={classes.heroText}>
-              <h1 className={classes.headline}>{t('welcome.headline')}</h1>
-              <p className={classes.lead}>{t('welcome.lead')}</p>
-              <div className={classes.ctas}>
-                {signUpEnabled && (
-                  <Button
-                    appearance="primary"
-                    size="large"
-                    onClick={() => navigate({ to: '/register' })}
-                  >
-                    {t('welcome.register')}
-                  </Button>
-                )}
-                <Button
-                  appearance={signUpEnabled ? 'secondary' : 'primary'}
-                  size="large"
-                  onClick={() => navigate({ to: '/login' })}
+        <section className={classes.hero}>
+          <div className={classes.heroText}>
+            <h1 className={classes.headline}>
+              <Trans
+                i18nKey="welcome.headline"
+                components={{ br: <br />, word: <span className={classes.headlineWord} /> }}
+              />
+            </h1>
+            <p className={classes.lead}>{t('welcome.lead')}</p>
+            <div className={classes.ctas}>
+              {primaryAction}
+              {signUpEnabled && (
+                <Link
+                  to="/login"
+                  className={classes.secondary}
                 >
                   {t('welcome.login')}
-                </Button>
-              </div>
-              <Caption1 className={classes.inviteNote}>
-                <Link16Regular />
-                {t('welcome.inviteNote')}
-              </Caption1>
+                </Link>
+              )}
             </div>
+            <p className={classes.inviteNote}>{t('welcome.inviteNote')}</p>
+          </div>
 
-            <div className={classes.illustrationFrame}>
-              <Image src="/assets/banner_transparent.png" />
-            </div>
-          </section>
-
-          <section
-            className={classes.features}
-            aria-label={t('welcome.features.label')}
+          <nav
+            className={classes.turnOrder}
+            aria-labelledby="welcome-turn-order"
           >
-            {FEATURES.map((feature) => (
-              <div
-                key={feature.title}
-                className={classes.feature}
-              >
-                <span
-                  className={classes.featureIcon}
+            <p
+              id="welcome-turn-order"
+              className={classes.turnOrderTitle}
+            >
+              {t('welcome.turnOrder')}
+            </p>
+            <ol className={classes.turnList}>
+              {STEPS.map((step) => {
+                const current = step.roll === 1;
+                return (
+                  <li key={step.id}>
+                    <a
+                      href={`#${sectionId(step.id)}`}
+                      className={mergeClasses(classes.turn, current && classes.turnCurrent)}
+                      onClick={(event) => jumpTo(event, step.id)}
+                    >
+                      <span
+                        className={mergeClasses(
+                          classes.turnRoll,
+                          current && classes.turnRollCurrent,
+                        )}
+                        aria-hidden
+                      >
+                        {step.roll}
+                      </span>
+                      <span className={classes.turnName}>
+                        {t(`welcome.steps.${step.id}.title`)}
+                      </span>
+                      {current && <span className={classes.yourTurn}>{t('welcome.yourTurn')}</span>}
+                    </a>
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+        </section>
+
+        {STEPS.map((step) => {
+          const play = step.roll === 1;
+          return (
+            <section
+              key={step.id}
+              id={sectionId(step.id)}
+              tabIndex={-1}
+              aria-labelledby={`${sectionId(step.id)}-title`}
+              className={play ? classes.stepPlay : classes.step}
+            >
+              <div className={mergeClasses(classes.stepInner, play && classes.stepPlayInner)}>
+                <p
+                  className={mergeClasses(classes.roll, play && classes.rollPlay)}
                   aria-hidden
                 >
-                  {feature.icon}
-                </span>
-                <Subtitle2
-                  as="h2"
-                  className={classes.featureTitle}
-                >
-                  {t(feature.title)}
-                </Subtitle2>
-                <Body1 className={classes.muted}>{t(feature.text)}</Body1>
+                  {step.roll}
+                </p>
+                <div className={classes.stepText}>
+                  <h2
+                    id={`${sectionId(step.id)}-title`}
+                    className={mergeClasses(classes.stepTitle, play && classes.stepTitlePlay)}
+                  >
+                    {t(`welcome.steps.${step.id}.title`)}
+                  </h2>
+                  <p className={classes.stepBody}>{t(`welcome.steps.${step.id}.text`)}</p>
+                </div>
+                <div className={mergeClasses(classes.stepShot, play && classes.playShot)}>
+                  <ThemeSplit
+                    dark={step.dark}
+                    light={step.light}
+                    alt={t(`welcome.steps.${step.id}.shot`)}
+                    large={play}
+                  />
+                </div>
               </div>
-            ))}
-          </section>
+            </section>
+          );
+        })}
 
-          <footer className={classes.footer}>
-            <Caption1>FumbleVTT</Caption1>
-          </footer>
-        </div>
+        <section className={classes.closing}>
+          <h2 className={classes.closingTitle}>{t('welcome.closing')}</h2>
+          {primaryAction}
+          <p className={classes.footer}>
+            <Wordmark suffixClassName={classes.footerSuffix} />
+          </p>
+        </section>
       </main>
     </div>
   );

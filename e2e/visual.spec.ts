@@ -148,7 +148,7 @@ for (const [device, viewport] of DEVICES) {
     test.describe('signed out', () => {
       test('welcome page', async ({ page }) => {
         await page.goto('/');
-        await expect(page.getByRole('heading', { name: 'Fumble virtual tabletop' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: /get ready to fumble/ })).toBeVisible();
         await shot(page, 'welcome');
       });
 

@@ -18,14 +18,11 @@ import {
   Subtitle1,
 } from '@fluentui/react-components';
 import { AccountPermission } from '@fumblevtt/shared';
-import {
-  Board20Filled,
-  PersonSettings20Regular,
-  ShieldPerson20Regular,
-} from '@fluentui/react-icons';
+import { PersonSettings20Regular, ShieldPerson20Regular } from '@fluentui/react-icons';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LogoMark, Wordmark } from '@client/components/Logo';
 import { useAppHeaderStyles } from './AppHeader.styles';
 
 export interface AppHeaderProps {
@@ -99,7 +96,9 @@ function AccountMenu({ account }: { account: Account }) {
         </MenuTrigger>
         <MenuPopover className={classes.card}>
           <div className={classes.cardTop}>
-            <Caption1 className={classes.cardInstance}>FumbleVTT</Caption1>
+            <Caption1 className={classes.cardInstance}>
+              <Wordmark />
+            </Caption1>
             <FluentLink
               as="button"
               onClick={() => logout.mutate()}
@@ -150,19 +149,14 @@ export function AppHeader({ children, center, actions }: AppHeaderProps) {
             className={classes.brand}
             aria-label={t('header.home')}
           >
-            <span
-              className={classes.brandMark}
-              aria-hidden
-            >
-              <Board20Filled />
-            </span>
+            <LogoMark size={32} />
             <Subtitle1
               className={mergeClasses(
                 classes.brandName,
                 center !== undefined && classes.brandNameBalanced,
               )}
             >
-              FumbleVTT
+              <Wordmark />
             </Subtitle1>
           </Link>
 

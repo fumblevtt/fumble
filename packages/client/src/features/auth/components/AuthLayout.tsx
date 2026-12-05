@@ -1,7 +1,7 @@
 import { Body1, Title2 } from '@fluentui/react-components';
-import { Board24Filled } from '@fluentui/react-icons';
 import type React from 'react';
 import { AppHeader } from '@client/components/AppHeader/AppHeader';
+import { LogoMark } from '@client/components/Logo';
 import { useAuthStyles } from './Auth.styles';
 
 export interface AuthLayoutProps {
@@ -20,12 +20,10 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
       <main className={classes.main}>
         <div className={classes.card}>
           <div className={classes.intro}>
-            <span
+            <LogoMark
+              size={48}
               className={classes.mark}
-              aria-hidden
-            >
-              <Board24Filled />
-            </span>
+            />
             <Title2
               as="h1"
               className={classes.title}

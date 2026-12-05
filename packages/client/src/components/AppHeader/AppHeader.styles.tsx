@@ -59,15 +59,6 @@ export const useAppHeaderStyles = makeStyles({
       textDecorationLine: 'none',
     },
   },
-  brandMark: {
-    display: 'grid',
-    placeItems: 'center',
-    width: '32px',
-    height: '32px',
-    borderRadius: tokens.borderRadiusLarge,
-    backgroundColor: tokens.colorBrandBackground,
-    color: tokens.colorNeutralForegroundOnBrand,
-  },
   brandName: {
     '@media (max-width: 600px)': {
       display: 'none',
