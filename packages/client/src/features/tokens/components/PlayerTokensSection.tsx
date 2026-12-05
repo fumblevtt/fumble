@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PlayerTokenItem } from './PlayerTokenItem';
 import type { TokenPlayer, usePlayerTokens } from '../hooks/usePlayerTokens';
+import type { PlayerDTO } from '@server/modules/player/model';
 
 export function PlayerTokensSection({
   playerTokens,
@@ -19,7 +20,7 @@ export function PlayerTokensSection({
 }: {
   playerTokens: ReturnType<typeof usePlayerTokens>;
   onPlace: (player: TokenPlayer) => void;
-  onEdit: (player: TokenPlayer) => void;
+  onEdit: (player: PlayerDTO) => void;
 }) {
   const { t } = useTranslation();
   const treeClasses = useExplorerTreeStyles();

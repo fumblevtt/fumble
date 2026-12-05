@@ -1,7 +1,7 @@
 import { useRoomUsers } from '@client/api/room/useRoomUsers';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { userAvatarProps } from '@client/utils/userAppearance';
-import { displayName, OWNER_KEY, ownerOf, Permission } from '@fumblevtt/shared';
+import { displayName, otherNames, OWNER_KEY, ownerOf, Permission } from '@fumblevtt/shared';
 import { Avatar, Caption1, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { Checkmark16Regular } from '@fluentui/react-icons';
 import type { KeyboardEvent } from 'react';
@@ -114,6 +114,7 @@ export function OwnerProperties({ editor, elements }: PropertyEditorProps) {
       >
         {users.map((user, index) => {
           const checked = user.id === owner?.id;
+          const [userName] = otherNames(user);
           return (
             <button
               key={user.id}
@@ -131,7 +132,7 @@ export function OwnerProperties({ editor, elements }: PropertyEditorProps) {
                 size={20}
               />
               <span className={classes.name}>{displayName(user)}</span>
-              <Caption1 className={classes.muted}>{t(`roles.${user.permission}`)}</Caption1>
+              {userName && <Caption1 className={classes.muted}>{userName}</Caption1>}
               {checked && <Checkmark16Regular className={classes.check} />}
             </button>
           );

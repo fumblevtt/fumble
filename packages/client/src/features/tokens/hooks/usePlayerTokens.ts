@@ -22,7 +22,7 @@ export function usePlayerTokens(roomId: string, enabled = true) {
   const { data: users } = useRoomUsers(roomId);
   const { data: entries = [] } = useTokens(roomId, enabled);
   const { create } = useTokenMutations(roomId);
-  const players: TokenPlayer[] =
+  const players =
     users?.filter(
       (user) => user.permission === Permission.Player || user.permission === Permission.Assistant,
     ) ?? [];

@@ -227,6 +227,7 @@ export async function createTokenImage(token: TokenAppearance, color: Rgb): Prom
 
   context.beginPath();
   context.arc(center, center, center, 0, Math.PI * 2);
+  if (avatar) context.arc(center, center, inner, 0, Math.PI * 2, true);
   context.fillStyle = fill;
   context.fill();
 

@@ -1,4 +1,8 @@
-import { type AvatarImage, useUpdatePlayerSettings } from '@client/api/player/useSettings';
+import {
+  type AvatarImage,
+  storedAvatar,
+  useUpdatePlayerSettings,
+} from '@client/api/player/useSettings';
 import { useCan } from '@client/api/permissions';
 import { usePlayerProfile } from '@client/api/player/useProfile';
 import { useRoomUsers } from '@client/api/room/useRoomUsers';
@@ -12,7 +16,6 @@ import {
 } from '@client/features/user-settings/stores/userSettings';
 import { usePaletteRgb, type UserAppearance } from '@client/utils/userAppearance';
 import {
-  DEFAULT_CROP,
   displayName,
   type ImageCrop,
   nameColor,
@@ -66,11 +69,6 @@ type SettingsUser = UserAppearance & {
   avatarSourceUrl?: string | null;
   avatarCrop?: ImageCrop | null;
 };
-
-function storedAvatar(user: SettingsUser): AvatarImage | null {
-  const url = user.avatarSourceUrl ?? user.avatarUrl;
-  return url ? { url, crop: user.avatarCrop ?? DEFAULT_CROP } : null;
-}
 
 function UserSettingsBody({ user, onClose }: { user: SettingsUser; onClose: () => void }) {
   const classes = useStyles();

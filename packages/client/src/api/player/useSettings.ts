@@ -2,13 +2,22 @@ import { mutationKeys } from '@client/api/mutationKeys';
 import { apiError } from '@client/api/response';
 import i18n from '@client/lib/i18n';
 import { limitImageSize, resizeAvatar } from '@client/utils/userAppearance';
-import type { ImageCrop } from '@fumblevtt/shared';
+import { DEFAULT_CROP, type ImageCrop } from '@fumblevtt/shared';
 import { queryClient } from '@client/lib/queryClient';
 import { useMutation } from '@tanstack/react-query';
 import { playerClient } from '../clients/player';
 import { queryKeys } from '../queryKeys';
 
 export type AvatarImage = { url: string; crop: ImageCrop; file?: Blob };
+
+export function storedAvatar(user: {
+  avatarUrl?: string | null;
+  avatarSourceUrl?: string | null;
+  avatarCrop?: ImageCrop | null;
+}): AvatarImage | null {
+  const url = user.avatarSourceUrl ?? user.avatarUrl;
+  return url ? { url, crop: user.avatarCrop ?? DEFAULT_CROP } : null;
+}
 
 export type PlayerSettings = {
   userId?: string;

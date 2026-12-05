@@ -1,9 +1,9 @@
 import { mutationKeys } from '@client/api/mutationKeys';
 import {
   isRoomAdmin,
-  type Permission,
+  Permission,
   ROLE_PERMISSION_DEFAULTS,
-  type RolePermission,
+  RolePermission,
   type RolePermissions,
 } from '@fumblevtt/shared';
 import { queryOptions, useMutation, useQuery } from '@tanstack/react-query';
@@ -42,6 +42,20 @@ export function useCan(roomId: string) {
       role ? (own ?? ROLE_PERMISSION_DEFAULTS[role])[permission] : false,
     [role, own],
   );
+}
+
+/** Whether the user may change another user's alias, portrait and color, or their own. */
+export function useCanChangeUser(roomId: string) {
+  const { data: me } = usePlayerProfile(roomId);
+  const can = useCan(roomId);
+  return (user: { id: string; permission: Permission }) => {
+    if (!me) return false;
+    if (user.id === me.id) return can(RolePermission.ManageSettings);
+    return (
+      can(RolePermission.ManageUsers) &&
+      (user.permission !== Permission.Gamemaster || me.permission === Permission.Gamemaster)
+    );
+  };
 }
 
 export function useIsRoomAdmin(roomId: string) {

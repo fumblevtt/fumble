@@ -119,3 +119,16 @@ test('the players section lists each player for their own token', async ({ brows
   await openPanel(gm.page, 'Tokens');
   await expect(gm.page.getByRole('region', { name: 'Players' })).toContainText('Alice');
 });
+
+test("editing a player's token changes the player's alias", async ({ browser }) => {
+  const gm = await gamemaster(browser, 'Player token alias');
+  await player(browser, gm, 'Alice');
+  await openPanel(gm.page, 'Tokens');
+  const players = gm.page.getByRole('region', { name: 'Players' });
+  await players.getByText('Alice').dblclick();
+  const dialog = gm.page.getByRole('dialog', { name: 'Token of Alice' });
+  await dialog.getByRole('textbox', { name: 'Alias' }).fill('Lady Ashwood');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(players).toContainText('Lady Ashwood');
+});

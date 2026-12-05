@@ -32,9 +32,11 @@ import { queryClient } from '@client/lib/queryClient';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PlayerTokensSection } from './PlayerTokensSection';
+import { PlayerTokenEditor } from './PlayerTokenEditor';
 import { type TokenEditorDraft, TokenEditor } from './TokenEditor';
 import { useTokensExplorer } from '../hooks/useTokensExplorer';
 import { type TokenPlayer, usePlayerTokens } from '../hooks/usePlayerTokens';
+import type { PlayerDTO } from '@server/modules/player/model';
 
 const NO_ENTRIES: TokenLibraryEntry[] = [];
 
@@ -55,6 +57,10 @@ export function TokensDrawer({
     (entry) => !entry.token?.playerId || !playerIds.has(entry.token.playerId),
   );
   const [draft, setDraft] = useState<TokenEditorDraft | null>(null);
+  const [playerDraft, setPlayerDraft] = useState<{
+    player: PlayerDTO;
+    entry: TokenLibraryEntry;
+  } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const explorer = useTokensExplorer({
     entries,
@@ -76,10 +82,16 @@ export function TokensDrawer({
     return selected.length === 1 ? getTargetFolder(only?.item) : null;
   };
 
-  const editPlayerToken = (player: TokenPlayer) => {
-    playerTokens
-      .ensure(player)
-      .then((entry) => setDraft({ entry, parentPath: entry.parentPath }), showError);
+  const editPlayerToken = (player: PlayerDTO) => {
+    playerTokens.ensure(player).then((entry) => setPlayerDraft({ player, entry }), showError);
+  };
+
+  const savePlayerToken = (token: TokenTemplate) => {
+    if (!playerDraft?.entry.id) return;
+    save.mutate(
+      { id: playerDraft.entry.id, token },
+      { onSuccess: () => setPlayerDraft(null), onError: showError },
+    );
   };
 
   const saveDraft = (token: TokenTemplate) => {
@@ -272,6 +284,16 @@ export function TokensDrawer({
           pending={create.isPending || save.isPending}
           onSave={saveDraft}
           onClose={() => setDraft(null)}
+        />
+      )}
+      {playerDraft?.entry.token && (
+        <PlayerTokenEditor
+          key={playerDraft.player.id}
+          token={playerDraft.entry.token}
+          player={playerDraft.player}
+          pending={save.isPending}
+          onSave={savePlayerToken}
+          onClose={() => setPlayerDraft(null)}
         />
       )}
     </Explorer>

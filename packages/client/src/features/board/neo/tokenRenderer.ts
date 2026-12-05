@@ -22,8 +22,13 @@ export function createTokenRenderer(ringRgb: (ringColor: string) => Rgb) {
       // Tokens keep their (already theme-aware) colors and portraits under the dark-mode filter.
       context.save();
       context.filter = renderContext.imageFilter;
+      const pixels = inner * 2 * renderContext.zoom * renderContext.pixelRatio;
+      const image = appearance.assetId
+        ? renderContext.assets.image(appearance.assetId, { width: pixels, height: pixels })
+        : undefined;
       context.beginPath();
       context.arc(cx, cy, radius, 0, Math.PI * 2);
+      if (image?.source) context.arc(cx, cy, inner, 0, Math.PI * 2, true);
       context.fillStyle = css(color);
       context.fill();
 
@@ -31,10 +36,6 @@ export function createTokenRenderer(ringRgb: (ringColor: string) => Rgb) {
       context.beginPath();
       context.arc(cx, cy, inner, 0, Math.PI * 2);
       context.clip();
-      const pixels = inner * 2 * renderContext.zoom * renderContext.pixelRatio;
-      const image = appearance.assetId
-        ? renderContext.assets.image(appearance.assetId, { width: pixels, height: pixels })
-        : undefined;
       if (image?.source) {
         const region = cropRegion(image.width, image.height, appearance.crop);
         context.drawImage(

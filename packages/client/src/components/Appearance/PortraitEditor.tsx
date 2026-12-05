@@ -96,7 +96,6 @@ export function PortraitEditor({
               width: RESULT_SIZE,
               height: RESULT_SIZE,
               border: `${ring}px solid ${ringColor}`,
-              backgroundColor: ringColor,
             }}
           >
             <img

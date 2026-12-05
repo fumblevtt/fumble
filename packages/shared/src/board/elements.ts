@@ -55,7 +55,7 @@ export const tokenElement = defineElement({
     filled: () => true,
   },
   style: { keys: [] },
-  capabilities: () => ({ resize: 'uniform', rotate: false, flip: false, bindable: false }),
+  capabilities: () => ({ resize: 'uniform', flip: false, bindable: false }),
   describe: (token) => ({ label: token.props.appearance.name || 'Token', icon: 'token' }),
   assets: (token) =>
     token.props.appearance.assetId === undefined ? [] : [token.props.appearance.assetId],

@@ -120,6 +120,14 @@ const useStyles = makeStyles({
     minHeight: 0,
     overflowX: 'hidden',
     overflowY: 'auto',
+    '&:has(> [data-explorer-empty]):has([data-explorer-root-drop])': {
+      backgroundImage: DROP_TARGET_BACKGROUND,
+      boxShadow: `inset 0 0 0 1px ${tokens.colorBrandStroke1}`,
+    },
+    '&:has(> [data-explorer-empty]) [data-explorer-root-drop]': {
+      backgroundImage: 'none',
+      boxShadow: 'none',
+    },
   },
   section: {
     display: 'flex',

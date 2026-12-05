@@ -173,7 +173,7 @@ export function BoardWorkspace({ standalone }: { standalone: boolean }) {
   const tabsStore = useTabsStore();
   const saveScene = useEffectEvent(() => {
     // A shown note saves itself.
-    if (getActiveTab(tabsStore.getState())?.kind === 'note') return;
+    if (!isAdmin || getActiveTab(tabsStore.getState())?.kind === 'note') return;
     socket
       .timeout(5000)
       .emit(WebsocketEvents.SCENE_SAVE, (error, saved) =>
