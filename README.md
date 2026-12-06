@@ -1,170 +1,168 @@
-# Notes
+<p align="center">
+  <img src="packages/client/public/favicon.svg" alt="" width="72" height="72">
+</p>
 
-## Code organization
+<h1 align="center">FumbleVTT</h1>
 
-- The client follows the [bulletproof-react project structure](https://github.com/alan2207/bulletproof-react/blob/master/docs/project-structure.md):
-  [app](packages/client/src/app/) holds routes, providers and the router;
-  [features](packages/client/src/features/) holds feature modules; `api`, `components`, `config`,
-  `hooks`, `lib`, `stores` and `utils` are shared. Code flows shared → features → app, features
-  only import the features they declare in [.oxlintrc.json](.oxlintrc.json), and files are imported
-  directly rather than through barrel files.
-- The room workspace is composed in [App](packages/client/src/features/board/components/App.tsx).
-  The board runs on [drawback](../neo-excalidraw), linked with `bun link` (build it with
-  `bun run build` there first). [BoardWorkspace](packages/client/src/features/board/components/BoardWorkspace.tsx)
-  keeps one editor per recently shown scene ([sceneEditors](packages/client/src/features/board/neo/sceneEditors.ts));
-  [useBoardSync](packages/client/src/features/board/neo/useBoardSync.ts) connects the shown one to the
-  socket, and [Board](packages/client/src/features/board/components/Board.tsx) mounts the themed default UI.
-  The room-wide [Tokens library](packages/client/src/features/tokens/) is separate from participant avatars.
-- Scenes, notes and tokens share [explorer UI, search and drag behavior](packages/client/src/components/Explorer/),
-  while their domain operations and stores stay separate.
-- [NoteTabs](packages/client/src/features/notes/components/NoteTabs.tsx) retains note instances;
-  [NoteDocument](packages/client/src/features/notes/components/NoteDocument.tsx) owns editing and view behavior,
-  with serialized saves in [useAutosave](packages/client/src/features/notes/hooks/useAutosave.ts).
-- [API response handling](packages/client/src/api/response.ts) preserves inferred Eden data types
-  and surfaces request failures rather than treating them as empty results.
-- Board rules live in [@fumblevtt/shared/board](packages/shared/src/board/): the `fumble.token`
-  element, the three fixed layers and one permission resolver that client and server both run. The
-  server keeps a headless editor per loaded scene ([scene-host](packages/server/src/board/scene-host.ts)),
-  applies each client's changes as that client and sends every viewer only what they may see.
-  Scene and note persistence continue to use the shared [file tree](packages/server/src/storage/file-tree.ts).
-- Packages: `@fumblevtt/sdk` ([packages/sdk](packages/sdk/)) is the public API for module authors and is
-  published to npm; `@fumblevtt/shared` holds the internal types and utilities of client and server.
+<p align="center">
+  A self-hosted virtual tabletop for your group. Scenes, characters, dice and notes in one room, in the browser.
+</p>
 
-## Standalone executable
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="packages/client/src/assets/welcome/board-dark.webp">
+    <img src="packages/client/src/assets/welcome/board-light.webp" alt="A battle map with tokens, live cursors and dice rolls in the chat">
+  </picture>
+</p>
 
-- `bun run build:binary` builds the client and compiles it with the server into
-  `dist/bin/fumblevtt-<platform>` (Windows x64, Linux x64/arm64, macOS arm64); pass targets such
-  as `bun-linux-x64` to build only those. The [build script](packages/server/scripts/build-binary.ts)
-  embeds every file of `packages/client/dist`, and the server serves them, the API and Socket.IO on
-  one port.
-- It runs without any configuration: port 30000, data in `data/` next to the executable, and token
-  secrets generated into `data/secrets.json` on the first start. A `.env` in the working directory
-  or environment variables override these, as in development.
-- While there is no administrator, the console prints a setup code once per start; enter it at
-  `/setup` with the administrator's details, or with it continue with a configured sign-in
-  provider (Google, OIDC, …) to make that account the administrator. `ADMIN_EMAIL` and
-  `ADMIN_PASSWORD` create one instead.
-- Cookies are `Secure` only on https requests (directly or `x-forwarded-proto` from a reverse
-  proxy), so players can also join over plain http in the local network. For sign-in providers,
-  set `PUBLIC_URL` to the address players open.
+## Features
 
-## Board behavior
+- **Shared board.** Draw maps and place tokens on a hand-drawn whiteboard. Everyone in the room sees
+  changes, cursors and pings live.
+- **Secrets stay secret.** Every scene has three layers: Background, GM and Token. Players never
+  receive anything on the GM layer. The server filters what each player gets, so it isn't just
+  hidden in their browser.
+- **Tokens.** Keep a room-wide library of token portraits with crops and rings, in folders. Drag
+  them onto any scene. Editing a portrait updates it on every scene. Each player has their own token
+  made from their name and avatar.
+- **Characters.** Players keep their character sheets in folders. Sheets come from modules for your
+  game system and can be exported and imported as JSON.
+- **Dice and chat.** Roll with `/r 2d6+1` in the chat or build a pool in the dice tray. The server
+  rolls the dice. Whispered rolls are seen only by the roller and the gamemasters.
+- **Notes.** Markdown notes with live preview, `[[wiki links]]`, backlinks and image attachments.
+- **Audio.** Upload music and ambience, play it for everyone or attach it to a scene.
+- **No accounts for players.** Players join with an invite link and pick their character. Nothing to
+  install, no account needed.
+- **Roles and permissions.** Gamemaster, Assistant, Player and Viewer. Choose per room what each role
+  may do.
+- **Light and dark theme**, in English and German.
 
-- Every scene has the layers Background, GM and Token (Ctrl+3/2/1 switch the layer for new
-  elements). Nobody adds, removes or reorders layers.
-- Gamemasters and Assistants edit everything. Players draw and edit their own elements (with the
-  _Draw_ permission; without it they only move them) and only move their own tokens. Viewers only view.
-- The GM layer, its images and links players may not open never reach players: the server projects
-  every change, preview and snapshot per viewer.
-- Images are uploaded to `<room>/board-assets` and served only to users who can see an element
-  using them. Scenes are stored as `.board.json` files.
-- Long press pings; cursors and lasers follow _Show pointer_.
+<table>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="packages/client/src/assets/welcome/lobby-dark.webp">
+        <img src="packages/client/src/assets/welcome/lobby-light.webp" alt="The lobby with campaign cover images and the next session date">
+      </picture>
+      <p align="center"><sub>The lobby: your campaigns and the next session date</sub></p>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="packages/client/src/assets/welcome/join-dark.webp">
+        <img src="packages/client/src/assets/welcome/join-light.webp" alt="The invite page, where players pick their character">
+      </picture>
+      <p align="center"><sub>The invite page: players pick a character and join</sub></p>
+    </td>
+  </tr>
+</table>
 
-## Rooms
+## How it works
 
-### Overview
+1. **Prepare the scenes.** Draw maps ahead of time, keep secrets on the GM layer and set the date of
+   the next session for the lobby.
+2. **Turn on modules.** Install character sheets for your system from a GitHub link and turn them
+   on per room.
+3. **Send the invite.** Players open the link, pick their character and join.
+4. **Play.** Reveal the map, move tokens, ping a spot, roll in the chat.
 
-- Create new Room Button with Dialog
-- List of rooms with:
-  - Room Name
-  - Description
-  - Number of Users
-  - Next Game At
-  - Edit Button (Dialog)\*
-  - Delete Button (Confirmation)\*
+## Running your own server
 
-[*] Edit and Delete only visible to Server Owner.
+FumbleVTT is a single server that you host yourself, for example on a home server or a small VPS.
+All data is stored in one folder.
 
-### User Management
+### Docker Compose (recommended)
 
-- Table of users with:
-  - Name Field
-  - Password Field
-  - Role Dropdown
-  - Delete Button
+The included setup runs FumbleVTT behind [Caddy](https://caddyserver.com) for HTTPS. Browsers only
+allow some features, such as copying to the clipboard, on HTTPS pages.
 
-- Create new User:
-  - Empty row at the bottom, or
-  - "Create New User" button that adds a new empty row.
+```sh
+git clone https://github.com/johannes-z/excali-vtt.git fumblevtt
+cd fumblevtt
+echo "FUMBLEVTT_HOST=192.168.0.10" > .env   # the address players open
+docker compose up -d --build
+```
 
-### User Roles
+Then open `https://<FUMBLEVTT_HOST>`:
 
-- Gamemaster - Full access to everything.
-- Assistant - Can do everything but manage other users and change server settings.
-- Player - Can interact with elements they have access to.
-- Viewer - Can only view elements they have access to.
+- **IP address in your local network:** Caddy issues its own certificate, so browsers show a warning
+  on the first visit.
+- **Public domain:** remove `tls internal` from the [Caddyfile](Caddyfile) to get a certificate from
+  Let's Encrypt.
 
-## Scenes
+### Docker without Compose
 
-- Create new Scene (Dialog)
-- Delete Scene (Confirmation)
-- Rename Scene (Dialog)
-- Set active scene (player only) (Context Menu)
-- Reorder Scenes (drag and drop)
-- Move players to Scene (Context Menu)
-- Set Scene as landing page (Context Menu)
+```sh
+docker build -t fumblevtt .
+docker run -d -p 30000:30000 -v fumblevtt-data:/data fumblevtt
+```
 
-### Tokens
+FumbleVTT is then available on port `30000`. Put a reverse proxy with HTTPS in front of it if
+players connect from outside your network.
 
-- Gamemasters and Assistants manage a private, room-wide token library from the Tokens sidebar.
-  Create folders, add portraits, adjust their circular crop and ring, then drag entries onto a
-  scene (or use Enter / the context menu to place them at the viewport center).
-- The **Players** section of the Tokens sidebar lists every player and assistant. Drag a player onto a scene (or
-  use Enter / the context menu) to place their token; it is created on first use from their name,
-  avatar, and color, showing their initials when they have no avatar. It belongs to that player and
-  keeps its own appearance if their account avatar later changes.
-- New placements use the template's default dimensions in grid cells and the active board layer, and
-  belong to whoever places them unless they are a player's token. Use the selected element's VTT
-  properties to change the owner; Gamemasters and Assistants can always change every element.
-  Players can move tokens they own, but cannot create, resize, rotate, restyle, duplicate, or delete them.
-- Library image, name, crop, and ring edits update linked tokens across all scenes. Position,
-  dimensions, rotation, control, and layer belong to each placement and are not overwritten.
-- Deleting an entry or folder detaches placed tokens at their latest appearance, including tokens
-  in unopened scenes. These independent copies retain their control restrictions and survive reloads.
-- Templates are JSON files in each room's `tokens` folder, with database IDs that survive folder
-  moves and renames. Placed tokens embed their appearance and reference their portrait as a board
-  asset, so players receive only visible scene tokens and never need access to the private library.
+### Standalone executable
 
-## Characters, chat and dice
+You can also build a single executable that needs no runtime or other dependencies; see
+[Building the executable](CONTRIBUTING.md#building-the-executable). It runs without any
+configuration: it listens on port `30000` and stores its data in a `data/` folder next to the
+executable.
 
-- **Characters** (rail item): each player keeps their characters in folders; gamemasters and
-  assistants also see every other player's tree, and copy, move, paste and delete across trees. A
-  character opens as a tab next to scenes and notes. Its sheet comes from the room's module that
-  created it; edits are sent as JSON Merge Patches.
-  - Players without _Navigate scenes_ get a tab bar too: one tab for the scene they are on, plus
-    their sheets.
-  - _Export_ saves `{ "module": "<id>", "data": {…} }`; _Import characters_ reads such files with
-    that module.
-- **Chat** (rail item, on the right by default): `/r 2d6+1` (or `/roll`) rolls dice. Dice are rolled
-  on the server. With _Whisper rolls_ on, rolls are seen only by the roller and the gamemasters and
-  assistants. A roll from a sheet renders with its module; while the chat is hidden, rolls show as
-  toasts.
-- **Dice** (rail item): click dice to build a pool (right-click removes one), add a modifier or type
-  a formula; recent formulas can be rolled again.
-- Permissions: _Create characters_ and _Chat and roll_ (Players yes, Viewers no by default).
+### First start
+
+While there is no administrator, the server prints a **setup code** in its log on every start.
+For Docker Compose, run `docker compose logs fumblevtt` to see it. Open `/setup` and enter the code
+to create the administrator account. Alternatively, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` to create
+the administrator automatically.
+
+## Configuration
+
+Configure FumbleVTT with environment variables or a `.env` file in its working directory. With
+Docker Compose, use the `.env` next to `compose.yaml`. Every setting is optional.
+
+| Variable                                              | Description                                                                                                                 |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                                                | Port to listen on. Default: `30000`.                                                                                        |
+| `STORAGE_ROOT`                                        | Folder for the database, uploads and secrets. Default: `data/` next to the executable, `/data` in Docker.                   |
+| `PUBLIC_URL`                                          | The address players open, e.g. `https://vtt.example.com`. Required for sign-in providers.                                   |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`                       | Create the first administrator on start instead of using the setup code.                                                    |
+| `SIGNUP_ENABLED`                                      | `true` lets people create accounts themselves. Default: off. Players never need an account.                                 |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`            | Sign in with Google.                                                                                                        |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`            | Sign in with GitHub.                                                                                                        |
+| `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`      | Sign in with Microsoft. `MICROSOFT_TENANT` selects the tenant (default: `common`).                                          |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Sign in with any OpenID Connect provider (Authelia, Keycloak, authentik, …). `OIDC_NAME` is the button label.               |
+| `*_JWT_SECRET`                                        | Token secrets. If you don't set them, they are generated on the first start and saved in `secrets.json` in the data folder. |
+
+For each sign-in provider, register `<PUBLIC_URL>/api/auth/oauth/<google|github|microsoft|oidc>/callback`
+as the redirect URI. [packages/server/.env.example](packages/server/.env.example) describes every
+option.
+
+## Roles
+
+| Role       | Can                                                                                      |
+| ---------- | ---------------------------------------------------------------------------------------- |
+| Gamemaster | Do everything, including managing users and room settings.                               |
+| Assistant  | Do everything except managing gamemasters and server settings.                           |
+| Player     | Draw and edit their own elements, move their own tokens, keep characters, chat and roll. |
+| Viewer     | Only view what they are allowed to see.                                                  |
+
+Gamemasters can change what Players and Viewers may do in each room under **Room management → Permissions**.
 
 ## Modules
 
-- A room's modules (e.g. sheet-delta-green) are installed from a GitHub link
-  when the room is created, or at any time in _Users → Modules_ by gamemasters and assistants. The
-  server downloads the ZIP GitHub serves once and serves the files itself under `/api/modules/`.
-  Outside production a local folder can be linked instead, relative to `packages/server`.
-- A module's id is the `id` in its `module.json`. Installing the same id again updates the module;
-  _Update_ downloads it again from its link.
-- Removing a module keeps its characters: they show a warning sign, can be exported, moved and
-  deleted, but not opened until a module with that id is installed again. Its rolls in the chat
-  render with the default.
-- Modules import the app's React through the import map in [index.html](packages/client/index.html)
-  and [public/shims](packages/client/public/shims/). See [the SDK](packages/sdk/README.md) for
-  writing one.
-- **Only install modules you trust.** A module's JavaScript runs in the browser of everyone in the
-  room, with their permissions in the app.
+Modules add character sheets for a game system: their layout, their rolls and how those rolls look
+in the chat. Gamemasters install them from a GitHub link when creating a room, or later under
+**Room management → Modules**. If you remove a module, its characters are kept and open again when you
+reinstall it.
 
-### Storage
+> [!WARNING]
+> **Only install modules you trust.** A module's code runs in the browser of everyone in the room.
 
-- `<room>/characters/<player>/<folders…>/<name>.json`: one file per character; the `character`
-  table gives each an id that survives renames and moves. Renaming a character on its sheet renames
-  the file.
-- `<room>/modules/<install id>/`: a downloaded module. Each install gets a new id, so browsers never
-  mix versions.
-- `chat_message`: the latest 500 messages and rolls of a room.
+To write your own module, see the [module SDK](packages/sdk/README.md).
+
+## Contributing
+
+Bug reports and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to set up
+a development environment and how the code is organized.
+
+## License
+
+[MIT](LICENSE). Third-party assets are listed in [NOTICE.md](packages/client/NOTICE.md).
