@@ -142,8 +142,6 @@ export function createExplorerStore<T extends TreeEntry>(name: string) {
       }),
       {
         name,
-        version: 1,
-        migrate: () => ({ openFolders: [] }),
         partialize: (state) => ({ openFolders: state.openFolders }),
       },
     ),

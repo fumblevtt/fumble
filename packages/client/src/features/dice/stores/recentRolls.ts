@@ -26,19 +26,6 @@ const sameRoll = (a: SavedRoll, b: SavedRoll) => a.formula === b.formula && a.la
 export const isSaved = (saved: readonly SavedRoll[], roll: SavedRoll) =>
   saved.some((other) => sameRoll(other, roll));
 
-function migrate(persisted: unknown): Pick<RecentRollsState, 'rolls' | 'saved'> {
-  const formulas: unknown =
-    typeof persisted === 'object' && persisted !== null
-      ? Reflect.get(persisted, 'formulas')
-      : undefined;
-  const rolls = Array.isArray(formulas)
-    ? formulas.flatMap((formula: unknown) =>
-        typeof formula === 'string' ? [{ formula, label: '', total: null }] : [],
-      )
-    : [];
-  return { rolls, saved: [] };
-}
-
 export function createRecentRollsStore(roomId: string): StoreApi<RecentRollsState> {
   return createStore<RecentRollsState>()(
     persist(
@@ -65,8 +52,6 @@ export function createRecentRollsStore(roomId: string): StoreApi<RecentRollsStat
       }),
       {
         name: `RECENT_ROLLS:${roomId}`,
-        version: 1,
-        migrate,
         partialize: (state) => ({ rolls: state.rolls, saved: state.saved }),
       },
     ),

@@ -98,15 +98,4 @@ describe('recent rolls', () => {
       isSaved(createRecentRollsStore(ROOM).getState().saved, { formula: '1d100', label: 'Sanity' }),
     ).toBe(true);
   });
-
-  test('reads formulas saved by the previous version', () => {
-    storage.set(
-      `RECENT_ROLLS:${ROOM}`,
-      JSON.stringify({ state: { formulas: ['2d6', 7, '1d20'] }, version: 0 }),
-    );
-    expect(createRecentRollsStore(ROOM).getState().rolls).toEqual([
-      roll('2d6', null),
-      roll('1d20', null),
-    ]);
-  });
 });
