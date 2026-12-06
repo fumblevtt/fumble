@@ -1,8 +1,12 @@
 import { BOARD_LAYER_IDS, BoardLayer } from '@fumblevtt/shared';
-import { convertExcalidraw, type DocumentRecord, type ImportOptions } from '@drawback/core';
+import {
+  BUNDLE_FORMAT,
+  convertExcalidraw,
+  type DocumentRecord,
+  type ImportOptions,
+} from '@drawback/core';
 import type { BoardEditor } from './boardEditor';
 
-const BUNDLE_FORMAT = 'interactive-canvas-bundle';
 const FIT_PADDING = 48;
 
 export type SceneFile = {

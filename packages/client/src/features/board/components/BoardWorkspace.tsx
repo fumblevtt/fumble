@@ -185,7 +185,13 @@ export function BoardWorkspace({ standalone }: { standalone: boolean }) {
       );
   });
   const toggleZenMode = useEffectEvent(() => {
-    if (editor?.commands.has('core.zen.toggle')) editor.commands.execute('core.zen.toggle');
+    if (!editor?.commands.has('core.zen.toggle')) return;
+    Promise.resolve(editor.commands.execute('core.zen.toggle')).catch((error: unknown) =>
+      editor.events.reportError(
+        error instanceof Error ? error : new Error(String(error)),
+        'command core.zen.toggle',
+      ),
+    );
   });
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

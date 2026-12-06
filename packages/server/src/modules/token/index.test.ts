@@ -1,6 +1,6 @@
 import { treaty } from '@elysiajs/eden';
 import { DEFAULT_TOKEN, Permission, TOKEN_TYPE, type TokenLibraryEntry } from '@fumblevtt/shared';
-import { asElementId, type ElementRecord } from '@drawback/core';
+import { asElementId, CHANGE_SET_FORMAT, type ElementRecord } from '@drawback/core';
 import { PlayerAuthentication } from '@server/auth/player';
 import { SceneService } from '@server/modules/scene/service';
 import { TokenLibrary } from '@server/storage/token-library';
@@ -48,7 +48,7 @@ const tokenIn = async (scene: string, id = 'goblin') =>
 async function place(token: ElementRecord) {
   const host = await SceneHosts.load(roomId, sceneId);
   host.editor.sync.applyChanges({
-    format: 'interactive-canvas-changes',
+    format: CHANGE_SET_FORMAT,
     formatVersion: 1,
     id: crypto.randomUUID(),
     origin: { kind: 'remote' },
