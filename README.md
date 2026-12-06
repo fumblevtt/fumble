@@ -76,8 +76,8 @@ The included setup runs FumbleVTT behind [Caddy](https://caddyserver.com) for HT
 allow some features, such as copying to the clipboard, on HTTPS pages.
 
 ```sh
-git clone https://github.com/johannes-z/excali-vtt.git fumblevtt
-cd fumblevtt
+git clone https://github.com/fumblevtt/fumble.git
+cd fumble
 echo "FUMBLEVTT_HOST=192.168.0.10" > .env   # the address players open
 docker compose up -d --build
 ```

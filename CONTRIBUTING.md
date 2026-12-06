@@ -11,8 +11,8 @@ cd drawback && bun install && bun run build
 for pkg in core canvas fonts react ui; do (cd "packages/$pkg" && bun link); done
 cd ..
 
-git clone https://github.com/johannes-z/excali-vtt.git fumblevtt
-cd fumblevtt && bun install
+git clone https://github.com/fumblevtt/fumble.git
+cd fumble && bun install
 cp packages/server/.env.example packages/server/.env
 bun run dev
 ```

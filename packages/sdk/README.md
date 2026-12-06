@@ -1,6 +1,6 @@
 # @fumblevtt/sdk
 
-Types and helpers for writing [fumblevtt](https://github.com/johannes-z/excali-vtt) modules. A module adds character
+Types and helpers for writing [fumblevtt](https://github.com/fumblevtt/fumble) modules. A module adds character
 sheets to a room: their look and feel, their rolls, and how roll results appear in the chat.
 sheet-delta-green is a complete example.
 
