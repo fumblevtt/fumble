@@ -4,6 +4,11 @@
 
 <h1 align="center">FumbleVTT</h1>
 
+> [!NOTE]
+> This project was developed with AI coding assistants under human direction. Every change was
+> reviewed and tested by the maintainer before release. It still comes without warranty; see
+> [License](#license).
+
 <p align="center">
   A self-hosted virtual tabletop for your group. Scenes, characters, dice and notes in one room, in the browser.
 </p>
