@@ -20,6 +20,7 @@ import {
   webLightTheme,
 } from '@fluentui/react-components';
 import { useCallback } from 'react';
+import { darkTheme, lightTheme } from '@client/lib/theme';
 
 export type UserAppearance = {
   name: string;
@@ -91,7 +92,7 @@ export function usePaletteRgb(): (color: UserColor) => Rgb {
   const isLight = useResolvedTheme() === 'light';
   return useCallback(
     (color: UserColor) => {
-      const theme = isLight ? webLightTheme : webDarkTheme;
+      const theme = isLight ? lightTheme : darkTheme;
       const key = `colorPalette${pascalCase(color)}Foreground2` as keyof typeof theme;
       return parseColor(theme[key])?.rgb ?? { r: 0, g: 0, b: 0 };
     },
@@ -211,8 +212,8 @@ export function initialsOf(name: string): string {
 export async function createTokenImage(token: TokenAppearance, color: Rgb): Promise<TokenImage> {
   const avatar = token.image
     ? await fetch(token.image)
-        .then((response) => (response.ok ? response.blob() : Promise.reject(response)))
-        .then(decodeImage)
+      .then((response) => (response.ok ? response.blob() : Promise.reject(response)))
+      .then(decodeImage)
     : null;
 
   const canvas = document.createElement('canvas');
