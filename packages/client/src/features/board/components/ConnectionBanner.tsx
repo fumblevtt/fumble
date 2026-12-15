@@ -3,6 +3,7 @@ import {
   makeStyles,
   MessageBar,
   MessageBarBody,
+  MessageBarGroup,
   MessageBarTitle,
   Spinner,
   tokens,
@@ -10,14 +11,14 @@ import {
 import { useTranslation } from 'react-i18next';
 
 const useStyles = makeStyles({
-  banner: {
+  group: {
     position: 'absolute',
     top: tokens.spacingVerticalM,
     left: '50%',
     transform: 'translateX(-50%)',
     zIndex: 2000,
-    boxShadow: tokens.shadow8,
   },
+  banner: { boxShadow: tokens.shadow8 },
   body: {
     display: 'flex',
     alignItems: 'center',
@@ -29,20 +30,30 @@ export function ConnectionBanner() {
   const classes = useStyles();
   const { t } = useTranslation();
   const { status } = useRoomSocket();
-  if (status !== 'reconnecting') return null;
 
+  // Always mounted, so the banner can animate out; an array, as the group rejects `false` children.
   return (
-    <MessageBar
-      layout="multiline"
-      className={classes.banner}
-      intent="warning"
-      politeness="assertive"
+    <MessageBarGroup
+      animate="both"
+      className={classes.group}
     >
-      <MessageBarBody className={classes.body}>
-        <Spinner size="extra-tiny" />
-        <MessageBarTitle>{t('board.connection.lost')}</MessageBarTitle>
-        {t('board.connection.reconnecting')}
-      </MessageBarBody>
-    </MessageBar>
+      {status === 'reconnecting'
+        ? [
+            <MessageBar
+              key="reconnecting"
+              layout="multiline"
+              className={classes.banner}
+              intent="warning"
+              politeness="assertive"
+            >
+              <MessageBarBody className={classes.body}>
+                <Spinner size="extra-tiny" />
+                <MessageBarTitle>{t('board.connection.lost')}</MessageBarTitle>
+                {t('board.connection.reconnecting')}
+              </MessageBarBody>
+            </MessageBar>,
+          ]
+        : []}
+    </MessageBarGroup>
   );
 }

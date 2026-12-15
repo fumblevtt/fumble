@@ -1,4 +1,5 @@
 import { makeStyles, tokens } from '@fluentui/react-components';
+import { transition } from '@client/lib/motion';
 import { useTranslation } from 'react-i18next';
 
 const RADIUS = 6;
@@ -9,8 +10,7 @@ const useStyles = makeStyles({
   track: { stroke: tokens.colorNeutralStroke2 },
   fill: {
     stroke: tokens.colorBrandForeground1,
-    transitionProperty: 'stroke-dashoffset',
-    transitionDuration: tokens.durationNormal,
+    ...transition('stroke-dashoffset', tokens.durationNormal),
   },
 });
 

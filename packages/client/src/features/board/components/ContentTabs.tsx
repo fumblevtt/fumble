@@ -25,6 +25,7 @@ import {
   tokens,
   Tooltip,
 } from '@fluentui/react-components';
+import { transition } from '@client/lib/motion';
 import {
   ArrowDownloadRegular,
   ChevronDownRegular,
@@ -172,7 +173,8 @@ const useStyles = makeStyles({
     color: tokens.colorNeutralForeground3,
   },
   lockedTab: { paddingRight: tokens.spacingHorizontalS },
-  close: { opacity: 0 },
+  // Keeps Fluent Button's own color transitions, which a bare `transitionProperty` would replace.
+  close: { opacity: 0, ...transition('opacity, background, border, color') },
   closeVisible: { opacity: 1 },
   overflow: { flexShrink: 0 },
   popover: { minWidth: '240px', maxWidth: 'min(360px, 90vw)' },

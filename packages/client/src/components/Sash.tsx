@@ -1,4 +1,5 @@
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
+import { transition } from '@client/lib/motion';
 import { useRef } from 'react';
 
 const KEYBOARD_STEP = 16;
@@ -25,10 +26,8 @@ const useStyles = makeStyles({
     // Delayed fade in, instant fade out, like VS Code.
     ':hover::before': {
       backgroundColor: tokens.colorBrandStroke1,
-      transitionProperty: 'background-color',
-      transitionDuration: '0.1s',
-      transitionTimingFunction: 'ease-out',
-      transitionDelay: '0.3s',
+      ...transition('background-color'),
+      transitionDelay: tokens.durationSlow,
     },
     ':active::before': { backgroundColor: tokens.colorBrandStroke1, transitionDelay: '0s' },
     ':focus-visible': { outline: `2px solid ${tokens.colorStrokeFocus2}` },

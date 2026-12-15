@@ -7,6 +7,7 @@ import {
   tokens,
   useRestoreFocusSource,
 } from '@fluentui/react-components';
+import { transition } from '@client/lib/motion';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useWindowWidth } from '@client/hooks/useWindowWidth';
@@ -93,10 +94,8 @@ const useStyles = makeStyles({
     // Delayed fade in, instant fade out, like VS Code; matches the explorer Sash.
     '&:hover:after': {
       backgroundColor: tokens.colorBrandStroke1,
-      transitionProperty: 'background-color',
-      transitionDuration: '0.1s',
-      transitionTimingFunction: 'ease-out',
-      transitionDelay: '0.3s',
+      ...transition('background-color'),
+      transitionDelay: tokens.durationSlow,
     },
   },
 

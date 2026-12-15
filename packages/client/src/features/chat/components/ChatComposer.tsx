@@ -13,6 +13,7 @@ import {
   Textarea,
   tokens,
 } from '@fluentui/react-components';
+import { transition } from '@client/lib/motion';
 import { DismissRegular, SendRegular } from '@fluentui/react-icons';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -61,8 +62,7 @@ const useStyles = makeStyles({
     position: 'absolute',
     right: tokens.spacingHorizontalXS,
     bottom: tokens.spacingVerticalXS,
-    transitionProperty: 'background-color, color',
-    transitionDuration: tokens.durationFaster,
+    ...transition('background-color, color'),
   },
   editing: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
   listbox: {

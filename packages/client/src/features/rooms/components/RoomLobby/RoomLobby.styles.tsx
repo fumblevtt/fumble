@@ -4,6 +4,7 @@ import {
   shorthands,
   tokens,
 } from '@fluentui/react-components';
+import { transition } from '@client/lib/motion';
 
 const CONTENT_MAX_WIDTH = '1200px';
 const PAGE_GUTTER = '24px';
@@ -299,8 +300,7 @@ export const useRoomLobbyStyles = makeStyles({
     border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
     color: tokens.colorNeutralForeground1,
     textDecorationLine: 'none',
-    transitionProperty: 'background-color, border-color',
-    transitionDuration: tokens.durationFaster,
+    ...transition('background-color, border-color'),
     ':hover': {
       backgroundColor: tokens.colorNeutralBackground1Hover,
       border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke1Hover}`,

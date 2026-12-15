@@ -6,6 +6,7 @@ import {
   shorthands,
   tokens,
 } from '@fluentui/react-components';
+import { transition } from '@client/lib/motion';
 import { ChevronRightRegular } from '@fluentui/react-icons';
 import type { HTMLAttributes, ReactNode, Ref } from 'react';
 
@@ -76,8 +77,7 @@ const useStyles = makeStyles({
     width: '1px',
     backgroundColor: tokens.colorNeutralStroke1,
     opacity: `var(${treeVars.guides}, 0)`,
-    transitionProperty: 'opacity',
-    transitionDuration: tokens.durationNormal,
+    ...transition('opacity', tokens.durationNormal),
     pointerEvents: 'none',
   },
   activeGuide: {
@@ -93,8 +93,7 @@ const useStyles = makeStyles({
     height: `${TWISTIE_SIZE}px`,
     fontSize: `${TWISTIE_SIZE}px`,
     color: tokens.colorNeutralForeground2,
-    transitionProperty: 'transform',
-    transitionDuration: tokens.durationFaster,
+    ...transition('transform'),
   },
   open: {
     transform: 'rotate(90deg)',

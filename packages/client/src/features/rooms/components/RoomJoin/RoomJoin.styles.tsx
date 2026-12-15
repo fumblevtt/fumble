@@ -1,4 +1,5 @@
 import { createFocusOutlineStyle, makeStyles, tokens } from '@fluentui/react-components';
+import { transition } from '@client/lib/motion';
 
 export const MOBILE_QUERY = '(max-width: 600px)';
 const MOBILE = `@media ${MOBILE_QUERY}`;
@@ -271,8 +272,7 @@ export const useRoomJoinStyles = makeStyles({
     color: tokens.colorNeutralForeground1,
     fontFamily: tokens.fontFamilyBase,
     cursor: 'pointer',
-    transitionProperty: 'opacity',
-    transitionDuration: tokens.durationFaster,
+    ...transition('opacity'),
     ':hover .fui-Avatar': {
       boxShadow: `0 0 0 3px ${tokens.colorNeutralBackground1}, 0 0 0 6px ${tokens.colorNeutralForeground1}`,
     },
@@ -283,8 +283,7 @@ export const useRoomJoinStyles = makeStyles({
   },
   seatAvatar: {
     borderRadius: tokens.borderRadiusCircular,
-    transitionProperty: 'box-shadow',
-    transitionDuration: tokens.durationFaster,
+    ...transition('box-shadow'),
   },
   seatAvatarSelected: {
     boxShadow: `0 0 0 3px ${tokens.colorNeutralBackground1}, 0 0 0 6px ${tokens.colorBrandStroke1}`,

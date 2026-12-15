@@ -12,6 +12,7 @@ import {
   shorthands,
   tokens,
 } from '@fluentui/react-components';
+import { transition } from '@client/lib/motion';
 import {
   ArrowUploadRegular,
   ChevronRightRegular,
@@ -76,8 +77,7 @@ const useStyles = makeStyles({
     height: '35px',
     paddingLeft: tokens.spacingHorizontalM,
     paddingRight: tokens.spacingHorizontalS,
-    transitionProperty: 'box-shadow',
-    transitionDuration: tokens.durationFaster,
+    ...transition('box-shadow'),
   },
   headerScrolled: { boxShadow: `0 6px 6px -6px ${tokens.colorNeutralShadowKey}` },
   title: {
@@ -254,8 +254,7 @@ const useStyles = makeStyles({
     display: 'flex',
     flexShrink: 0,
     fontSize: '16px',
-    transitionProperty: 'transform',
-    transitionDuration: tokens.durationFaster,
+    ...transition('transform'),
   },
   chevronOpen: { transform: 'rotate(90deg)' },
   sectionBody: { flexGrow: 1, minHeight: 0, overflowX: 'hidden', overflowY: 'auto' },

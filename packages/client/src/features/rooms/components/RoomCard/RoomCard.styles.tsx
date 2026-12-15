@@ -1,4 +1,5 @@
 import { makeStyles, tokens } from '@fluentui/react-components';
+import { transition } from '@client/lib/motion';
 
 const GRID_LINE = tokens.colorNeutralStroke2;
 const GRID_SIZE = '24px';
@@ -7,6 +8,7 @@ export const useRoomCardStyles = makeStyles({
   card: {
     width: '100%',
     height: '100%',
+    ...transition('box-shadow', tokens.durationFast),
   },
   cover: {
     position: 'relative',

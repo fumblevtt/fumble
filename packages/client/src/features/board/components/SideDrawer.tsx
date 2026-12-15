@@ -17,6 +17,7 @@ import {
   Tooltip,
   useId,
 } from '@fluentui/react-components';
+import { mountIn } from '@client/lib/motion';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMediaQuery } from '@client/hooks/useMediaQuery';
@@ -199,7 +200,16 @@ export function DrawerPanelSidebar({ side }: DrawerPanelSidebarProps) {
 
 const useBadgeStyles = makeStyles({
   icon: { position: 'relative', display: 'inline-flex' },
-  badge: { position: 'absolute', top: '-6px', right: '-8px' },
+  badge: {
+    position: 'absolute',
+    top: '-6px',
+    right: '-8px',
+    ...mountIn(
+      { from: { opacity: 0, transform: 'scale(0.5)' }, to: { opacity: 1, transform: 'scale(1)' } },
+      tokens.durationFast,
+      tokens.curveDecelerateMax,
+    ),
+  },
 });
 
 function BadgedIcon({

@@ -5,6 +5,7 @@ import {
   shorthands,
   tokens,
 } from '@fluentui/react-components';
+import { mountIn } from '@client/lib/motion';
 
 // The space on either side of the buttons is also the gap to the content card beside a closed drawer.
 export const RAIL_WIDTH = 48;
@@ -50,6 +51,7 @@ export const useRailButtonStyles = makeStyles({
       bottom: 0,
       left: `${-RAIL_GAP}px`,
       borderLeft: `2px solid ${tokens.colorBrandForeground1}`,
+      ...mountIn({ from: { transform: 'scaleY(0)' }, to: { transform: 'scaleY(1)' } }),
     },
   },
 });

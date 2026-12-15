@@ -1,4 +1,5 @@
 import { Avatar, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
+import { transition } from '@client/lib/motion';
 import type { AvatarProps } from '@fluentui/react-components';
 import { ChevronRightRegular } from '@fluentui/react-icons';
 import { type HTMLAttributes, type ReactNode, useId, useState } from 'react';
@@ -49,8 +50,7 @@ const useStyles = makeStyles({
     flexShrink: 0,
     fontSize: '16px',
     color: tokens.colorNeutralForeground2,
-    transitionProperty: 'transform',
-    transitionDuration: tokens.durationFaster,
+    ...transition('transform'),
   },
   open: { transform: 'rotate(90deg)' },
   name: {

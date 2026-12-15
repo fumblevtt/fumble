@@ -10,6 +10,7 @@ import { useRoomId } from '@client/components/Room/RoomContext';
 import { showToast } from '@client/components/Toast/toast.service';
 import { formatDate, useDateTimeFormatStore } from '@client/stores/dateTimeFormat';
 import { roomUsersQueryOptions } from '@client/api/room/useRoomUsers';
+import { animateIn, FadeRise, transition } from '@client/lib/motion';
 import { queryClient } from '@client/lib/queryClient';
 import { isPanelShown, useDrawerStore } from '@client/stores/drawer';
 import {
@@ -27,6 +28,7 @@ import {
   MessageBar,
   MessageBarBody,
   mergeClasses,
+  motionTokens,
   Spinner,
   tokens,
 } from '@fluentui/react-components';
@@ -65,6 +67,10 @@ export const CHAT_PANEL = 'chat';
 const ENTER_ANIMATION: Keyframe[] = [
   { opacity: 0, transform: 'translateY(6px)' },
   { opacity: 1, transform: 'none' },
+];
+const TOTAL_ANIMATION: Keyframe[] = [
+  { opacity: 0, scale: 0.6 },
+  { opacity: 1, scale: 1 },
 ];
 
 const useStyles = makeStyles({
@@ -119,7 +125,7 @@ const useStyles = makeStyles({
   },
   // Beside the first line of a message whose header has no time: an emote, or a group's later one.
   asideTime: { float: 'right', marginLeft: tokens.spacingHorizontalS },
-  hiddenTime: { opacity: 0 },
+  hiddenTime: { opacity: 0, ...transition('opacity') },
   // Above the message, half over the one before, so it never covers the text it acts on.
   actions: {
     position: 'absolute',
@@ -133,6 +139,7 @@ const useStyles = makeStyles({
     backgroundColor: tokens.colorNeutralBackground1,
     boxShadow: tokens.shadow4,
     opacity: 0,
+    ...transition('opacity'),
   },
   // A whisper reads as set apart from the public conversation.
   private: {
@@ -304,6 +311,9 @@ export function ChatSidebar() {
   const stickToEnd = useRef(true);
   // How many messages there were when the reader scrolled up; null while at the end.
   const [awayAt, setAwayAt] = useState<number | null>(null);
+  // The pill keeps its last counts while it fades out after the reader reaches the end.
+  const [pillAwayAt, setPillAwayAt] = useState(awayAt);
+  if (awayAt !== null && awayAt !== pillAwayAt) setPillAwayAt(awayAt);
   const animated = useRef(new Set<string>());
   const items = useMemo(() => {
     const stored = messages.data ?? NO_MESSAGES;
@@ -359,8 +369,19 @@ export function ChatSidebar() {
   const enter = (message: ChatMessage) => (element: HTMLDivElement | null) => {
     if (!element || message.at <= mountedAt || animated.current.has(message.id)) return;
     animated.current.add(message.id);
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    element.animate(ENTER_ANIMATION, { duration: 180, easing: 'ease-out' });
+    animateIn(element, ENTER_ANIMATION, {
+      duration: motionTokens.durationNormal,
+      easing: motionTokens.curveDecelerateMid,
+    });
+    const total = element.querySelector('[data-roll-total]');
+    if (total) {
+      animateIn(total, TOTAL_ANIMATION, {
+        duration: motionTokens.durationGentle,
+        delay: motionTokens.durationFast,
+        easing: motionTokens.curveDecelerateMax,
+        fill: 'backwards',
+      });
+    }
   };
   const scrollOffset = virtualizer.scrollOffset ?? 0;
   // Laid out like a row's divider, so it takes over exactly as the row reaches the top.
@@ -458,14 +479,14 @@ export function ChatSidebar() {
   };
 
   const newCount =
-    awayAt === null
+    pillAwayAt === null
       ? 0
-      : items.slice(awayAt).filter((message) => message.playerId !== me?.id).length;
+      : items.slice(pillAwayAt).filter((message) => message.playerId !== me?.id).length;
   const newMentions =
-    awayAt === null || !myName
+    pillAwayAt === null || !myName
       ? 0
       : items
-          .slice(awayAt)
+          .slice(pillAwayAt)
           .filter(
             (message) =>
               message.kind === 'text' &&
@@ -669,7 +690,10 @@ export function ChatSidebar() {
             })}
           </ol>
         </div>
-        {awayAt !== null && items.length > 0 && (
+        <FadeRise
+          visible={awayAt !== null && items.length > 0}
+          unmountOnExit
+        >
           <Button
             className={classes.jump}
             appearance={newCount > 0 ? 'primary' : 'secondary'}
@@ -694,7 +718,7 @@ export function ChatSidebar() {
               t('chat.toBottom')
             )}
           </Button>
-        )}
+        </FadeRise>
       </div>
       {/* Rows come and go while scrolling, so only the newest message is announced. */}
       <div

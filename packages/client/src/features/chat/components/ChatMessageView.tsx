@@ -367,7 +367,12 @@ function RollCard({ roll }: { roll: Roll }) {
           );
         })}
       </div>
-      <span className={classes.total}>{roll.total}</span>
+      <span
+        className={classes.total}
+        data-roll-total
+      >
+        {roll.total}
+      </span>
     </div>
   );
 }
