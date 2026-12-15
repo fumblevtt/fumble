@@ -1,13 +1,44 @@
-import React from 'react';
-import { Button, Toast, ToastBody, ToastTitle, ToastTrigger } from '@fluentui/react-components';
+import {
+  Button,
+  makeStyles,
+  Toast,
+  ToastBody,
+  ToastTitle,
+  ToastTrigger,
+} from '@fluentui/react-components';
 import { Dismiss16Regular } from '@fluentui/react-icons';
 import type { useToastController } from '@fluentui/react-components';
+import type { ReactElement } from 'react';
 import i18n from '@client/lib/i18n';
 import type { ToastProps } from './ToastProvider';
 
 type ToastController = ReturnType<typeof useToastController>;
 
 export type ToasterName = 'app' | 'board';
+
+const useStyles = makeStyles({
+  actions: { display: 'inline-flex', alignItems: 'center', gap: '4px' },
+  dismiss: { minWidth: '24px', height: '24px' },
+});
+
+function TitleActions({ action, dismissible }: { action?: ReactElement; dismissible: boolean }) {
+  const classes = useStyles();
+  if (!dismissible) return action ?? null;
+  return (
+    <span className={classes.actions}>
+      {action}
+      <ToastTrigger>
+        <Button
+          className={classes.dismiss}
+          appearance="transparent"
+          size="small"
+          icon={<Dismiss16Regular />}
+          aria-label={i18n.t('toast.dismiss')}
+        />
+      </ToastTrigger>
+    </span>
+  );
+}
 
 const controllers = new Map<ToasterName, ToastController>();
 
@@ -47,21 +78,10 @@ export const showToast = (props: ToastProps) => {
       <ToastTitle
         media={props.media}
         action={
-          toast.dismissible ? (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              {props.titleAction}
-              <ToastTrigger>
-                <Button
-                  appearance="transparent"
-                  size="small"
-                  icon={<Dismiss16Regular />}
-                  aria-label={i18n.t('toast.dismiss')}
-                />
-              </ToastTrigger>
-            </span>
-          ) : (
-            props.titleAction
-          )
+          <TitleActions
+            action={props.titleAction}
+            dismissible={toast.dismissible}
+          />
         }
       >
         {toast.title}

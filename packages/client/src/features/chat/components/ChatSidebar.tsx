@@ -8,12 +8,11 @@ import { Panel, PanelHeader } from '@client/components/Explorer/Explorer';
 import { IconAction } from '@client/components/IconAction';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { showToast } from '@client/components/Toast/toast.service';
-import { formatDate, formatTime, useDateTimeFormatStore } from '@client/stores/dateTimeFormat';
+import { formatDate, useDateTimeFormatStore } from '@client/stores/dateTimeFormat';
 import { roomUsersQueryOptions } from '@client/api/room/useRoomUsers';
 import { queryClient } from '@client/lib/queryClient';
-import { userAvatarProps } from '@client/utils/userAppearance';
+import { isPanelShown, useDrawerStore } from '@client/stores/drawer';
 import {
-  Avatar,
   Body1,
   Button,
   Caption1,
@@ -24,17 +23,12 @@ import {
   DialogSurface,
   DialogTitle,
   makeStyles,
-  Menu,
   MenuItem,
-  MenuList,
-  MenuPopover,
-  MenuTrigger,
   MessageBar,
   MessageBarBody,
   mergeClasses,
   Spinner,
   tokens,
-  Tooltip,
 } from '@fluentui/react-components';
 import {
   ArrowDownRegular,
@@ -43,7 +37,6 @@ import {
   ChevronDoubleUpRegular,
   DeleteRegular,
   EditRegular,
-  MoreHorizontalRegular,
 } from '@fluentui/react-icons';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -60,15 +53,15 @@ import { useUnreadChat } from '../stores/unread';
 import { audience, audienceLabel } from '../utils/audience';
 import { mentions } from '../utils/markdown';
 import { CHAT_INPUT_ID, ChatComposer } from './ChatComposer';
-import { ChatMessageView } from './ChatMessageView';
+import { ChatMessageView, MessageTime, showsTime } from './ChatMessageView';
+import { showChatToast } from './ChatToast';
 
 const STICK_DISTANCE = 32;
 const DIVIDER_MARGIN = 12;
 const NO_MESSAGES: ChatMessage[] = [];
 const GROUP_MS = 5 * 60_000;
 const DAY_MS = 86_400_000;
-// Wide enough for the time in the gutter: "21:46" or "12:35 PM".
-const GUTTER = { '24h': 36, '12h': 54 } as const;
+export const CHAT_PANEL = 'chat';
 const ENTER_ANIMATION: Keyframe[] = [
   { opacity: 0, transform: 'translateY(6px)' },
   { opacity: 1, transform: 'none' },
@@ -115,26 +108,17 @@ const useStyles = makeStyles({
     overflowWrap: 'anywhere',
   },
   spaced: { paddingTop: tokens.spacingVerticalSNudge },
-  // Like Discord's compact mode: the time in a gutter, shown on hover for a group's later messages.
   row: {
     position: 'relative',
-    display: 'grid',
-    columnGap: tokens.spacingHorizontalS,
+    display: 'flow-root',
     padding: `2px ${tokens.spacingHorizontalS}`,
     borderRadius: tokens.borderRadiusMedium,
     ':hover': { backgroundColor: tokens.colorSubtleBackgroundHover },
     '&:hover .chat-row-actions, &:focus-within .chat-row-actions': { opacity: 1 },
     '&:hover .chat-row-time': { opacity: 1 },
   },
-  // As tall as the message's first line, so both share a baseline.
-  gutterTime: {
-    alignSelf: 'start',
-    color: tokens.colorNeutralForeground3,
-    fontSize: tokens.fontSizeBase100,
-    lineHeight: tokens.lineHeightBase300,
-    textAlign: 'right',
-    whiteSpace: 'nowrap',
-  },
+  // Beside the first line of a message whose header has no time: an emote, or a group's later one.
+  asideTime: { float: 'right', marginLeft: tokens.spacingHorizontalS },
   hiddenTime: { opacity: 0 },
   // Above the message, half over the one before, so it never covers the text it acts on.
   actions: {
@@ -265,12 +249,11 @@ const useStyles = makeStyles({
     alignItems: 'center',
     flexWrap: 'wrap',
     columnGap: tokens.spacingHorizontalXS,
-    gridColumn: '2',
     color: tokens.colorStatusDangerForeground1,
     fontSize: tokens.fontSizeBase200,
   },
   delivery: {
-    gridColumn: '2',
+    display: 'block',
     color: tokens.colorNeutralForeground3,
     fontSize: tokens.fontSizeBase200,
   },
@@ -298,7 +281,6 @@ function DayDivider({ label }: { label: string }) {
 
 const MESSAGE_SOUND = '/sounds/chat-message.ogg';
 const CHIPS = ['/r 1d20', '/me ', '@', '/help'];
-const TOAST_TIMEOUT = 6000;
 
 export function ChatSidebar() {
   const { t, i18n } = useTranslation();
@@ -330,7 +312,6 @@ export function ChatSidebar() {
       : stored;
   }, [messages.data, localMessages]);
   const dateFormat = useDateTimeFormatStore((state) => state.dateFormat);
-  const timeFormat = useDateTimeFormatStore((state) => state.timeFormat);
 
   const last = items.at(-1);
   const startsDay = (index: number) => {
@@ -430,7 +411,10 @@ export function ChatSidebar() {
     const sound = new Audio(MESSAGE_SOUND);
     sound.volume = 0.5;
     const onMessage = (message: ChatMessage) => {
-      if (!document.hidden && scrollRef.current && isVisible(scrollRef.current)) return;
+      const chatShown =
+        isPanelShown(useDrawerStore.getState(), CHAT_PANEL) ||
+        (!!scrollRef.current && isVisible(scrollRef.current));
+      if (!document.hidden && chatShown) return;
       const own = message.playerId === myId;
       // Own text was written in the chat; own rolls from a sheet still show their result.
       if (own && message.kind === 'text') return;
@@ -442,41 +426,13 @@ export function ChatSidebar() {
       const sender = queryClient
         .getQueryData(roomUsersQueryOptions(roomId).queryKey)
         ?.find((user) => user.id === message.playerId);
-      // Who rolled for a character, and who may read it, under the name.
-      const subtitle = [
-        message.characterName ? message.playerName : null,
-        audienceLabel(message, t),
-      ].filter(Boolean);
-      showToast({
-        intent: 'info',
-        toaster: 'board',
-        timeout: TOAST_TIMEOUT,
-        title: message.characterName ?? message.playerName,
-        media: sender && (
-          <Avatar
-            size={20}
-            {...userAvatarProps(sender)}
-          />
-        ),
-        titleAction: (
-          <Caption1 style={{ color: tokens.colorNeutralForeground3 }}>
-            {formatTime(message.at, useDateTimeFormatStore.getState().timeFormat)}
-          </Caption1>
-        ),
-        subtitle: subtitle.length ? subtitle.join(' · ') : undefined,
-        body: (
-          <ChatMessageView
-            message={message}
-            grouped
-          />
-        ),
-      });
+      showChatToast(message, sender);
     };
     socket.on(WebsocketEvents.CHAT_MESSAGE, onMessage);
     return () => {
       socket.off(WebsocketEvents.CHAT_MESSAGE, onMessage);
     };
-  }, [socket, myId, roomId, t]);
+  }, [socket, myId, roomId]);
 
   const scrollToEnd = () => {
     stickToEnd.current = true;
@@ -529,30 +485,11 @@ export function ChatSidebar() {
               onClick={() => virtualizer.scrollToIndex(0, { align: 'start' })}
             />
             {isAdmin && (
-              <Menu>
-                <MenuTrigger disableButtonEnhancement>
-                  <Tooltip
-                    content={t('chat.more')}
-                    relationship="label"
-                  >
-                    <Button
-                      appearance="subtle"
-                      size="small"
-                      icon={<MoreHorizontalRegular />}
-                    />
-                  </Tooltip>
-                </MenuTrigger>
-                <MenuPopover>
-                  <MenuList>
-                    <MenuItem
-                      icon={<BroomRegular />}
-                      onClick={() => setConfirmClear(true)}
-                    >
-                      {t('chat.clear')}
-                    </MenuItem>
-                  </MenuList>
-                </MenuPopover>
-              </Menu>
+              <IconAction
+                label={t('chat.clear')}
+                icon={<BroomRegular />}
+                onClick={() => setConfirmClear(true)}
+              />
             )}
           </>
         }
@@ -668,7 +605,6 @@ export function ChatSidebar() {
                   {startsDay(row.index) && <DayDivider label={dayLabel(message.at)} />}
                   <div
                     ref={enter(message)}
-                    style={{ gridTemplateColumns: `${GUTTER[timeFormat]}px minmax(0, 1fr)` }}
                     className={mergeClasses(
                       classes.row,
                       audienceLabel(message, t) !== null && classes.private,
@@ -676,21 +612,16 @@ export function ChatSidebar() {
                       delivery[message.id]?.state === 'pending' && classes.pending,
                     )}
                   >
-                    <Tooltip
-                      content={`${formatDate(message.at, dateFormat)} ${formatTime(message.at, timeFormat)}`}
-                      relationship="description"
-                    >
-                      <time
+                    {!showsTime(message, grouped) && (
+                      <MessageTime
+                        at={message.at}
                         className={mergeClasses(
-                          classes.gutterTime,
+                          classes.asideTime,
                           grouped && classes.hiddenTime,
                           grouped && 'chat-row-time',
                         )}
-                        dateTime={new Date(message.at).toISOString()}
-                      >
-                        {formatTime(message.at, timeFormat, false)}
-                      </time>
-                    </Tooltip>
+                      />
+                    )}
                     <ChatMessageView
                       message={message}
                       newest={newestRolls.has(message.id)}

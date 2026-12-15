@@ -333,12 +333,13 @@ test.describe('chat', () => {
 
     await openPanel(alice.page, 'Chat');
     const aliceInput = chat(alice.page).getByRole('combobox', { name: 'Message' });
-    for (let index = 0; index < 30; index++) {
+    // Enough to scroll well away from the newest message.
+    for (let index = 0; index < 40; index++) {
       await aliceInput.fill(`line ${index}`);
       await aliceInput.press('Enter');
     }
     await openPanel(gm.page, 'Chat');
-    await expect(chat(gm.page)).toContainText('line 29');
+    await expect(chat(gm.page)).toContainText('line 39');
     const list = chat(gm.page).locator('[data-selectable]');
     await list.evaluate((element) => element.scrollTo({ top: 0 }));
     await list.dispatchEvent('scroll');
@@ -571,3 +572,57 @@ for (const size of SIZES) {
     );
   });
 }
+
+test.describe('drawer width', () => {
+  const resizer = (page: Page, side: 'left' | 'right') => {
+    const handles = page.getByRole('separator', { name: 'Resize the sidebar' });
+    return side === 'left' ? handles.first() : handles.last();
+  };
+  const drawer = (page: Page, side: 'left' | 'right') =>
+    side === 'left' ? page.locator('aside').first() : page.locator('aside').last();
+  async function dragTo(page: Page, side: 'left' | 'right', x: number) {
+    const handle = await box(resizer(page, side));
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, handle.y + handle.height / 2, { steps: 10 });
+    await page.mouse.up();
+  }
+
+  test('stops at its maximum and always leaves the content room', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await gamemasterOn(page, 'Widths');
+    await openPanel(page, 'Notes');
+    await dragTo(page, 'left', 1150);
+    expect((await box(drawer(page, 'left'))).width).toBe(400);
+
+    await openPanel(page, 'Chat');
+    await dragTo(page, 'right', 0);
+    const left = await box(drawer(page, 'left'));
+    const right = await box(drawer(page, 'right'));
+    expect(left.width).toBe(400);
+    expect(right.x - (left.x + left.width), 'the content keeps its minimum').toBeGreaterThanOrEqual(
+      360,
+    );
+  });
+});
+
+test('a press on the board or a drawer clears a select-all selection', async ({ page }) => {
+  await gamemasterOn(page, 'Selection');
+  await openPanel(page, 'Notes');
+  const selected = () => page.evaluate(() => window.getSelection()?.toString().length ?? 0);
+  const selectAll = () =>
+    page.evaluate(() => window.getSelection()?.selectAllChildren(document.body));
+  const drawer = page.locator('aside').first();
+
+  await selectAll();
+  expect(await selected()).toBeGreaterThan(0);
+  const canvas = await box(page.locator('.db-canvas'));
+  await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+  await expect.poll(selected).toBe(0);
+
+  await selectAll();
+  expect(await selected()).toBeGreaterThan(0);
+  const panel = await box(drawer);
+  await page.mouse.click(panel.x + panel.width / 2, panel.y + panel.height - 120);
+  await expect.poll(selected).toBe(0);
+});

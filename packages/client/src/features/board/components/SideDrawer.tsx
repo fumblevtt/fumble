@@ -1,4 +1,5 @@
 import { ContextMenu, type ContextMenuPosition } from '@client/components/Explorer/ContextMenu';
+import { AudioPlayerStrip } from '@client/features/audio/components/AudioPlayer';
 import {
   type DrawerSide,
   isSidePanel,
@@ -8,43 +9,48 @@ import {
 import { useDrawerStore } from '@client/stores/drawer';
 import {
   Button,
+  CounterBadge,
   MenuItem,
   makeStyles,
   mergeClasses,
   tokens,
   Tooltip,
+  useId,
 } from '@fluentui/react-components';
-import { useState } from 'react';
+import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useMediaQuery } from '@client/hooks/useMediaQuery';
 import { useSidebarPanels } from '../hooks/useSidebarPanels';
 import { ResizableDrawer } from './ResizableDrawer';
+import { useRailButtonStyles } from './RailButton.styles';
 
 export const DRAWER_PANEL_DRAG_TYPE = 'application/x-fumblevtt-drawer-panel';
 const DRAG_IMAGE_GAP = 16;
 
+/** Too narrow for drawers beside the content: one at a time, over it. */
+export const useNarrowLayout = () => useMediaQuery('(max-width: 1100px)');
+
 const useStyles = makeStyles({
+  // Lays the panel out as the drawer would, leaving the drawer's foot to the audio player.
+  panelBody: {
+    alignSelf: 'stretch',
+    flex: 1,
+    minHeight: 0,
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+  },
   shown: { display: 'contents' },
   hidden: { display: 'none' },
+  // Empty, it is still tall enough to drop a panel into.
   panelItems: {
     display: 'flex',
-    flex: 1,
     flexDirection: 'column',
     position: 'relative',
-  },
-  rightSidebar: {
-    display: 'flex',
     flexShrink: 0,
-    flexDirection: 'column',
-    alignItems: 'center',
-    // 40px inside the border, so the buttons' hover does not cover it.
-    width: '41px',
-    height: '100%',
-    paddingTop: tokens.spacingVerticalM,
-    paddingBottom: tokens.spacingVerticalM,
-    backgroundColor: tokens.colorNeutralBackground3,
-    borderLeft: `1px solid ${tokens.colorNeutralStroke2}`,
-    position: 'relative',
+    minHeight: '40px',
   },
+  panelItemsLast: { flexGrow: 1 },
   panelItem: {
     display: 'flex',
     justifyContent: 'center',
@@ -75,36 +81,15 @@ const useStyles = makeStyles({
       zIndex: tokens.zIndexOverlay,
     },
   },
-  activeLeft: {
-    position: 'relative',
-    '&:before': {
-      content: '""',
-      position: 'absolute',
-      top: 0,
-      bottom: 0,
-      left: 0,
-      borderLeft: `2px solid ${tokens.colorBrandForeground1}`,
-    },
-  },
-  activeRight: {
-    position: 'relative',
-    '&:before': {
-      content: '""',
-      position: 'absolute',
-      top: 0,
-      bottom: 0,
-      right: 0,
-      borderRight: `2px solid ${tokens.colorBrandForeground1}`,
-    },
-  },
 });
 
 export interface SideDrawerProps {
   side: DrawerSide;
   board: SidePanelBoard;
+  overlay: boolean;
 }
 
-export function SideDrawer({ side, board }: SideDrawerProps) {
+export function SideDrawer({ side, board, overlay }: SideDrawerProps) {
   const classes = useStyles();
   const panels = useSidebarPanels(side);
   const requested = useDrawerStore((state) =>
@@ -119,15 +104,19 @@ export function SideDrawer({ side, board }: SideDrawerProps) {
       side={side}
       open={open}
       onOpenChange={(nextOpen) => setOpen(side, nextOpen)}
+      overlay={overlay}
     >
-      {panels.map((panel) => (
-        <div
-          key={panel.id}
-          className={panel === shown ? classes.shown : classes.hidden}
-        >
-          {panel.render(board)}
-        </div>
-      ))}
+      <div className={classes.panelBody}>
+        {panels.map((panel) => (
+          <div
+            key={panel.id}
+            className={panel === shown ? classes.shown : classes.hidden}
+          >
+            {panel.render(board)}
+          </div>
+        ))}
+      </div>
+      {side === 'left' && <AudioPlayerStrip />}
     </ResizableDrawer>
   );
 }
@@ -154,12 +143,11 @@ export function DrawerPanelSidebar({ side }: DrawerPanelSidebarProps) {
       : (availablePanels[targetIndex + 1] ?? null);
   };
 
-  if (side === 'right' && !availablePanels.length) return null;
-
   return (
     <div
       className={mergeClasses(
-        side === 'right' ? classes.rightSidebar : classes.panelItems,
+        classes.panelItems,
+        side === 'right' && classes.panelItemsLast,
         insertBefore === null && !availablePanels.length && classes.insertionBefore,
       )}
       onDragOver={(event) => {
@@ -209,16 +197,51 @@ export function DrawerPanelSidebar({ side }: DrawerPanelSidebarProps) {
   );
 }
 
+const useBadgeStyles = makeStyles({
+  icon: { position: 'relative', display: 'inline-flex' },
+  badge: { position: 'absolute', top: '-6px', right: '-8px' },
+});
+
+function BadgedIcon({
+  icon,
+  useBadge,
+  id,
+}: {
+  icon: ReactElement;
+  useBadge: () => number;
+  id: string;
+}) {
+  const classes = useBadgeStyles();
+  const { t } = useTranslation();
+  const count = useBadge();
+  return (
+    <span className={classes.icon}>
+      {icon}
+      {count > 0 && (
+        <CounterBadge
+          id={id}
+          className={classes.badge}
+          count={count}
+          color="danger"
+          size="small"
+          aria-label={t('board.sidebar.badge', { count })}
+        />
+      )}
+    </span>
+  );
+}
+
 export interface DrawerToggleButtonProps {
   panel: SidePanel;
   side: DrawerSide;
 }
 
 export function DrawerToggleButton({
-  panel: { id: panel, title, icon },
+  panel: { id: panel, title, icon, useBadge },
   side,
 }: DrawerToggleButtonProps) {
-  const classes = useStyles();
+  const badgeId = useId('panel-badge');
+  const railButton = useRailButtonStyles();
   const { t } = useTranslation();
   const label = t(title);
   const [contextMenu, setContextMenu] = useState<ContextMenuPosition | null>(null);
@@ -228,7 +251,9 @@ export function DrawerToggleButton({
       : state.rightOpen && state.rightActive === panel,
   );
   const toggle = useDrawerStore((state) => state.toggle);
+  const setOpen = useDrawerStore((state) => state.setOpen);
   const movePanel = useDrawerStore((state) => state.movePanel);
+  const narrow = useNarrowLayout();
 
   return (
     <>
@@ -236,17 +261,18 @@ export function DrawerToggleButton({
         withArrow
         content={label}
         relationship="label"
-        positioning={side === 'left' ? 'after' : 'before'}
+        positioning="after"
         showDelay={500}
         hideDelay={0}
       >
         <Button
-          className={
-            isActive ? (side === 'left' ? classes.activeLeft : classes.activeRight) : undefined
-          }
+          className={mergeClasses(railButton.button, isActive && railButton.active)}
           data-drawer-panel={panel}
           aria-pressed={isActive}
-          onClick={() => toggle(side, panel)}
+          onClick={() => {
+            toggle(side, panel);
+            if (narrow) setOpen(side === 'left' ? 'right' : 'left', false);
+          }}
           onContextMenu={(event) => {
             event.preventDefault();
             setContextMenu({ x: event.clientX, y: event.clientY });
@@ -255,14 +281,23 @@ export function DrawerToggleButton({
           onDragStart={(event) => {
             event.dataTransfer.effectAllowed = 'move';
             event.dataTransfer.setData(DRAWER_PANEL_DRAG_TYPE, panel);
-            const { width, height } = event.currentTarget.getBoundingClientRect();
-            event.dataTransfer.setDragImage(
-              event.currentTarget,
-              side === 'left' ? -DRAG_IMAGE_GAP : width + DRAG_IMAGE_GAP,
-              height / 2,
-            );
+            const { height } = event.currentTarget.getBoundingClientRect();
+            event.dataTransfer.setDragImage(event.currentTarget, -DRAG_IMAGE_GAP, height / 2);
           }}
-          icon={isActive ? icon.active : icon.inactive}
+          aria-describedby={useBadge && badgeId}
+          icon={
+            useBadge ? (
+              <BadgedIcon
+                icon={isActive ? icon.active : icon.inactive}
+                useBadge={useBadge}
+                id={badgeId}
+              />
+            ) : isActive ? (
+              icon.active
+            ) : (
+              icon.inactive
+            )
+          }
           appearance="subtle"
           shape="square"
           size="large"

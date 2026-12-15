@@ -4,8 +4,6 @@ import { queryClient } from '@client/lib/queryClient';
 import { usePlayerProfile } from '@client/api/player/useProfile';
 import { useRoomUsers } from '@client/api/room/useRoomUsers';
 import { useRoomId } from '@client/components/Room/RoomContext';
-import { Sash } from '@client/components/Sash';
-import { useDrawerStore } from '@client/stores/drawer';
 import {
   Button,
   Caption1,
@@ -21,9 +19,6 @@ import { useTranslation } from 'react-i18next';
 import { useDeliver, useEditMessage, useLocalChat } from '../api/chat';
 import { accept, type Member, suggest, type Suggestion } from '../utils/suggest';
 
-const INPUT_HEIGHT = 112;
-const MIN_INPUT_HEIGHT = 40;
-const MIN_MESSAGES_HEIGHT = 96;
 const LISTBOX_ID = 'chat-suggestions';
 export const CHAT_INPUT_ID = 'chat-input';
 
@@ -52,7 +47,16 @@ const useStyles = makeStyles({
   field: { minWidth: 0 },
   inputWrap: { position: 'relative', minWidth: 0 },
   input: { width: '100%', minWidth: 0 },
-  textarea: { minWidth: 0, maxHeight: 'none', paddingRight: '36px' },
+  // One line when empty, growing with the message.
+  textarea: {
+    minWidth: 0,
+    minHeight: 0,
+    maxHeight: '160px',
+    fieldSizing: 'content',
+    paddingRight: '36px',
+    // The field is sized to it while empty.
+    '::placeholder': { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+  },
   send: {
     position: 'absolute',
     right: tokens.spacingHorizontalXS,
@@ -129,23 +133,6 @@ export function ChatComposer() {
       setText(draft);
     }
   }
-
-  // Remembered in every room; while dragging, only the composer updates, saved on release.
-  const savedHeight = useDrawerStore((state) => state.chatInputHeight) ?? INPUT_HEIGHT;
-  const setSavedHeight = useDrawerStore((state) => state.setChatInputHeight);
-  const [dragHeight, setDragHeight] = useState<number | null>(null);
-  const inputHeight = dragHeight ?? savedHeight;
-  const composerRef = useRef<HTMLDivElement>(null);
-  const dragStart = useRef({ height: inputHeight, max: inputHeight });
-  const maxHeight = () => {
-    const composer = composerRef.current;
-    const panel = composer?.parentElement;
-    if (!composer || !panel) return inputHeight;
-    const spare = panel.clientHeight - composer.offsetHeight - MIN_MESSAGES_HEIGHT;
-    return Math.max(MIN_INPUT_HEIGHT, inputHeight + spare);
-  };
-  const clamp = (height: number, max: number) =>
-    Math.round(Math.min(Math.max(height, MIN_INPUT_HEIGHT), max));
 
   const members = useMemo<Member[]>(
     () =>
@@ -249,106 +236,85 @@ export function ChatComposer() {
 
   const error = editing ? edit.error : sendError;
   return (
-    <>
-      <Sash
-        label={t('chat.resizeInput')}
-        onDragStart={() => {
-          dragStart.current = { height: inputHeight, max: maxHeight() };
-        }}
-        onDrag={(delta) =>
-          setDragHeight(clamp(dragStart.current.height - delta, dragStart.current.max))
-        }
-        onDragEnd={() => {
-          if (dragHeight !== null) setSavedHeight(dragHeight);
-          // Dragged up, the input grows.
-          setDragHeight(null);
-        }}
-        onStep={(step) => setSavedHeight(clamp(inputHeight - step, maxHeight()))}
-      />
-      <div
-        ref={composerRef}
-        className={classes.composer}
-      >
-        {open && (
-          <ul
-            id={LISTBOX_ID}
-            role="listbox"
-            aria-label={t('chat.suggestions')}
-            className={classes.listbox}
-          >
-            {suggestions.map((suggestion, index) => (
-              <li
-                key={suggestion.key}
-                id={`${LISTBOX_ID}-${index}`}
-                role="option"
-                aria-selected={index === activeIndex}
-                className={mergeClasses(classes.option, index === activeIndex && classes.active)}
-                // Keeps the focus, and with it the caret, in the input.
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => pick(suggestion)}
-              >
-                <span className={suggestion.dim ? classes.dim : undefined}>{suggestion.label}</span>
-                <Caption1 className={classes.dim}>{suggestion.detail}</Caption1>
-              </li>
-            ))}
-          </ul>
-        )}
-        {editing && (
-          <div className={classes.editing}>
-            <Caption1>{t('chat.editing')}</Caption1>
-            <Button
-              appearance="subtle"
-              size="small"
-              icon={<DismissRegular />}
-              aria-label={t('chat.cancelEdit')}
-              onClick={() => setEditing(null)}
-            />
-          </div>
-        )}
-        <Field
-          className={classes.field}
-          validationState={error ? 'error' : 'none'}
-          validationMessage={error?.message}
+    <div className={classes.composer}>
+      {open && (
+        <ul
+          id={LISTBOX_ID}
+          role="listbox"
+          aria-label={t('chat.suggestions')}
+          className={classes.listbox}
         >
-          <div className={classes.inputWrap}>
-            <Textarea
-              className={classes.input}
-              resize="none"
-              textarea={{
-                ref: inputRef,
-                id: CHAT_INPUT_ID,
-                className: classes.textarea,
-                style: { height: inputHeight },
-              }}
-              role="combobox"
-              aria-label={t('chat.message')}
-              aria-expanded={open}
-              aria-controls={open ? LISTBOX_ID : undefined}
-              aria-activedescendant={open ? `${LISTBOX_ID}-${activeIndex}` : undefined}
-              aria-autocomplete="list"
-              value={text}
-              maxLength={2000}
-              placeholder={t('chat.placeholder')}
-              onChange={(event, data) => {
-                setText(data.value);
-                setSendError(null);
-                setCaret(event.target.selectionStart);
-              }}
-              onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
-              onKeyDown={onKeyDown}
-            />
-            <Button
-              className={classes.send}
-              appearance={text.trim() ? 'primary' : 'transparent'}
-              size="small"
-              icon={<SendRegular />}
-              aria-label={editing ? t('chat.saveEdit') : t('chat.send')}
-              disabled={!text.trim() || edit.isPending}
-              onClick={submit}
-            />
-          </div>
-        </Field>
-      </div>
-    </>
+          {suggestions.map((suggestion, index) => (
+            <li
+              key={suggestion.key}
+              id={`${LISTBOX_ID}-${index}`}
+              role="option"
+              aria-selected={index === activeIndex}
+              className={mergeClasses(classes.option, index === activeIndex && classes.active)}
+              // Keeps the focus, and with it the caret, in the input.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => pick(suggestion)}
+            >
+              <span className={suggestion.dim ? classes.dim : undefined}>{suggestion.label}</span>
+              <Caption1 className={classes.dim}>{suggestion.detail}</Caption1>
+            </li>
+          ))}
+        </ul>
+      )}
+      {editing && (
+        <div className={classes.editing}>
+          <Caption1>{t('chat.editing')}</Caption1>
+          <Button
+            appearance="subtle"
+            size="small"
+            icon={<DismissRegular />}
+            aria-label={t('chat.cancelEdit')}
+            onClick={() => setEditing(null)}
+          />
+        </div>
+      )}
+      <Field
+        className={classes.field}
+        validationState={error ? 'error' : 'none'}
+        validationMessage={error?.message}
+      >
+        <div className={classes.inputWrap}>
+          <Textarea
+            className={classes.input}
+            resize="none"
+            textarea={{
+              ref: inputRef,
+              id: CHAT_INPUT_ID,
+              className: classes.textarea,
+            }}
+            role="combobox"
+            aria-label={t('chat.message')}
+            aria-expanded={open}
+            aria-controls={open ? LISTBOX_ID : undefined}
+            aria-activedescendant={open ? `${LISTBOX_ID}-${activeIndex}` : undefined}
+            aria-autocomplete="list"
+            value={text}
+            maxLength={2000}
+            placeholder={t('chat.placeholder')}
+            onChange={(event, data) => {
+              setText(data.value);
+              setSendError(null);
+              setCaret(event.target.selectionStart);
+            }}
+            onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+            onKeyDown={onKeyDown}
+          />
+          <Button
+            className={classes.send}
+            appearance={text.trim() ? 'primary' : 'transparent'}
+            size="small"
+            icon={<SendRegular />}
+            aria-label={editing ? t('chat.saveEdit') : t('chat.send')}
+            disabled={!text.trim() || edit.isPending}
+            onClick={submit}
+          />
+        </div>
+      </Field>
+    </div>
   );
 }

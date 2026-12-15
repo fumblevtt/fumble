@@ -107,8 +107,8 @@ one port.
 
 - Character edits are sent as JSON Merge Patches. _Export_ saves
   `{ "module": "<id>", "data": {…} }`; _Import characters_ reads such files with that module.
-- Players without _Navigate scenes_ get a tab bar with one tab for the scene they are on, plus
-  their sheets.
+- Players without _Navigate scenes_ get one open scene in the content switcher, the one they are
+  on, plus their sheets.
 - The server downloads a module's GitHub ZIP once and serves the files itself under
   `/api/modules/`. Outside production a local folder can be linked instead, relative to
   `packages/server`. A module's id is the `id` in its `module.json`; installing the same id again

@@ -12,13 +12,19 @@ export type Tab = {
   pinned?: boolean;
 };
 
-export const tabKey = (tab: { kind: TabKind; id: string }) => `${tab.kind}:${tab.id}`;
+export type TabRef = Pick<Tab, 'kind' | 'id'>;
+
+export const tabKey = (tab: TabRef) => `${tab.kind}:${tab.id}`;
+
+const RECENT_LIMIT = 10;
 
 export type TabsState = {
   tabs: Tab[];
   activeKey: string | null;
   /** Opening a note with a single click leaves focus in the tree so its keys keep working. */
   focusKey: string | null;
+  /** Closed tabs, the last closed first. */
+  recent: TabRef[];
 
   open: (kind: TabKind, id: string, options?: OpenOptions) => void;
   replaceScene: (sceneId: string) => void;
@@ -63,11 +69,14 @@ export function createTabsStore(roomId: string): StoreApi<TabsState> {
         tabs: [],
         activeKey: null,
         focusKey: null,
+        recent: [],
 
         open: (kind, id, { preview = true, activate = true, focus = false } = {}) => {
           const key = tabKey({ kind, id });
-          const { tabs, activeKey } = get();
+          const { tabs, activeKey, recent } = get();
           if (focus) set({ focusKey: key });
+          if (recent.some((other) => tabKey(other) === key))
+            set({ recent: recent.filter((other) => tabKey(other) !== key) });
           const existing = tabs.find((tab) => tabKey(tab) === key);
           if (existing) {
             set({
@@ -145,9 +154,17 @@ export function createTabsStore(roomId: string): StoreApi<TabsState> {
             return { tabs: state.tabs.toSorted((a, b) => rank(a) - rank(b)) };
           }),
         close: (predicate) => {
-          const { tabs, activeKey } = get();
+          const { tabs, activeKey, recent } = get();
           const remaining = tabs.filter((tab) => !predicate(tab));
           if (remaining.length === tabs.length) return undefined;
+          const closed = tabs.filter((tab) => !remaining.includes(tab));
+          const closedKeys = new Set(closed.map(tabKey));
+          set({
+            recent: [
+              ...closed.toReversed().map(({ kind, id }) => ({ kind, id })),
+              ...recent.filter((other) => !closedKeys.has(tabKey(other))),
+            ].slice(0, RECENT_LIMIT),
+          });
 
           const activeIndex = tabs.findIndex((tab) => tabKey(tab) === activeKey);
           if (remaining.some((tab) => tabKey(tab) === activeKey) || activeIndex < 0) {
@@ -172,7 +189,11 @@ export function createTabsStore(roomId: string): StoreApi<TabsState> {
       {
         name: `TABS:${roomId}`,
         storage: createJSONStorage(() => (isStandaloneWindow() ? sessionStorage : windowStorage)),
-        partialize: (state) => ({ tabs: state.tabs, activeKey: state.activeKey }),
+        partialize: (state) => ({
+          tabs: state.tabs,
+          activeKey: state.activeKey,
+          recent: state.recent,
+        }),
       },
     ),
   );

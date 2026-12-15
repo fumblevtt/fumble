@@ -5,6 +5,7 @@ import {
   explorer,
   gamemaster,
   gamemasterOn,
+  openItems,
   openPanel,
   type Page,
   player,
@@ -24,18 +25,13 @@ async function createScene(gm: Session, name: string, parentPath: string | null 
 const playerOn = (gm: Session, scene: string, name: string) =>
   scenes(gm.page).row(scene).getByRole('img', { name, exact: true });
 
-const sceneTab = (page: Page, name: string) =>
-  page
-    .getByRole('tablist', { name: 'Open scenes and notes' })
-    .getByRole('tab', { name: new RegExp(`^${name}`) });
-
 test('scenes explorer: create, cut and paste, delete and undo', async ({ page }) => {
   await gamemasterOn(page, 'Scenes');
   await openPanel(page, 'Scenes');
   const { createInline, row, tree } = scenes(page);
   await createInline('New folder...', 'Dungeon');
   await createInline('New scene...', 'Crypt');
-  await expect(sceneTab(page, 'Crypt')).toBeVisible();
+  await expect(openItems(page).current).toContainText('Crypt');
 
   await row('Crypt').click();
   await row('Crypt').press('ControlOrMeta+x');
@@ -147,7 +143,7 @@ test('activating another scene while viewing one moves the gamemaster along in t
 
   await scenes(gm.page).row('Landing').click({ button: 'right' });
   await gm.page.getByRole('menuitem', { name: 'Activate' }).click();
-  await expect(sceneTab(gm.page, 'Landing')).toHaveAttribute('aria-selected', 'true');
+  await expect(openItems(gm.page).current).toContainText('Landing');
   await expect(playerOn(gm, 'Landing', 'Game Master')).toBeVisible();
   await expect(playerOn(gm, 'Landing', 'Alice')).toBeVisible();
   await expect(playerOn(gm, 'Dev', 'Game Master')).toHaveCount(0);

@@ -60,9 +60,24 @@ export const ToastProvider: React.FC<{
   );
 };
 
+// Clears the board's bottom row of controls (zoom, undo, help): 56px with its margin.
+const BOARD_OFFSET = { vertical: 64 };
+
 const useStyles = makeStyles({
   // Above the board's canvas and toolbars, and the notes and sheets shown over it.
-  board: { zIndex: tokens.zIndexMessages },
+  board: {
+    zIndex: tokens.zIndexMessages,
+    // The outline sets a toast apart from the card's same background, where dark mode hides shadows.
+    '& .fui-Toast': {
+      width: '260px',
+      boxSizing: 'border-box',
+      padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
+      border: `1px solid ${tokens.colorNeutralStroke2}`,
+      boxShadow: tokens.shadow16,
+    },
+    '& .fui-ToastTitle': { minWidth: 0 },
+    '& .fui-ToastBody': { minWidth: 0, paddingTop: '2px' },
+  },
 });
 
 export function BoardToaster() {
@@ -81,6 +96,8 @@ export function BoardToaster() {
       toasterId={toasterId}
       pauseOnHover
       inline
+      limit={3}
+      offset={BOARD_OFFSET}
     />
   );
 }

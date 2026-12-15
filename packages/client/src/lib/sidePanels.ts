@@ -23,6 +23,8 @@ export type SidePanel = {
   icon: { active: ReactElement; inactive: ReactElement };
   side: DrawerSide;
   isAvailable?: (access: SidePanelAccess) => boolean;
+  /** A hook counting what is new in the panel, shown on its button; 0 shows nothing. */
+  useBadge?: () => number;
   render: (board: SidePanelBoard) => ReactNode;
 };
 

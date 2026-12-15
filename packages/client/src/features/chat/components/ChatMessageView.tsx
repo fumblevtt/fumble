@@ -8,6 +8,7 @@ import { useCharacterActions } from '@client/features/characters/hooks/useCharac
 import { useOpenCharacter } from '@client/features/characters/hooks/useOpenCharacter';
 import { useSheetModule } from '@client/hooks/useSheetModule';
 import { createLocalize, type LoadedSheetModule } from '@client/lib/sheetModule';
+import { formatDate, formatTime, useDateTimeFormatStore } from '@client/stores/dateTimeFormat';
 import { userCssColor } from '@client/utils/userAppearance';
 import { Caption1, makeStyles, mergeClasses, tokens, Tooltip } from '@fluentui/react-components';
 import { LockClosed12Regular } from '@fluentui/react-icons';
@@ -19,8 +20,21 @@ import { ChatUserCard } from './ChatUserCard';
 
 const useStyles = makeStyles({
   article: { minWidth: 0 },
-  // Like Discord's compact mode: the name runs inline with the message's first line.
-  header: { display: 'inline', marginRight: tokens.spacingHorizontalS },
+  // The name, who may read it and the time on one line, above the message.
+  header: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    columnGap: tokens.spacingHorizontalXS,
+  },
+  // An emote reads as a sentence, so its name runs inline with the text.
+  emoteHeader: { display: 'inline', marginRight: tokens.spacingHorizontalXS },
+  time: {
+    color: tokens.colorNeutralForeground3,
+    fontSize: tokens.fontSizeBase100,
+    lineHeight: tokens.lineHeightBase300,
+    whiteSpace: 'nowrap',
+  },
   name: {
     fontSize: tokens.fontSizeBase300,
     fontWeight: tokens.fontWeightSemibold,
@@ -33,7 +47,6 @@ const useStyles = makeStyles({
     display: 'inline-flex',
     alignItems: 'center',
     gap: '3px',
-    marginLeft: tokens.spacingHorizontalS,
     padding: `0 ${tokens.spacingHorizontalS}`,
     borderRadius: tokens.borderRadiusCircular,
     backgroundColor: tokens.colorPaletteBerryBackground2,
@@ -58,10 +71,13 @@ const useStyles = makeStyles({
   },
   emote: { fontStyle: 'italic' },
   edited: { marginLeft: tokens.spacingHorizontalXS, color: tokens.colorNeutralForeground3 },
+  // Title, dice and total on one row; the dice wrap below the title when the chat is narrow.
   rollCard: {
     display: 'flex',
-    flexDirection: 'column',
-    gap: tokens.spacingVerticalXXS,
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: tokens.spacingHorizontalM,
+    rowGap: tokens.spacingVerticalXXS,
     marginTop: '2px',
     padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
     borderRadius: tokens.borderRadiusLarge,
@@ -101,8 +117,8 @@ const useStyles = makeStyles({
   },
   total: {
     marginLeft: 'auto',
-    fontSize: tokens.fontSizeHero700,
-    lineHeight: tokens.lineHeightHero700,
+    fontSize: tokens.fontSizeBase500,
+    lineHeight: tokens.lineHeightBase500,
     fontWeight: tokens.fontWeightBold,
     fontVariantNumeric: 'tabular-nums',
   },
@@ -163,7 +179,32 @@ function TextBody({ text, editedAt, emote }: { text: string; editedAt?: number; 
   );
 }
 
-function ChatHeader({ message }: { message: ChatMessage }) {
+/** The message's time; its date shows on hover. */
+export function MessageTime({ at, className }: { at: number; className?: string }) {
+  const classes = useStyles();
+  const dateFormat = useDateTimeFormatStore((state) => state.dateFormat);
+  const timeFormat = useDateTimeFormatStore((state) => state.timeFormat);
+  return (
+    <Tooltip
+      content={`${formatDate(at, dateFormat)} ${formatTime(at, timeFormat)}`}
+      relationship="description"
+    >
+      <time
+        className={mergeClasses(classes.time, className)}
+        dateTime={new Date(at).toISOString()}
+      >
+        {formatTime(at, timeFormat)}
+      </time>
+    </Tooltip>
+  );
+}
+
+const isEmote = (message: ChatMessage) => message.kind === 'text' && !!message.emote;
+
+/** Whether the message shows its time beside its sender's name; otherwise the chat shows it. */
+export const showsTime = (message: ChatMessage, grouped: boolean) => !grouped && !isEmote(message);
+
+function ChatHeader({ message, emote }: { message: ChatMessage; emote: boolean }) {
   const classes = useStyles();
   const { t } = useTranslation();
   const roomId = useRoomId();
@@ -215,7 +256,7 @@ function ChatHeader({ message }: { message: ChatMessage }) {
   );
 
   return (
-    <header className={classes.header}>
+    <header className={emote ? classes.emoteHeader : classes.header}>
       {message.characterName && message.characterName !== message.playerName ? (
         // Who sent it: a gamemaster may roll for another player's character.
         <Tooltip
@@ -228,10 +269,24 @@ function ChatHeader({ message }: { message: ChatMessage }) {
         named
       )}
       {label !== null && (
-        <Caption1 className={classes.audience}>
-          <LockClosed12Regular aria-hidden />
-          {label}
-        </Caption1>
+        <>
+          {' '}
+          <Caption1 className={classes.audience}>
+            <LockClosed12Regular aria-hidden />
+            {label}
+          </Caption1>
+        </>
+      )}
+      {!emote && (
+        <>
+          <span
+            className={classes.time}
+            aria-hidden
+          >
+            ·
+          </span>
+          <MessageTime at={message.at} />
+        </>
       )}
     </header>
   );
@@ -311,8 +366,8 @@ function RollCard({ roll }: { roll: Roll }) {
             chip
           );
         })}
-        <span className={classes.total}>{roll.total}</span>
       </div>
+      <span className={classes.total}>{roll.total}</span>
     </div>
   );
 }
@@ -381,7 +436,12 @@ export const ChatMessageView = memo(function ChatMessageView({
   return (
     <article className={classes.article}>
       {/* An emote says what its sender does, so it always starts with their name. */}
-      {(!grouped || (message.kind === 'text' && message.emote)) && <ChatHeader message={message} />}
+      {(!grouped || isEmote(message)) && (
+        <ChatHeader
+          message={message}
+          emote={isEmote(message)}
+        />
+      )}
       {message.kind === 'text' ? (
         <TextBody
           text={message.text}

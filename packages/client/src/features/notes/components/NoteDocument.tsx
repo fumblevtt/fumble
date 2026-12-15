@@ -6,6 +6,7 @@ import { showToast } from '@client/components/Toast/toast.service';
 import { useNoteViewStore } from '@client/stores/drawer';
 import { revealNote, useNotesStore } from '@client/features/notes/stores/notes';
 import { tabKey, useTabs, useTabsStore } from '@client/stores/tabs';
+import { ContentHeader } from '@client/components/ContentHeader';
 import { IconAction } from '@client/components/IconAction';
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import {
@@ -62,18 +63,8 @@ const useStyles = makeStyles({
     height: '100%',
     minWidth: 0,
   },
-  header: {
-    display: 'flex',
-    flexShrink: 0,
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalS,
-    height: '32px',
-    paddingLeft: tokens.spacingHorizontalL,
-    paddingRight: tokens.spacingHorizontalXS,
-  },
   breadcrumb: {
-    flex: 1,
-    minWidth: 0,
+    display: 'block',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
@@ -269,33 +260,40 @@ export function NoteDocument({ note, session, active, onResync }: NoteDocumentPr
         }
       }}
     >
-      <div className={classes.header}>
-        <span
-          className={classes.breadcrumb}
-          title={[...folders, noteLabel(note)].join(' / ')}
+      {active && (
+        <ContentHeader
+          title={
+            <span
+              className={classes.breadcrumb}
+              title={[...folders, noteLabel(note)].join(' / ')}
+            >
+              {folders.map((folder) => `${folder} › `).join('')}
+              <span className={classes.title}>{noteLabel(note)}</span>
+            </span>
+          }
         >
-          {folders.map((folder) => `${folder} › `).join('')}
-          <span className={classes.title}>{noteLabel(note)}</span>
-        </span>
-        <span
-          className={mergeClasses(classes.status, saveStatus === 'error' && classes.statusError)}
-          aria-live="polite"
-        >
-          {t(STATUS_TEXT[saveStatus])}
-        </span>
-        <IconAction
-          label={readable ? t('notes.document.fullWidth') : t('notes.document.readableLineLength')}
-          icon={readable ? <TextColumnOneWideRegular /> : <TextColumnOneNarrowRegular />}
-          onClick={() => setReadable(!readable)}
-        />
-        {!isText && (
+          <span
+            className={mergeClasses(classes.status, saveStatus === 'error' && classes.statusError)}
+            aria-live="polite"
+          >
+            {t(STATUS_TEXT[saveStatus])}
+          </span>
           <IconAction
-            label={mode === 'source' ? t('notes.document.readingView') : t('notes.document.edit')}
-            icon={mode === 'source' ? <BookOpenRegular /> : <EditRegular />}
-            onClick={toggleMode}
+            label={
+              readable ? t('notes.document.fullWidth') : t('notes.document.readableLineLength')
+            }
+            icon={readable ? <TextColumnOneWideRegular /> : <TextColumnOneNarrowRegular />}
+            onClick={() => setReadable(!readable)}
           />
-        )}
-      </div>
+          {!isText && (
+            <IconAction
+              label={mode === 'source' ? t('notes.document.readingView') : t('notes.document.edit')}
+              icon={mode === 'source' ? <BookOpenRegular /> : <EditRegular />}
+              onClick={toggleMode}
+            />
+          )}
+        </ContentHeader>
+      )}
 
       <div className={classes.body}>
         {/* Kept mounted while reading, so its undo history and cursor stay. */}

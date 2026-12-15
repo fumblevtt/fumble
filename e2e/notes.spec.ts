@@ -4,6 +4,7 @@ import {
   explorer,
   gamemaster,
   gamemasterOn,
+  openItems,
   openPanel,
   type Page,
   player,
@@ -131,7 +132,7 @@ test('a wiki link to a missing note creates it and lists the mention', async ({ 
   await page.getByRole('button', { name: 'Reading view (Ctrl+E)' }).click();
   await page.getByRole('link', { name: 'Gods' }).click();
   await expect(notes(page).row('Gods')).toBeVisible();
-  await expect(page.getByRole('tab', { name: /Gods/ })).toBeVisible();
+  await openItems(page).expectOpen('Gods');
   const mentions = page.getByRole('region', { name: 'Linked mentions' });
   await expect(mentions).toContainText('Index');
   await expect(mentions).toContainText('1');

@@ -207,6 +207,52 @@ export function explorer(page: Page, treeName: string) {
   return { tree, row, names, createInline, confirmDelete };
 }
 
+/** The tabs atop the content, and the menu after them that lists the open and lately closed ones. */
+export function openItems(page: Page) {
+  const tablist = page.getByRole('tablist', { name: 'Open scenes and notes' });
+  const named = (name: string) => ({ name: new RegExp(`^${name}`) });
+  const tabs = tablist.getByRole('tab');
+  const tab = (name: string) => tablist.getByRole('tab', named(name));
+  const current = tablist.getByRole('tab', { selected: true });
+  const menuButton = page.getByRole('button', { name: 'Show all tabs' });
+  const menu = page.getByRole('menu', { name: 'Show all tabs' });
+  const group = (name: string) => menu.getByRole('group', { name, exact: true });
+  const listed = (name: string) => group('Open').getByRole('menuitem', named(name));
+  const recent = (name: string) => group('Recently closed').getByRole('menuitem', named(name));
+  const showMenu = async () => {
+    if (!(await menu.isVisible())) await menuButton.click();
+    await expect(menu).toBeVisible();
+  };
+  const expectOpen = async (...names: string[]) => {
+    for (const name of names) await expect(tab(name)).toBeVisible();
+  };
+  const expectClosed = async (...names: string[]) => {
+    for (const name of names) await expect(tab(name)).toHaveCount(0);
+  };
+  const actions = async (name: string) => {
+    await tab(name).click({ button: 'right' });
+  };
+  const close = async (name: string) => {
+    await tab(name)
+      .getByRole('button', { name: `Close ${name}`, exact: true })
+      .click();
+  };
+  return {
+    tablist,
+    tabs,
+    tab,
+    current,
+    menu,
+    listed,
+    recent,
+    showMenu,
+    expectOpen,
+    expectClosed,
+    actions,
+    close,
+  };
+}
+
 export async function toast(page: Page, text: string | RegExp) {
   await expect(page.getByText(text).first()).toBeVisible();
 }

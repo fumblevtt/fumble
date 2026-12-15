@@ -32,6 +32,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePlaybackState, usePlaybackStore } from '../stores/audio';
 import type { AudioTrackStatus } from '../utils/audioEngine';
+import { isPlaying } from '../utils/playback';
 import { Waveform } from './Waveform';
 
 const VOLUME_COMMIT_DELAY = 150;
@@ -130,6 +131,22 @@ function TrackVolume({
   );
 }
 
+export function usePlayControl(status: AudioTrackStatus) {
+  const { t } = useTranslation();
+  const playing = isPlaying(status);
+  const label = status.failed
+    ? t('audio.errors.playback')
+    : t(playing ? 'audio.pause' : 'audio.play');
+  const icon = status.failed ? (
+    <ArrowClockwiseRegular />
+  ) : playing ? (
+    <PauseRegular />
+  ) : (
+    <PlayRegular />
+  );
+  return { playing, label, icon };
+}
+
 export function PlaybackItem({
   trackId,
   entry,
@@ -153,17 +170,7 @@ export function PlaybackItem({
   const name = entry?.name ?? t('audio.untitled');
   const track = entry?.track ?? null;
   const waveform = useTrackWaveform(roomId, trackId, track);
-  const isPlaying = !status.paused && !status.ended && !status.failed;
-  const playControlLabel = status.failed
-    ? t('audio.errors.playback')
-    : t(isPlaying ? 'audio.pause' : 'audio.play');
-  const playControlIcon = status.failed ? (
-    <ArrowClockwiseRegular />
-  ) : isPlaying ? (
-    <PauseRegular />
-  ) : (
-    <PlayRegular />
-  );
+  const { playing, label: playControlLabel, icon: playControlIcon } = usePlayControl(status);
 
   const [contextMenu, setContextMenu] = useState<ContextMenuPosition | null>(null);
 
@@ -186,11 +193,11 @@ export function PlaybackItem({
             appearance="subtle"
             size="small"
             icon={playControlIcon}
-            onClick={() => onControl([isPlaying ? 'pause' : 'play', trackId])}
+            onClick={() => onControl([playing ? 'pause' : 'play', trackId])}
           />
         </Tooltip>
         <span
-          className={mergeClasses(classes.name, isPlaying && classes.playing)}
+          className={mergeClasses(classes.name, playing && classes.playing)}
           title={name}
         >
           {name}
@@ -254,7 +261,7 @@ export function PlaybackItem({
       >
         <MenuItem
           icon={playControlIcon}
-          onClick={() => onControl([isPlaying ? 'pause' : 'play', trackId])}
+          onClick={() => onControl([playing ? 'pause' : 'play', trackId])}
         >
           {playControlLabel}
         </MenuItem>

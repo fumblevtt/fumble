@@ -13,7 +13,11 @@ describe('formatDate', () => {
 
 describe('formatTime', () => {
   it('uses the hour cycle', () => {
-    expect(formatTime(at, '24h')).toContain('14:07:09');
-    expect(formatTime(at, '12h')).toContain('02:07:09');
+    expect(formatTime(at, '24h')).toContain('14:07');
+    expect(formatTime(at, '12h')).toContain('02:07');
+  });
+
+  it('leaves out the seconds, as everywhere in the chat', () => {
+    expect(formatTime(at, '24h')).not.toContain('09');
   });
 });

@@ -74,7 +74,7 @@ const useStyles = makeStyles({
     flexShrink: 0,
     alignItems: 'center',
     height: '35px',
-    paddingLeft: '20px',
+    paddingLeft: tokens.spacingHorizontalM,
     paddingRight: tokens.spacingHorizontalS,
     transitionProperty: 'box-shadow',
     transitionDuration: tokens.durationFaster,
@@ -94,9 +94,9 @@ const useStyles = makeStyles({
   actions: { display: `var(${ACTIONS_DISPLAY})`, gap: '2px' },
   search: {
     flexShrink: 0,
-    paddingRight: tokens.spacingHorizontalS,
+    paddingRight: tokens.spacingHorizontalM,
     paddingBottom: tokens.spacingVerticalXS,
-    paddingLeft: '20px',
+    paddingLeft: tokens.spacingHorizontalM,
   },
   searchInput: { width: '100%', maxWidth: 'none' },
   searchCount: {
@@ -108,9 +108,9 @@ const useStyles = makeStyles({
   message: {
     flexShrink: 0,
     paddingTop: tokens.spacingVerticalS,
-    paddingRight: tokens.spacingHorizontalL,
+    paddingRight: tokens.spacingHorizontalM,
     paddingBottom: tokens.spacingVerticalS,
-    paddingLeft: '20px',
+    paddingLeft: tokens.spacingHorizontalM,
     color: tokens.colorNeutralForeground3,
   },
   scrollArea: {
@@ -156,7 +156,7 @@ const useStyles = makeStyles({
   },
   sectionSummary: {
     paddingBottom: tokens.spacingVerticalXS,
-    paddingLeft: '22px',
+    paddingLeft: '14px',
     paddingRight: tokens.spacingHorizontalS,
     overflow: 'hidden',
     textOverflow: 'ellipsis',
@@ -273,9 +273,9 @@ const useStyles = makeStyles({
     alignItems: 'center',
     gap: tokens.spacingVerticalS,
     paddingTop: tokens.spacingVerticalXXL,
-    paddingRight: tokens.spacingHorizontalL,
+    paddingRight: tokens.spacingHorizontalM,
     paddingBottom: tokens.spacingVerticalL,
-    paddingLeft: '20px',
+    paddingLeft: tokens.spacingHorizontalM,
     textAlign: 'center',
   },
   emptyIcon: {

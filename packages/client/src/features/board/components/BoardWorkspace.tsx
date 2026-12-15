@@ -10,17 +10,16 @@ import { showToast } from '@client/components/Toast/toast.service';
 import { getActiveTab, useTabsStore } from '@client/stores/tabs';
 import { isSaveShortcut } from '@client/utils/keyboard';
 import { displayName, isRoomAdmin, RolePermission, WebsocketEvents } from '@fumblevtt/shared';
-import { Button, makeStyles, Spinner, tokens } from '@fluentui/react-components';
+import { Button, makeStyles, mergeClasses, Spinner, tokens } from '@fluentui/react-components';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NoteTabs } from '@client/features/notes/components/NoteTabs';
 import { CharacterTabs } from '@client/features/characters/components/CharacterTabs';
-import { useSidebarPanels } from '../hooks/useSidebarPanels';
 import { useAudioStore } from '@client/features/audio/stores/audio';
-import { isSidePanel, type SidePanelBoard } from '@client/lib/sidePanels';
+import type { SidePanelBoard } from '@client/lib/sidePanels';
 import { useDrawerStore } from '@client/stores/drawer';
-import { DRAWER_PANEL_DRAG_TYPE, DrawerPanelSidebar, SideDrawer } from './SideDrawer';
-import { TabBar } from './TabBar';
+import { SideDrawer, useNarrowLayout } from './SideDrawer';
+import { ContentCard } from './ContentCard';
 import { useSceneTabSync } from '@client/hooks/useSceneTabs';
 import { ConnectionBanner } from './ConnectionBanner';
 import type { CanvasView } from '@drawback/canvas';
@@ -35,10 +34,35 @@ import { useBoardSync } from '../neo/useBoardSync';
 import { Board } from './Board';
 
 const AUDIO_DRAG_TYPE = 'application/x-fumblevtt-audio-item';
-const RIGHT_DROP_ZONE_WIDTH = 32;
 
 const useStyles = makeStyles({
-  board: { flex: 1, position: 'relative' },
+  // Positions a drawer that lies over the content in a narrow window.
+  dock: { position: 'relative', display: 'flex', flexShrink: 0 },
+  main: { display: 'flex', flex: 1, minWidth: 0 },
+  // A gap and rounded corners only toward the rail or a drawer; at the window's edges the content runs flush.
+  gapLeft: { paddingLeft: tokens.spacingHorizontalS },
+  gapRight: { paddingRight: tokens.spacingHorizontalS },
+  // Scenes, notes and sheets alike sit in one raised card, so the content stands out from the chrome.
+  card: {
+    position: 'relative',
+    isolation: 'isolate',
+    display: 'flex',
+    flex: 1,
+    flexDirection: 'column',
+    minWidth: 0,
+    overflow: 'hidden',
+    backgroundColor: tokens.colorNeutralBackground1,
+    boxShadow: tokens.shadow4,
+  },
+  cardLeft: {
+    borderTopLeftRadius: tokens.borderRadiusXLarge,
+    borderBottomLeftRadius: tokens.borderRadiusXLarge,
+  },
+  cardRight: {
+    borderTopRightRadius: tokens.borderRadiusXLarge,
+    borderBottomRightRadius: tokens.borderRadiusXLarge,
+  },
+  content: { flex: 1, minHeight: 0, position: 'relative' },
   loading: {
     position: 'absolute',
     inset: 0,
@@ -49,27 +73,6 @@ const useStyles = makeStyles({
   },
   sceneLayer: { position: 'absolute', inset: 0, zIndex: 1 },
   note: { position: 'absolute', inset: 0, zIndex: 1001 },
-  scene: {
-    position: 'relative',
-    isolation: 'isolate',
-    maxWidth: '100%',
-    flex: 1,
-    minWidth: 0,
-    flexDirection: 'column',
-    display: 'flex',
-    overflow: 'auto',
-  },
-  rightDropTarget: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    width: `${RIGHT_DROP_ZONE_WIDTH}px`,
-    borderLeft: `2px solid ${tokens.colorBrandStroke1}`,
-    backgroundColor: `color-mix(in srgb, ${tokens.colorBrandBackground} 18%, transparent)`,
-    pointerEvents: 'none',
-    zIndex: tokens.zIndexOverlay,
-  },
 });
 
 export function BoardWorkspace({ standalone }: { standalone: boolean }) {
@@ -77,15 +80,16 @@ export function BoardWorkspace({ standalone }: { standalone: boolean }) {
   const roomId = useRoomId();
   const classes = useStyles();
   const { t } = useTranslation();
-  const movePanel = useDrawerStore((state) => state.movePanel);
-  const [isRightDropTarget, setIsRightDropTarget] = useState(false);
+  const narrow = useNarrowLayout();
+  const besideRail = !standalone;
+  const besideLeftDrawer = useDrawerStore((state) => state.leftOpen) && besideRail && !narrow;
+  const besideRightDrawer = useDrawerStore((state) => state.rightOpen) && !standalone && !narrow;
 
   const { data: user } = usePlayerProfile(roomId);
   const isAdmin = isRoomAdmin(user?.permission);
   const can = useCan(roomId);
   const canDraw = can(RolePermission.Draw);
   const canNavigate = can(RolePermission.NavigateScenes);
-  const hasVisibleRightPanel = useSidebarPanels('right').length > 0;
   const { data: state, error: stateError, refetch } = useRoomState(roomId, joinedSceneId);
   const { data: room } = useRoom(roomId);
 
@@ -217,112 +221,91 @@ export function BoardWorkspace({ standalone }: { standalone: boolean }) {
   return (
     <>
       {!standalone && (
-        <SideDrawer
-          side="left"
-          board={board}
-        />
-      )}
-
-      <div
-        className={classes.scene}
-        onDragOver={(event) => {
-          if (hasVisibleRightPanel || !event.dataTransfer.types.includes(DRAWER_PANEL_DRAG_TYPE)) {
-            setIsRightDropTarget(false);
-            return;
-          }
-          const right = event.currentTarget.getBoundingClientRect().right;
-          if (event.clientX < right - RIGHT_DROP_ZONE_WIDTH) {
-            setIsRightDropTarget(false);
-            return;
-          }
-          event.preventDefault();
-          event.dataTransfer.dropEffect = 'move';
-          setIsRightDropTarget(true);
-        }}
-        onDragLeave={(event) => {
-          if (
-            event.relatedTarget instanceof Node &&
-            event.currentTarget.contains(event.relatedTarget)
-          )
-            return;
-          setIsRightDropTarget(false);
-        }}
-        onDrop={(event) => {
-          if (hasVisibleRightPanel) return;
-          const panel = event.dataTransfer.getData(DRAWER_PANEL_DRAG_TYPE);
-          if (!isSidePanel(panel)) return;
-          const right = event.currentTarget.getBoundingClientRect().right;
-          if (event.clientX < right - RIGHT_DROP_ZONE_WIDTH) return;
-          event.preventDefault();
-          setIsRightDropTarget(false);
-          movePanel(panel, 'right');
-        }}
-      >
-        <TabBar />
-        {isRightDropTarget && <div className={classes.rightDropTarget} />}
-        <BoardToaster />
-        <div
-          className={classes.board}
-          onDragOverCapture={onAudioDragOver}
-          onDropCapture={onAudioDrop}
-        >
-          {stateError && !state ? (
-            <div role="alert">
-              <span>{t('board.loadFailed')}</span>
-              <Button onClick={() => void refetch()}>{t('common.refresh')}</Button>
-            </div>
-          ) : !user ? (
-            <Spinner
-              className={classes.loading}
-              label={t('common.loading')}
-            />
-          ) : (
-            <>
-              {/* Over the scenes, not instead of them: unmounted, they would be shown again from scratch. */}
-              {!sceneId && (
-                <Spinner
-                  className={classes.loading}
-                  label={t('common.loading')}
-                />
-              )}
-              {editor && sceneId && (
-                <div className={classes.sceneLayer}>
-                  <Board
-                    key={sceneId}
-                    editor={editor}
-                    sceneId={sceneId}
-                    role={user.permission}
-                    ringRgb={ringRgb}
-                    ping={sync.ping}
-                    pingColor={ownColor}
-                    onMount={(mounted) => {
-                      view.current = mounted;
-                      // Before the effect above gets to it: a first view fits what this user may see.
-                      applyBoardActor(editor, { userId: user.id, role, canDraw });
-                      editors.restoreViewport(sceneId);
-                      setMountedSceneId(sceneId);
-                    }}
-                    onDragOver={isAdmin ? tokenPlacement.onTokenDragOver : undefined}
-                    onDrop={isAdmin ? tokenPlacement.onTokenDrop : undefined}
-                  />
-                </div>
-              )}
-            </>
-          )}
-
-          <NoteTabs className={classes.note} />
-          <CharacterTabs className={classes.note} />
-          <ConnectionBanner />
+        <div className={classes.dock}>
+          <SideDrawer
+            side="left"
+            board={board}
+            overlay={narrow}
+          />
         </div>
+      )}
+      <div
+        className={mergeClasses(
+          classes.main,
+          besideLeftDrawer && classes.gapLeft,
+          besideRightDrawer && classes.gapRight,
+        )}
+      >
+        <ContentCard
+          className={mergeClasses(
+            classes.card,
+            besideRail && classes.cardLeft,
+            besideRightDrawer && classes.cardRight,
+          )}
+        >
+          <BoardToaster />
+          <div
+            className={classes.content}
+            onDragOverCapture={onAudioDragOver}
+            onDropCapture={onAudioDrop}
+          >
+            {stateError && !state ? (
+              <div role="alert">
+                <span>{t('board.loadFailed')}</span>
+                <Button onClick={() => void refetch()}>{t('common.refresh')}</Button>
+              </div>
+            ) : !user ? (
+              <Spinner
+                className={classes.loading}
+                label={t('common.loading')}
+              />
+            ) : (
+              <>
+                {/* Over the scenes, not instead of them: unmounted, they would be shown again from scratch. */}
+                {!sceneId && (
+                  <Spinner
+                    className={classes.loading}
+                    label={t('common.loading')}
+                  />
+                )}
+                {editor && sceneId && (
+                  <div className={classes.sceneLayer}>
+                    <Board
+                      key={sceneId}
+                      editor={editor}
+                      sceneId={sceneId}
+                      role={user.permission}
+                      ringRgb={ringRgb}
+                      ping={sync.ping}
+                      pingColor={ownColor}
+                      onMount={(mounted) => {
+                        view.current = mounted;
+                        // Before the effect above gets to it: a first view fits what this user may see.
+                        applyBoardActor(editor, { userId: user.id, role, canDraw });
+                        editors.restoreViewport(sceneId);
+                        setMountedSceneId(sceneId);
+                      }}
+                      onDragOver={isAdmin ? tokenPlacement.onTokenDragOver : undefined}
+                      onDrop={isAdmin ? tokenPlacement.onTokenDrop : undefined}
+                    />
+                  </div>
+                )}
+              </>
+            )}
+            <NoteTabs className={classes.note} />
+            <CharacterTabs className={classes.note} />
+            <ConnectionBanner />
+          </div>
+        </ContentCard>
       </div>
       {!standalone && (
-        <>
+        <div className={classes.dock}>
           <SideDrawer
             side="right"
             board={board}
+            overlay={narrow}
           />
-          <DrawerPanelSidebar side="right" />
-        </>
+        </div>
       )}
     </>
   );

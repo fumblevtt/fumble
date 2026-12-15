@@ -41,8 +41,6 @@ type DrawerState = {
   width: number | null;
   rightWidth: number | null;
   setWidth: (side: DrawerSide, width: number | null) => void;
-  chatInputHeight: number | null;
-  setChatInputHeight: (height: number) => void;
   sectionHeights: Record<string, number>;
   setSectionHeights: (heights: Record<string, number>) => void;
   collapsedLibraries: string[];
@@ -140,8 +138,6 @@ export const useDrawerStore = create<DrawerState>()(
       width: null,
       rightWidth: null,
       setWidth: (side, width) => set(side === 'left' ? { width } : { rightWidth: width }),
-      chatInputHeight: null,
-      setChatInputHeight: (chatInputHeight) => set({ chatInputHeight }),
       sectionHeights: {},
       setSectionHeights: (heights) =>
         set((state) => ({ sectionHeights: { ...state.sectionHeights, ...heights } })),
@@ -165,7 +161,6 @@ export const useDrawerStore = create<DrawerState>()(
         rightOpen: state.rightOpen,
         width: state.width,
         rightWidth: state.rightWidth,
-        chatInputHeight: state.chatInputHeight,
         sectionHeights: state.sectionHeights,
         collapsedLibraries: state.collapsedLibraries,
       }),

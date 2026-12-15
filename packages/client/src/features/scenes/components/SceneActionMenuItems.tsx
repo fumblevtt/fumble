@@ -36,7 +36,7 @@ export function SceneActionMenuItems({
     mutationKey: mutationKeys.room(roomId).scenes.activate,
     mutationFn: async () => playerClient.rooms({ id: roomId }).scenes({ sceneId }).activate.post(),
     onSuccess: () => {
-      // All at once, so the tab bar shows it in one render: the locked tab only changes its title.
+      // All at once, so the switcher shows it in one render: the locked tab only changes its title.
       queryClient.setQueryData(
         roomQueryOptions(roomId).queryKey,
         (current) => current && { ...current, activeSceneId: sceneId },

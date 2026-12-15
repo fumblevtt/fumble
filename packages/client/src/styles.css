@@ -42,14 +42,6 @@
   --db-font-ui: var(--fontFamilyBase);
 }
 
-/* The properties panel fills the side column instead of growing with its content (not in the
-   compact layout, where it is a bottom sheet). */
-@container db-editor (min-width: 641px) {
-  .fumble-board .db-editor .db-properties {
-    height: 100%;
-  }
-}
-
 /* On phones, dialogs fill the screen. Confirmations (alert dialogs) stay small and centred. */
 @media (max-width: 600px) {
   .fui-DialogSurface[role='dialog'] {

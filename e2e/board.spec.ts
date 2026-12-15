@@ -4,6 +4,7 @@ import {
   type BoardWindow,
   expect,
   gamemaster,
+  openItems,
   openRoom as openBoard,
   type Page,
   player,
@@ -197,7 +198,7 @@ test('a fumble:// link opens a note', async ({ browser }) => {
   await gm.page.keyboard.down('Control');
   await gm.page.mouse.click(center.x, center.y);
   await gm.page.keyboard.up('Control');
-  await expect(gm.page.getByRole('tab', { name: /Lore/ })).toBeVisible();
+  await openItems(gm.page).expectOpen('Lore');
 });
 
 test('links to missing items show a message and open no tab', async ({ browser }) => {
@@ -212,7 +213,7 @@ test('links to missing items show a message and open no tab', async ({ browser }
       style: { fillStyle: 'solid', fillColor: '#ffec99' },
     }),
   );
-  const tabs = gm.page.getByRole('tab');
+  const { tabs } = openItems(gm.page);
   const tabCount = await tabs.count();
   const message = gm.page
     .locator('.fui-ToastTitle')

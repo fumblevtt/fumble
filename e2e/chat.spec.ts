@@ -6,6 +6,8 @@ import {
   openPanel,
   openRoom,
   type Page,
+  closePanel,
+  panelButton,
   player,
   test,
 } from './fixtures';
@@ -35,6 +37,25 @@ test('messages reach everyone in the room', async ({ browser }) => {
   await expect(messages(alice.page)).toContainText('Welcome to the table');
   await send(alice.page, 'Hello **there**');
   await expect(messages(gm.page).locator('strong', { hasText: 'there' })).toBeVisible();
+});
+
+test('a hidden chat counts new messages and shows them briefly', async ({ browser }) => {
+  const gm = await gamemaster(browser, 'Unread');
+  const alice = await player(browser, gm, 'Alice');
+  const button = panelButton(gm.page, 'Chat').first();
+  const toasts = gm.page.locator('.fui-Toast');
+  await openPanel(gm.page, 'Chat');
+  await closePanel(gm.page, 'Chat');
+
+  await send(alice.page, 'psst, over here');
+  await expect(button).toHaveAccessibleDescription('1 new');
+  await expect(toasts.filter({ hasText: 'psst, over here' })).toBeVisible();
+
+  await openPanel(gm.page, 'Chat');
+  await expect(button).toHaveAccessibleDescription('');
+  await send(alice.page, 'now you see me');
+  await expect(messages(gm.page)).toContainText('now you see me');
+  await expect(toasts.filter({ hasText: 'now you see me' })).toHaveCount(0);
 });
 
 test('rolls dice with /r and shows the result to everyone', async ({ browser }) => {
@@ -125,8 +146,7 @@ test('the gamemaster clears the chat for everyone', async ({ browser }) => {
   await expect(messages(gm.page)).toContainText('soon gone');
   await openPanel(gm.page, 'Chat');
   await chat(gm.page).getByRole('combobox', { name: 'Message' }).focus();
-  await chat(gm.page).getByRole('button', { name: 'More actions' }).click();
-  await gm.page.getByRole('menuitem', { name: 'Clear chat' }).click();
+  await chat(gm.page).getByRole('button', { name: 'Clear chat' }).click();
   await gm.page
     .getByRole('alertdialog')
     .getByRole('button', { name: /^Clear/ })

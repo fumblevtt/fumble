@@ -4,6 +4,7 @@ import {
   gamemaster,
   gamemasterOn,
   type Locator,
+  openItems,
   openPanel,
   type Page,
   player,
@@ -259,7 +260,7 @@ test.describe('a collapsed library', () => {
     await search(page).fill('');
     await expect(notes.row('Mill')).toBeHidden();
 
-    await page.getByRole('tab', { name: /Mill/ }).click({ button: 'right' });
+    await openItems(page).actions('Mill');
     await page.getByRole('menuitem', { name: 'Reveal in sidebar' }).click();
     await expect(notes.row('Mill')).toBeInViewport();
 
@@ -287,7 +288,7 @@ test.describe('a collapsed library', () => {
     await region(page, 'Players’ notes').getByRole('button', { name: /Alice/ }).click();
     await toggle(page, 'Players’ notes').click();
     await expect(row).toBeHidden();
-    await page.getByRole('tab', { name: /Diary/ }).click({ button: 'right' });
+    await openItems(page).actions('Diary');
     await page.getByRole('menuitem', { name: 'Reveal in sidebar' }).click();
     await expect(row).toBeInViewport();
   });

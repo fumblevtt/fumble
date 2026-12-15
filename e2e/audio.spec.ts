@@ -1,9 +1,11 @@
 import {
   api,
   apiJson,
+  closePanel,
   expect,
   explorer,
   gamemasterOn,
+  openItems,
   openPanel,
   type Page,
   player,
@@ -139,24 +141,27 @@ async function activeSceneOf(gm: Session) {
   return room.activeSceneId;
 }
 
-const sceneTab = (page: Page, sceneId: string) => page.locator(`[data-tab="scene:${sceneId}"]`);
-const audioIndicator = (page: Page, sceneId: string) =>
-  sceneTab(page, sceneId).getByRole('img', { name: 'Playing audio' });
+// A scene's tab, marked while any of its tracks plays.
+const sceneTab = (page: Page, name: string) => openItems(page).tab(name);
+const audioIndicator = (page: Page, name: string) =>
+  sceneTab(page, name).getByRole('img', { name: 'Playing audio' });
+const shownSceneName = async (page: Page) => (await openItems(page).current.innerText()).trim();
 
 test('the tab of a scene shows while any of its tracks plays', async ({ page }) => {
   const gm = await gamemasterOn(page, 'Audio');
   const rain = await uploadWav(gm, 'Rain.wav');
   const fire = await uploadWav(gm, 'Fire.wav');
   const scene = await activeSceneOf(gm);
-  await expect(sceneTab(page, scene)).toBeVisible();
-  await expect(audioIndicator(page, scene)).toHaveCount(0);
+  const name = await shownSceneName(page);
+  await expect(sceneTab(page, name)).toBeVisible();
+  await expect(audioIndicator(page, name)).toHaveCount(0);
 
   await setSceneAudio(gm, scene, [rain, fire]);
-  await expect(audioIndicator(page, scene)).toHaveCount(1);
+  await expect(audioIndicator(page, name)).toHaveCount(1);
   await setSceneAudio(gm, scene, [fire]);
-  await expect(audioIndicator(page, scene)).toBeVisible();
+  await expect(audioIndicator(page, name)).toBeVisible();
   await setSceneAudio(gm, scene, []);
-  await expect(audioIndicator(page, scene)).toHaveCount(0);
+  await expect(audioIndicator(page, name)).toHaveCount(0);
 });
 
 test('a track shared by two scenes shows only on the tab of the scene it plays in', async ({
@@ -166,6 +171,7 @@ test('a track shared by two scenes shows only on the tab of the scene it plays i
   const gm = await gamemasterOn(page, 'Audio');
   const rain = await uploadWav(gm, 'Rain.wav');
   const tavern = await activeSceneOf(gm);
+  const tavernName = await shownSceneName(page);
   const { id: crypt } = await apiJson<{ id: string }>(
     page,
     'POST',
@@ -176,22 +182,22 @@ test('a track shared by two scenes shows only on the tab of the scene it plays i
   await setSceneAudio(gm, crypt, [rain]);
 
   await page.goto(`/room/${gm.roomId}/scene/${crypt}`);
-  await expect(audioIndicator(page, crypt)).toBeVisible();
-  await expect(sceneTab(page, tavern)).toBeVisible();
-  await expect(audioIndicator(page, tavern)).toHaveCount(0);
+  await expect(audioIndicator(page, 'Crypt')).toBeVisible();
+  await expect(sceneTab(page, tavernName)).toBeVisible();
+  await expect(audioIndicator(page, tavernName)).toHaveCount(0);
 
-  await sceneTab(page, tavern).click();
-  await expect(audioIndicator(page, tavern)).toBeVisible();
-  await expect(audioIndicator(page, crypt)).toHaveCount(0);
+  await sceneTab(page, tavernName).click();
+  await expect(audioIndicator(page, tavernName)).toBeVisible();
+  await expect(audioIndicator(page, 'Crypt')).toHaveCount(0);
 
-  await sceneTab(page, crypt).click();
-  await expect(audioIndicator(page, tavern)).toHaveCount(0);
+  await sceneTab(page, 'Crypt').click();
+  await expect(audioIndicator(page, tavernName)).toHaveCount(0);
   const listener = await player(browser, gm, 'Pia');
-  await expect(audioIndicator(page, tavern)).toBeVisible();
-  await expect(audioIndicator(page, crypt)).toBeVisible();
+  await expect(audioIndicator(page, tavernName)).toBeVisible();
+  await expect(audioIndicator(page, 'Crypt')).toBeVisible();
   await listener.page.close();
-  await expect(audioIndicator(page, tavern)).toHaveCount(0);
-  await expect(audioIndicator(page, crypt)).toBeVisible();
+  await expect(audioIndicator(page, tavernName)).toHaveCount(0);
+  await expect(audioIndicator(page, 'Crypt')).toBeVisible();
 });
 
 test('stopping and starting a shared track in one scene leaves the other scene alone', async ({
@@ -201,6 +207,7 @@ test('stopping and starting a shared track in one scene leaves the other scene a
   const gm = await gamemasterOn(page, 'Audio');
   const rain = await uploadWav(gm, 'Rain.wav');
   const tavern = await activeSceneOf(gm);
+  const tavernName = await shownSceneName(page);
   const { id: crypt } = await apiJson<{ id: string }>(
     page,
     'POST',
@@ -211,8 +218,8 @@ test('stopping and starting a shared track in one scene leaves the other scene a
   await setSceneAudio(gm, crypt, [rain]);
   await player(browser, gm, 'Pia');
   await page.goto(`/room/${gm.roomId}/scene/${crypt}`);
-  await expect(audioIndicator(page, tavern)).toBeVisible();
-  await expect(audioIndicator(page, crypt)).toBeVisible();
+  await expect(audioIndicator(page, tavernName)).toBeVisible();
+  await expect(audioIndicator(page, 'Crypt')).toBeVisible();
 
   await openPanel(page, 'Scenes');
   const track = page.getByRole('listitem').filter({ hasText: 'Rain' });
@@ -222,15 +229,15 @@ test('stopping and starting a shared track in one scene leaves the other scene a
       .last()
       .click();
   await track.getByRole('button', { name: 'Stop for everyone' }).click();
-  await expect(audioIndicator(page, crypt)).toHaveCount(0);
-  await expect(audioIndicator(page, tavern)).toBeVisible();
+  await expect(audioIndicator(page, 'Crypt')).toHaveCount(0);
+  await expect(audioIndicator(page, tavernName)).toBeVisible();
 
-  await sceneTab(page, tavern).click();
+  await sceneTab(page, tavernName).click();
   await track.getByRole('button', { name: 'Stop for everyone' }).click();
-  await expect(audioIndicator(page, tavern)).toHaveCount(0);
+  await expect(audioIndicator(page, tavernName)).toHaveCount(0);
   await track.getByRole('button', { name: 'Play for everyone' }).click();
-  await expect(audioIndicator(page, tavern)).toBeVisible();
-  await expect(audioIndicator(page, crypt)).toHaveCount(0);
+  await expect(audioIndicator(page, tavernName)).toBeVisible();
+  await expect(audioIndicator(page, 'Crypt')).toHaveCount(0);
 });
 
 test('a long track name leaves room for its duration', async ({ page }) => {
@@ -289,4 +296,48 @@ test('the wheel turns a track up or down and seeks in it', async ({ page }) => {
   const ahead = await at();
   await page.mouse.wheel(0, 100);
   await expect.poll(at).toBeLessThan(ahead);
+});
+
+// Its name says when the browser still blocks sound, as a fresh headless page may.
+const audioButton = (page: Page) =>
+  page.getByRole('button', { name: /^(Room audio|Audio is blocked)/ });
+
+test('the audio player stays at hand under any panel and from the rail', async ({ page }) => {
+  const gm = await gamemasterOn(page, 'Audio');
+  await setSceneAudio(gm, await activeSceneOf(gm), [await uploadWav(gm, 'Rain.wav')]);
+  await page.reload();
+  await openPanel(page, 'Scenes');
+
+  const strip = page.getByRole('region', { name: 'Room audio' });
+  await expect(strip).toContainText('Rain');
+  await strip.getByRole('button', { name: 'Pause for everyone' }).click();
+  await expect(strip.getByRole('button', { name: 'Play for everyone' })).toBeVisible();
+  await strip.getByRole('button', { name: 'Stop for everyone' }).click();
+  await expect(strip).toHaveCount(0);
+
+  await closePanel(page, 'Scenes');
+  await audioButton(page).click();
+  const popover = page.getByRole('group', { name: 'Room audio' });
+  await expect(popover).toContainText('Nothing is playing.');
+  await popover.getByRole('button', { name: 'Mute' }).click();
+  await expect(popover.getByRole('button', { name: 'Unmute' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(popover.getByRole('slider', { name: 'Volume' })).toBeVisible();
+});
+
+test('a player sees that audio plays and sets their own volume, but cannot control it', async ({
+  page,
+  browser,
+}) => {
+  const gm = await gamemasterOn(page, 'Audio');
+  await setSceneAudio(gm, await activeSceneOf(gm), [await uploadWav(gm, 'Rain.wav')]);
+  const { page: listener } = await player(browser, gm, 'Pia');
+
+  await audioButton(listener).click();
+  const popover = listener.getByRole('group', { name: 'Room audio' });
+  await expect(popover).toContainText('1 track playing');
+  await expect(popover.getByRole('slider', { name: 'Volume' })).toBeVisible();
+  await expect(popover.getByRole('button', { name: /for everyone/ })).toHaveCount(0);
 });
