@@ -12,13 +12,7 @@ import {
 } from '@fumblevtt/shared';
 import { useResolvedTheme } from '@client/stores/theme';
 import { cropRegion } from './crop';
-import {
-  type AvatarNamedColor,
-  type AvatarProps,
-  tokens,
-  webDarkTheme,
-  webLightTheme,
-} from '@fluentui/react-components';
+import { type AvatarNamedColor, type AvatarProps, tokens } from '@fluentui/react-components';
 import { useCallback } from 'react';
 import { darkTheme, lightTheme } from '@client/lib/theme';
 
@@ -212,8 +206,8 @@ export function initialsOf(name: string): string {
 export async function createTokenImage(token: TokenAppearance, color: Rgb): Promise<TokenImage> {
   const avatar = token.image
     ? await fetch(token.image)
-      .then((response) => (response.ok ? response.blob() : Promise.reject(response)))
-      .then(decodeImage)
+        .then((response) => (response.ok ? response.blob() : Promise.reject(response)))
+        .then(decodeImage)
     : null;
 
   const canvas = document.createElement('canvas');
