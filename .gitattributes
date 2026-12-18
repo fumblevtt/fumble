@@ -1,0 +1,12 @@
+# LF regardless of core.autocrlf, so generated files and bun fmt never cause line-ending-only diffs.
+* text=auto eol=lf
+
+*.ogg binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
