@@ -44,7 +44,13 @@ export function createSceneDocument(id: string): DocumentSnapshot {
       for (const layer of BOARD_LAYERS) transaction.layers.create(layer);
       for (const layerId of initial) transaction.layers.delete(layerId);
     });
-    editor.grid.set({ type: 'square', size: GRID_SIZE, majorEvery: 5, visible: false });
+    editor.grid.set({
+      type: 'square',
+      size: GRID_SIZE,
+      majorEvery: 5,
+      visible: false,
+      placement: { aboveLayer: BoardLayer.Background },
+    });
     return { ...editor.document.serialize(), id: asDocumentId(id) };
   } finally {
     editor.dispose();

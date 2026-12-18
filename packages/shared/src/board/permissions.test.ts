@@ -91,13 +91,18 @@ function board() {
 }
 
 describe('scene documents', () => {
-  test('have the three fixed layers and a hidden 50 px grid', () => {
+  test('have the three fixed layers and a hidden 50 px grid over the background', () => {
     const editor = createEditor({ elements: boardElements, document: createSceneDocument('s1') });
     expect(editor.document.id).toBe('s1');
     expect(editor.layers.list().map((layer) => layer.id)).toEqual(
       BOARD_LAYERS.map((layer) => layer.id),
     );
-    expect(editor.grid.get()).toMatchObject({ type: 'square', size: 50, majorEvery: 5 });
+    expect(editor.grid.get()).toMatchObject({
+      type: 'square',
+      size: 50,
+      majorEvery: 5,
+      placement: { aboveLayer: BoardLayer.Background },
+    });
     expect(editor.grid.visible()).toBe(false);
   });
 });
