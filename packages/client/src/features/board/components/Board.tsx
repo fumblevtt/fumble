@@ -2,7 +2,7 @@ import { useDialog } from '@client/components/Dialog/DialogProvider';
 import { useRoomId } from '@client/components/Room/RoomContext';
 import { LANGUAGES } from '@client/lib/i18n';
 import { useThemeStore } from '@client/stores/theme';
-import { isRoomAdmin, parseElementLink, TOKEN_TYPE } from '@fumblevtt/shared';
+import { BoardLayer, isRoomAdmin, parseElementLink, TOKEN_TYPE } from '@fumblevtt/shared';
 import type { CanvasView } from '@drawback/canvas';
 import type { Rgb } from '@fumblevtt/shared';
 import { createUiRegistry, DefaultEditor } from '@drawback/ui';
@@ -72,7 +72,7 @@ export function Board({
   onDrop?: (event: React.DragEvent) => void;
 }) {
   const roomId = useRoomId();
-  const { i18n: translation } = useTranslation();
+  const { t, i18n: translation } = useTranslation();
   const theme = useThemeStore((state) => state.theme);
   const setTheme = useThemeStore((state) => state.setTheme);
   const [registry] = useState(createBoardRegistry);
@@ -157,6 +157,18 @@ export function Board({
         }}
         registry={registry}
         hidden={isRoomAdmin(role) ? [] : PLAYER_HIDDEN}
+        gridPlacements={[
+          { placement: 'background', label: t('board.grid.belowAll') },
+          {
+            placement: { aboveLayer: BoardLayer.Background },
+            label: t('board.grid.aboveBackground'),
+          },
+          {
+            placement: { aboveLayer: BoardLayer.GM },
+            label: t('board.grid.aboveGm'),
+          },
+          { placement: 'overlay', label: t('board.grid.aboveAll') },
+        ]}
         canvas={{ renderers, overlayRenderers: [pingRenderer] }}
         minimapRenderers={renderers}
         slots={{ topRight: <RenderTopRightUI roomId={roomId} /> }}
