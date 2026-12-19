@@ -6,7 +6,7 @@
       "name": "excali-vtt",
       "devDependencies": {
         "@playwright/test": "1.65.1",
-        "@types/bun": "^1.4.4",
+        "@types/bun": "^1.5.0",
         "typescript": "^7.0.2",
       },
     },
@@ -23,6 +23,11 @@
         "@codemirror/search": "^6.7.2",
         "@codemirror/state": "^6.7.6",
         "@codemirror/view": "^6.43.15",
+        "@drawback/canvas": "link:@drawback/canvas",
+        "@drawback/core": "link:@drawback/core",
+        "@drawback/fonts": "link:@drawback/fonts",
+        "@drawback/react": "link:@drawback/react",
+        "@drawback/ui": "link:@drawback/ui",
         "@elysiajs/eden": "^1.4.9",
         "@fluentui-contrib/react-resize-handle": "^0.8.4",
         "@fluentui/react-calendar-compat": "^0.4.8",
@@ -33,11 +38,6 @@
         "@fumblevtt/server": "workspace:^",
         "@fumblevtt/shared": "workspace:^",
         "@lezer/highlight": "^1.2.5",
-        "@drawback/canvas": "link:@drawback/canvas",
-        "@drawback/core": "link:@drawback/core",
-        "@drawback/fonts": "link:@drawback/fonts",
-        "@drawback/react": "link:@drawback/react",
-        "@drawback/ui": "link:@drawback/ui",
         "@tailwindcss/vite": "^4.3.5",
         "@tanstack/db": "^1.0.0-rc.1.5",
         "@tanstack/query-core": "^5.107.1",
@@ -63,7 +63,7 @@
       },
       "devDependencies": {
         "@tanstack/router-cli": "^1.168.0",
-        "@types/bun": "^1.4.4",
+        "@types/bun": "^1.5.0",
         "@types/node": "^26.6.6",
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",
@@ -89,11 +89,11 @@
       "version": "1.0.0",
       "dependencies": {
         "@codemirror/state": "^6.7.6",
+        "@drawback/core": "link:@drawback/core",
         "@elysiajs/jwt": "^1.4.2",
         "@elysiajs/server-timing": "^1.4.1",
         "@fumblevtt/sdk": "workspace:^",
         "@fumblevtt/shared": "workspace:^",
-        "@drawback/core": "link:@drawback/core",
         "@socket.io/bun-engine": "^0.1.2",
         "elysia": "^1.4.32",
         "fflate": "^0.8.3",
@@ -102,7 +102,7 @@
       },
       "devDependencies": {
         "@elysiajs/eden": "^1.4.9",
-        "@types/bun": "^1.4.4",
+        "@types/bun": "^1.5.0",
         "jose": "^6.2.17",
         "socket.io-client": "^4.8.4",
         "typescript": "^7.0.2",
@@ -112,12 +112,12 @@
       "name": "@fumblevtt/shared",
       "version": "1.0.0",
       "dependencies": {
-        "@fumblevtt/sdk": "workspace:^",
         "@drawback/core": "link:@drawback/core",
+        "@fumblevtt/sdk": "workspace:^",
         "valibot": "^1.0.0",
       },
       "devDependencies": {
-        "@types/bun": "^1.4.4",
+        "@types/bun": "^1.5.0",
       },
       "peerDependencies": {
         "typescript": "^5.9.3",
@@ -227,6 +227,16 @@
     "@codemirror/streamparser": ["@codemirror/streamparser@6.0.0", "", {}, "sha512-JTFPF6xrfjt0mnfGPgzcLiMwYmvIyNaoizp8BYzv8FE8KrT6GBGDZ190rtt+O7Wke3gG/MFHyiY9YGNeimof4w=="],
 
     "@codemirror/view": ["@codemirror/view@6.43.15", "", { "dependencies": { "@codemirror/state": "^6.7.0", "crelt": "^1.0.6", "style-mod": "^4.1.0", "w3c-keyname": "^2.2.4" } }, "sha512-HHsfpqFeHyXLs983pSRe38Xajs0vFWZQ2BuX0m7Ki8w3jZ5iD8cuR3lBz2/5/X53Dhf32SBHKh6rtSTB6tKeGw=="],
+
+    "@drawback/canvas": ["@drawback/canvas@link:@drawback/canvas", {}],
+
+    "@drawback/core": ["@drawback/core@link:@drawback/core", {}],
+
+    "@drawback/fonts": ["@drawback/fonts@link:@drawback/fonts", {}],
+
+    "@drawback/react": ["@drawback/react@link:@drawback/react", {}],
+
+    "@drawback/ui": ["@drawback/ui@link:@drawback/ui", {}],
 
     "@elysiajs/eden": ["@elysiajs/eden@1.4.9", "", { "peerDependencies": { "elysia": ">=1.4.19" } }, "sha512-3CKVD4ycVjB8nCNssfmhnUuq3SzSHkUES3v5PNCFr9LxIrx39/HVRAZ8z2sLxrFqzUs48dCBZaxoZzJ5UUVHDA=="],
 
@@ -452,16 +462,6 @@
 
     "@napi-rs/wasm-runtime": ["@napi-rs/wasm-runtime@1.2.6", "", { "dependencies": { "@tybys/wasm-util": "^0.10.3" }, "peerDependencies": { "@emnapi/core": "^1.7.1 || 2.0.0-beta.2", "@emnapi/runtime": "^1.7.1 || 2.0.0-beta.2" } }, "sha512-mRyDmEw9/fCDXCGfL1sbgIw/GUK0PVxRW4YwgPN61F3LQ+fSyoBFarJVzgGyhF6kRzEQZ0FejDqm4WLXSeqQmw=="],
 
-    "@drawback/canvas": ["@drawback/canvas@link:@drawback/canvas", {}],
-
-    "@drawback/core": ["@drawback/core@link:@drawback/core", {}],
-
-    "@drawback/fonts": ["@drawback/fonts@link:@drawback/fonts", {}],
-
-    "@drawback/react": ["@drawback/react@link:@drawback/react", {}],
-
-    "@drawback/ui": ["@drawback/ui@link:@drawback/ui", {}],
-
     "@oxc-project/types": ["@oxc-project/types@0.156.0", "", {}, "sha512-1Duyg48TdJNdyhEB8Xn1L36bT9Pv6GUtlKjHxOys8xkaF/rQq3XJE+bAurSK/AgIz5mGFsb77cn9Pb20+WCScw=="],
 
     "@playwright/test": ["@playwright/test@1.65.1", "", { "dependencies": { "playwright": "1.65.1" }, "bin": { "playwright": "cli.js" } }, "sha512-y+NCIRm2LvY4slUVWvGh1nujJ8RF/hEisIsq2mtUPgdQC4L701bq5hZGMhrpeXjACvwvO9tj5dJqhvM6TP9lbw=="],
@@ -616,7 +616,7 @@
 
     "@tybys/wasm-util": ["@tybys/wasm-util@0.10.4", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-W3c4gRigFS0T/Ma4qIYF3GDAc5AQdHb1yL5znJT1Zv1YaD9Kitx656wBjvr19qbiosmZT8lWDM5BEMynUqX65A=="],
 
-    "@types/bun": ["@types/bun@1.4.4", "", { "dependencies": { "bun-types": "1.4.4" } }, "sha512-9wkRDXUXK124pEnAutE6n/l18j+i9GC5IAHK8TmX/2nlySETmky0OU6yL5U8pW1AoKh++AN9auDCr647BfurjQ=="],
+    "@types/bun": ["@types/bun@1.5.0", "", { "dependencies": { "bun-types": "1.5.0" } }, "sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ=="],
 
     "@types/cors": ["@types/cors@2.8.19", "", { "dependencies": { "@types/node": "*" } }, "sha512-mFNylyeyqN93lfe/9CSxOGREz8cpzAhH+E93xJ4xWQf62V8sQ/24reV2nyzUWM6H6Xji+GGHpkbLe7pVoUEskg=="],
 
@@ -686,7 +686,7 @@
 
     "browserslist": ["browserslist@4.29.3", "", { "dependencies": { "baseline-browser-mapping": "^2.11.26", "caniuse-lite": "^1.0.30001813", "electron-to-chromium": "^1.5.439", "node-releases": "^2.0.57", "update-browserslist-db": "^1.3.3" }, "bin": { "browserslist": "cli.js" } }, "sha512-1R4kiYKXGViqEN0CnoDrXc1StD9niAwu+j2dukWzrD4bJgsD4lDmEp0CRbc6E/vYJIfTHwPmwyaKtVSudICdPA=="],
 
-    "bun-types": ["bun-types@1.4.4", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-yjrJh5oGX7mMPKGd19YXyIjmEuj4G4zNC30bs7PM9Az7NQ3ndF3j6hbeRdvJTRQEhJ/FYQwW0a2moweEi2hMxQ=="],
+    "bun-types": ["bun-types@1.5.0", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-HRxf3tNMrtEtkN0nxmBQYyMGxXufB67mFDxuDqxjvBsPsl7w1sdegPZbB7m8I57YhK+wMCNQt3yaKI4NFATr6w=="],
 
     "cac": ["cac@7.1.0", "", {}, "sha512-LMDU/U2yA4IPIY8KT0NsNPWEYZvAMkbgyspxJ6btJaYV+WMDOHAZCmB0lsTObiHaRS1V/ztKAl7+TSkTqXyeoA=="],
 

@@ -28,11 +28,11 @@
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
-    "@types/bun": "^1.4.4",
+    "@types/bun": "^1.5.0",
     "typescript": "^7.0.2"
   },
   "overrides": {
     "@fluentui/react-motion": "9.16.5"
   },
-  "packageManager": "bun@1.4.4"
+  "packageManager": "bun@1.5.0"
 }

@@ -10,7 +10,7 @@
 # Configure it with the same environment variables as development (PUBLIC_URL, ADMIN_EMAIL, …).
 # The database, uploads and generated token secrets live in /data.
 
-ARG BUN_VERSION=1.4.5
+ARG BUN_VERSION=1.5
 
 FROM oven/bun:${BUN_VERSION} AS build
 WORKDIR /src
