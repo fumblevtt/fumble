@@ -199,6 +199,6 @@ describe('undo and redo', () => {
       },
       async () => failing,
     ]);
-    expect(failing()).rejects.toThrow('changed meanwhile');
+    await expect(failing()).rejects.toThrow('changed meanwhile');
   });
 });

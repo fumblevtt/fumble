@@ -140,7 +140,7 @@ describe('moving, renaming and copying', () => {
     expect(() => tree.move('key', { path: '/Lore', parentPath: '/Lore/Old' })).toThrow(
       BadRequestError,
     );
-    expect(tree.copy('key', { path: '/Lore', parentPath: '/Lore/Old' })).rejects.toThrow(
+    await expect(tree.copy('key', { path: '/Lore', parentPath: '/Lore/Old' })).rejects.toThrow(
       BadRequestError,
     );
   });

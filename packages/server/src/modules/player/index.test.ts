@@ -439,7 +439,7 @@ describe('UserService', () => {
     });
 
     test('should throw error if no Gamemaster', async () => {
-      expect(
+      await expect(
         PlayerService.updateUsers({
           roomId: testRoomId,
           users: [
