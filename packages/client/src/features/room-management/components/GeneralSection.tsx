@@ -29,7 +29,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BANNER_ASPECT, BANNER_MIN_WIDTH, type RoomImage, toBannerFile } from './roomImage';
 import { NextSessionField } from './NextSessionField';
-import { COMPACT_QUERY } from './RoomManagement.styles';
+import { STACKED_QUERY } from './RoomManagement.styles';
 import { SectionLayout } from './SectionLayout';
 import { useSectionSave } from './sections';
 
@@ -103,7 +103,7 @@ export function GeneralSection({
 }) {
   const { t } = useTranslation();
   const classes = useStyles();
-  const orientation = useMediaQuery(COMPACT_QUERY) ? 'vertical' : 'horizontal';
+  const orientation = useMediaQuery(STACKED_QUERY) ? 'vertical' : 'horizontal';
   const [name, setName] = useState(room.name);
   const [description, setDescription] = useState(room.description ?? '');
   // undefined: unchanged; null: removed.

@@ -71,7 +71,7 @@ export function LobbySidebar({
               disabled={counts[option] === 0}
               onClick={() => onFilterChange(option)}
             >
-              <span className={classes.filterLabel}>{t(FILTER_LABELS[option])}</span>
+              <span>{t(FILTER_LABELS[option])}</span>
               <span className={classes.filterCount}>{counts[option]}</span>
             </button>
           ))}

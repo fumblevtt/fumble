@@ -87,6 +87,7 @@ export const useRoomListStyles = makeStyles({
       display: 'none',
     },
   },
+  when: { whiteSpace: 'normal' },
   soon: {
     color: tokens.colorBrandForeground1,
     fontWeight: tokens.fontWeightSemibold,

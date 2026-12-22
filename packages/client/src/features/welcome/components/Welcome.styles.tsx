@@ -65,6 +65,7 @@ export const useWelcomeStyles = makeStyles({
     gap: '16px',
     paddingTop: '16px',
     paddingBottom: '16px',
+    [MOBILE]: { ...width[MOBILE], gap: '8px' },
   },
   brand: {
     display: 'flex',
@@ -81,6 +82,7 @@ export const useWelcomeStyles = makeStyles({
     color: palette.text,
     fontWeight: tokens.fontWeightSemibold,
     padding: '0 18px',
+    [MOBILE]: { padding: '0 12px' },
     ':hover': { backgroundColor: palette.surface },
   },
 
@@ -92,7 +94,7 @@ export const useWelcomeStyles = makeStyles({
     gap: '48px',
     paddingTop: '48px',
     paddingBottom: '72px',
-    [MOBILE]: { paddingTop: '24px', paddingBottom: '48px', gap: '40px' },
+    [MOBILE]: { ...width[MOBILE], paddingTop: '24px', paddingBottom: '48px', gap: '40px' },
   },
   heroText: { flex: '1.2 1 460px', minWidth: 0 },
   headline: {
@@ -201,7 +203,7 @@ export const useWelcomeStyles = makeStyles({
     gap: '40px',
     paddingTop: '72px',
     paddingBottom: '72px',
-    [MOBILE]: { paddingTop: '48px', paddingBottom: '48px', gap: '24px' },
+    [MOBILE]: { ...width[MOBILE], paddingTop: '48px', paddingBottom: '48px', gap: '24px' },
   },
   stepPlayInner: { paddingBottom: 0, [MOBILE]: { paddingBottom: 0 } },
   roll: {

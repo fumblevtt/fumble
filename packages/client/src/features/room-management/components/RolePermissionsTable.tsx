@@ -28,7 +28,7 @@ import {
 import { ArrowReset20Regular } from '@fluentui/react-icons';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { COMPACT_QUERY } from './RoomManagement.styles';
+import { STACKED_QUERY } from './RoomManagement.styles';
 import { SectionLayout } from './SectionLayout';
 import { useSectionSave } from './sections';
 
@@ -157,7 +157,7 @@ export function RolePermissionsTable({
 }) {
   const { t } = useTranslation();
   const classes = useStyles();
-  const compact = useMediaQuery(COMPACT_QUERY);
+  const compact = useMediaQuery(STACKED_QUERY);
   const { data: saved = ROLE_PERMISSION_DEFAULTS } = useRolePermissions(roomId, scope);
   const setPermissions = useSetRolePermissions(roomId, scope);
   const [draft, setDraft] = useState<Draft>({});

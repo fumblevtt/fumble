@@ -92,6 +92,7 @@ function RoomRow({
       <span
         className={mergeClasses(
           classes.cell,
+          classes.when,
           nextGame !== null && nextGame.daysAway <= SOON_DAYS && classes.soon,
           !nextGame && classes.empty,
         )}

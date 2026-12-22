@@ -112,6 +112,7 @@ export const useRoomLobbyStyles = makeStyles({
     gap: tokens.spacingVerticalXXS,
     [MOBILE]: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       flexGrow: 1,
       minWidth: 0,
     },
@@ -143,17 +144,11 @@ export const useRoomLobbyStyles = makeStyles({
     },
     ...createFocusOutlineStyle(),
     [MOBILE]: {
-      flex: '1 1 0',
-      minWidth: 0,
+      flex: '1 1 auto',
       justifyContent: 'center',
       gap: tokens.spacingHorizontalXS,
       padding: `0 ${tokens.spacingHorizontalS}`,
     },
-  },
-  filterLabel: {
-    minWidth: 0,
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
   },
   headerActions: {
     display: 'flex',

@@ -11,7 +11,7 @@ import {
   registerAccount,
   test,
 } from './fixtures';
-import { DEVICES, expectCleanLayout } from './layout';
+import { SCREENS, expectCleanLayout } from './layout';
 
 // Every page, dialog, menu, tooltip and toast outside the room, checked for layout glitches
 // (`expectCleanLayout`) and saved to e2e/screenshots/<device>/ for review. The screenshots are not
@@ -128,7 +128,7 @@ async function showTooltip(page: Page, target: Locator, text: string) {
   await expect(page.getByRole('tooltip').filter({ hasText: text })).toBeVisible();
 }
 
-for (const [device, viewport] of DEVICES) {
+for (const [device, viewport] of SCREENS) {
   test.describe(`screens on ${device}`, () => {
     test.use({ viewport, timezoneId: 'UTC', locale: 'en-US' });
     test.beforeEach(async ({ page }) => {

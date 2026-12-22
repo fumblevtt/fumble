@@ -1,7 +1,10 @@
 import { makeStyles, tokens } from '@fluentui/react-components';
 
-export const COMPACT_QUERY = '(max-width: 600px)';
-const COMPACT = `@media ${COMPACT_QUERY}`;
+const COMPACT = '@media (max-width: 600px)';
+/** Too narrow for two columns beside the navigation: each section stacks its content. */
+export const STACKED_QUERY = '(max-width: 900px)';
+const STACKED = `@media ${STACKED_QUERY}`;
+const STACKED_BESIDE_NAV = '@media (min-width: 601px) and (max-width: 900px)';
 
 export const useRoomManagementStyles = makeStyles({
   // One size for every section, so switching sections never moves the dialog.
@@ -15,7 +18,7 @@ export const useRoomManagementStyles = makeStyles({
   shell: {
     position: 'relative',
     display: 'grid',
-    gridTemplateColumns: '220px minmax(0, 1fr)',
+    gridTemplateColumns: '248px minmax(0, 1fr)',
     height: '100%',
     [COMPACT]: {
       gridTemplateColumns: 'minmax(0, 1fr)',
@@ -67,9 +70,8 @@ export const useRoomManagementStyles = makeStyles({
     gap: tokens.spacingVerticalXXS,
     // Side by side on phones, each section a column with its icon over its name.
     [COMPACT]: {
-      display: 'grid',
-      gridAutoFlow: 'column',
-      gridAutoColumns: 'minmax(0, 1fr)',
+      flexDirection: 'row',
+      flexWrap: 'wrap',
     },
   },
   navItem: {
@@ -90,6 +92,7 @@ export const useRoomManagementStyles = makeStyles({
     ':focus-visible': { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: '-2px' },
     [COMPACT]: {
       position: 'relative',
+      flex: '1 1 auto',
       flexDirection: 'column',
       justifyContent: 'center',
       gap: tokens.spacingVerticalXXS,
@@ -109,7 +112,7 @@ export const useRoomManagementStyles = makeStyles({
   navLabel: {
     flex: 1,
     whiteSpace: 'nowrap',
-    [COMPACT]: { flex: 'none', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' },
+    [COMPACT]: { flex: 'none' },
   },
   navDot: {
     [COMPACT]: {
@@ -176,6 +179,7 @@ export const useRoomManagementStyles = makeStyles({
     gap: tokens.spacingHorizontalM,
     padding: `${tokens.spacingVerticalXL} 72px ${tokens.spacingVerticalM} ${tokens.spacingHorizontalXXL}`,
     [COMPACT]: { padding: `${tokens.spacingVerticalM} 0` },
+    [STACKED_BESIDE_NAV]: { paddingRight: tokens.spacingHorizontalXXL },
   },
   sectionText: {
     display: 'flex',
@@ -183,6 +187,8 @@ export const useRoomManagementStyles = makeStyles({
     gap: tokens.spacingVerticalXXS,
     flex: '1 1 240px',
     minWidth: 0,
+    // Clear of the close button, which the actions below may pass.
+    [STACKED_BESIDE_NAV]: { flexBasis: '100%', paddingRight: '48px' },
   },
   sectionTitle: { margin: 0 },
   sectionSubtitle: { color: tokens.colorNeutralForeground3 },
@@ -212,7 +218,7 @@ export const useRoomManagementStyles = makeStyles({
     display: 'grid',
     gridTemplateColumns: '260px minmax(0, 1fr)',
     borderTop: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
-    [COMPACT]: {
+    [STACKED]: {
       gridTemplateColumns: 'minmax(0, 1fr)',
       gridTemplateRows: 'auto auto',
       overflowY: 'auto',
@@ -225,9 +231,9 @@ export const useRoomManagementStyles = makeStyles({
     padding: tokens.spacingHorizontalS,
     overflowY: 'auto',
     borderRight: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
-    [COMPACT]: {
+    [COMPACT]: { padding: `${tokens.spacingVerticalS} 0` },
+    [STACKED]: {
       overflowY: 'visible',
-      padding: `${tokens.spacingVerticalS} 0`,
       borderRight: 'none',
       borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
     },
@@ -286,7 +292,8 @@ export const useRoomManagementStyles = makeStyles({
     minWidth: 0,
     // It scrolls instead: shrunk, a message bar's text would spill out of it.
     '& > *': { flexShrink: 0 },
-    [COMPACT]: { overflowY: 'visible', padding: `${tokens.spacingVerticalL} 0` },
+    [COMPACT]: { padding: `${tokens.spacingVerticalL} 0` },
+    [STACKED]: { overflowY: 'visible' },
   },
   detailHeader: {
     display: 'flex',

@@ -64,6 +64,8 @@ const useStyles = makeStyles({
     // Flat on the app's background, like the rail.
     background: `${tokens.colorNeutralBackground2} !important`,
   },
+  // Out of the tab order and the accessibility tree; its content keeps its state.
+  drawerClosed: { visibility: 'hidden' },
   // Sets the drawer apart from the rail it shares the background with.
   drawerBesideRail: { borderLeft: `1px solid ${tokens.colorNeutralStroke3}` },
 
@@ -218,6 +220,7 @@ export function ResizableDrawer({
             classes.drawer,
             side === 'left' && width > 0 && classes.drawerBesideRail,
             overlay && classes.drawerOverlay,
+            width === 0 && classes.drawerClosed,
           )}
           onMouseDown={(e) => {
             // Prevented mousedown stops Firefox's native drag, but fields need it to focus and textareas to resize, and text to be selected.

@@ -33,6 +33,7 @@ async function send(page: Page, text: string) {
 test('messages reach everyone in the room', async ({ browser }) => {
   const gm = await gamemaster(browser, 'Chat');
   const alice = await player(browser, gm, 'Alice');
+  await openPanel(alice.page, 'Chat');
   await send(gm.page, 'Welcome to the table');
   await expect(messages(alice.page)).toContainText('Welcome to the table');
   await send(alice.page, 'Hello **there**');
@@ -61,6 +62,7 @@ test('a hidden chat counts new messages and shows them briefly', async ({ browse
 test('rolls dice with /r and shows the result to everyone', async ({ browser }) => {
   const gm = await gamemaster(browser, 'Dice');
   const alice = await player(browser, gm, 'Alice');
+  await openPanel(gm.page, 'Chat');
   await send(alice.page, '/r 1d2+1000');
   await expect(messages(alice.page)).toContainText(/100[12]/);
   await expect(messages(gm.page)).toContainText('1d2');
@@ -71,6 +73,8 @@ test('whispers reach only the named players', async ({ browser }) => {
   const gm = await gamemaster(browser, 'Whisper');
   const alice = await player(browser, gm, 'Alice');
   const bob = await player(browser, gm, 'Bob');
+  await openPanel(alice.page, 'Chat');
+  await openPanel(bob.page, 'Chat');
   await send(gm.page, '/w [Alice] the door is trapped');
   await expect(messages(alice.page)).toContainText('the door is trapped');
   await send(gm.page, 'everyone sees this');
@@ -81,6 +85,7 @@ test('whispers reach only the named players', async ({ browser }) => {
 test('/me says what the sender does', async ({ browser }) => {
   const gm = await gamemaster(browser, 'Emote');
   const alice = await player(browser, gm, 'Alice');
+  await openPanel(gm.page, 'Chat');
   await send(alice.page, '/me opens the door');
   const emote = message(gm.page, 'opens the door').getByRole('article');
   await expect(emote).toHaveText(/^Alice\s*opens the door\s*$/);
@@ -94,6 +99,7 @@ test("clicking a sender's name whispers to them", async ({ browser }) => {
   const gm = await gamemaster(browser, 'Card');
   const alice = await player(browser, gm, 'Alice');
   const bob = await player(browser, gm, 'Bob');
+  await openPanel(bob.page, 'Chat');
   await send(gm.page, 'who opened the door?');
   await openPanel(alice.page, 'Chat');
   await message(alice.page, 'who opened the door?')
@@ -114,6 +120,7 @@ test("clicking a sender's name whispers to them", async ({ browser }) => {
 test('edits and deletes your own message', async ({ browser }) => {
   const gm = await gamemaster(browser, 'Edit');
   const alice = await player(browser, gm, 'Alice');
+  await openPanel(gm.page, 'Chat');
   await send(alice.page, 'typo heer');
   await expect(messages(gm.page)).toContainText('typo heer');
 
@@ -142,9 +149,9 @@ test('edits and deletes your own message', async ({ browser }) => {
 test('the gamemaster clears the chat for everyone', async ({ browser }) => {
   const gm = await gamemaster(browser, 'Clear');
   const alice = await player(browser, gm, 'Alice');
+  await openPanel(gm.page, 'Chat');
   await send(alice.page, 'soon gone');
   await expect(messages(gm.page)).toContainText('soon gone');
-  await openPanel(gm.page, 'Chat');
   await chat(gm.page).getByRole('combobox', { name: 'Message' }).focus();
   await chat(gm.page).getByRole('button', { name: 'Clear chat' }).click();
   await gm.page
@@ -163,6 +170,7 @@ test('the dice panel rolls a built formula into the chat', async ({ browser }) =
   await formula.fill('1d2 + 1000');
   await page.getByRole('textbox', { name: 'Name' }).fill('Initiative');
   await page.getByRole('button', { name: 'Roll', exact: true }).click();
+  await openPanel(page, 'Chat');
   await expect(messages(page)).toContainText('Initiative');
   await expect(messages(page)).toContainText(/100[12]/);
 });
@@ -192,6 +200,7 @@ test('the dice panel remembers recent rolls per room', async ({ browser }) => {
 test('messages cannot run scripts or load images', async ({ browser }) => {
   const gm = await gamemaster(browser, 'Safe');
   const alice = await player(browser, gm, 'Alice');
+  await openPanel(gm.page, 'Chat');
   await send(
     alice.page,
     '<img src=x onerror="window.__pwned = true"> [link](javascript:window.__pwned=true) # Loud',

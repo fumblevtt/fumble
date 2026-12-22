@@ -1,13 +1,50 @@
 import { type Locator, type Page, expect } from './fixtures';
 
-export const DESKTOP = { width: 1400, height: 900 };
+export const DESKTOP = { width: 1440, height: 900 };
 export const TABLET = { width: 768, height: 1024 };
-export const MOBILE = { width: 390, height: 844 };
+export const MOBILE = { width: 375, height: 812 };
 export const DEVICES = [
   ['desktop', DESKTOP],
   ['tablet', TABLET],
   ['mobile', MOBILE],
 ] as const;
+
+/** Every viewport AGENTS.md asks UI work to be checked at. */
+export const SCREENS = [
+  ...DEVICES,
+  ['laptop', { width: 1280, height: 720 }],
+  ['full-hd', { width: 1920, height: 1080 }],
+  ['wide', { width: 2560, height: 1440 }],
+] as const;
+
+/** Both sides of every breakpoint, and widths between them. */
+export const WIDTHS = [
+  320, 375, 480, 600, 601, 640, 641, 700, 722, 723, 768, 900, 901, 1000, 1100, 1101, 1280,
+] as const;
+
+/** Labels of buttons and tabs in `scope` that wrap or are cut off. */
+export async function expectLabelsOnOneLine(scope: Locator) {
+  const broken = await scope.locator('button, [role=tab]').evaluateAll((controls) =>
+    controls.flatMap((control) => {
+      if (!control.checkVisibility({ visibilityProperty: true })) return [];
+      const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
+      const problems: string[] = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.textContent?.trim();
+        const parent = node.parentElement;
+        if (!text || !parent) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const lines = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
+        if (lines.size > 1) problems.push(`"${text}" wraps`);
+        if (parent.clientWidth > 0 && parent.scrollWidth > parent.clientWidth + 1)
+          problems.push(`"${text}" is cut off`);
+      }
+      return problems;
+    }),
+  );
+  expect(broken, 'labels that do not fit').toEqual([]);
+}
 
 export async function expectNoHorizontalOverflow(page: Page) {
   const overflow = await page.evaluate(() => {

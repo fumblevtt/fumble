@@ -189,7 +189,7 @@ const useStyles = makeStyles({
     overflowY: 'auto',
     '& > [role="separator"]': { visibility: 'hidden' },
     '& > div:has(> section:not([data-collapsed])) ~ [role="separator"]:has(~ div > section:not([data-collapsed]))':
-      { visibility: 'visible' },
+      { visibility: 'inherit' },
   },
   pane: {
     display: 'flex',

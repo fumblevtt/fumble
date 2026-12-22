@@ -34,6 +34,7 @@ import { RollRules } from './RollRules';
 import { TOUCH, TOUCH_TARGET } from './touch';
 
 const GAP = '6px';
+const MAX_MODIFIER_CHARS = 8;
 
 const useStyles = makeStyles({
   form: {
@@ -161,11 +162,13 @@ const useStyles = makeStyles({
   },
   row: {
     display: 'grid',
-    gridTemplateColumns: '68px minmax(0, 1fr)',
+    gridTemplateColumns: 'minmax(68px, min-content) minmax(0, 1fr)',
     gap: GAP,
     [TOUCH]: {
       gridTemplateColumns: 'minmax(0, 1fr)',
-      '@container (min-width: 220px)': { gridTemplateColumns: '132px minmax(0, 1fr)' },
+      '@container (min-width: 220px)': {
+        gridTemplateColumns: 'minmax(132px, min-content) minmax(0, 1fr)',
+      },
     },
   },
   nameRow: { display: 'flex', gap: GAP },
@@ -207,12 +210,12 @@ const useStyles = makeStyles({
   },
   modifier: {
     display: 'grid',
-    gridTemplateColumns: '20px minmax(0, 1fr) 20px',
+    gridTemplateColumns: '20px minmax(min-content, 1fr) 20px',
     height: '32px',
     borderRadius: tokens.borderRadiusMedium,
     backgroundColor: tokens.colorNeutralBackground3,
     [TOUCH]: {
-      gridTemplateColumns: `${TOUCH_TARGET} minmax(0, 1fr) ${TOUCH_TARGET}`,
+      gridTemplateColumns: `${TOUCH_TARGET} minmax(min-content, 1fr) ${TOUCH_TARGET}`,
       height: TOUCH_TARGET,
     },
   },
@@ -449,6 +452,9 @@ export function RollForm({
             aria-label={t('dice.modifier')}
             inputMode="numeric"
             size={4}
+            style={{
+              minWidth: `${Math.min(signed(modifier).length + 1, MAX_MODIFIER_CHARS)}ch`,
+            }}
             disabled={!pool}
             value={modifierDraft ?? signed(modifier)}
             onFocus={(event) => event.currentTarget.select()}
