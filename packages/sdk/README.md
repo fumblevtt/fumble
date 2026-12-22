@@ -66,7 +66,8 @@ export default defineSheetModule<Data>({
 - `Sheet` changes data with `onChange(current => next)` and rolls with
   `roll({ formula, label, data })`. The server rolls the dice; `data` is passed along to the chat
   untouched, e.g. a target number. If a roll fails, the host shows the error and the promise
-  rejects, so code after `await roll(…)` only runs for rolls that happened.- Formulas add and subtract dice and constants: `2d6 + 1d4 - 1`. A dice term can reroll
+  rejects, so code after `await roll(…)` only runs for rolls that happened.
+- Formulas add and subtract dice and constants: `2d6 + 1d4 - 1`. A dice term can reroll
   low results once (`2d6r2`, results up to 2), explode on its maximum (`3d6!`), and keep or drop its
   highest or lowest dice (`4d6kh3`, `2d20kl1`, `4d6dl1`, `3d6dh1`), in that order: `5d10r1!kh2`.
   Every count defaults to 1. The roll's `dice` holds every die rolled, rerolled and exploded ones
@@ -83,15 +84,37 @@ export default defineSheetModule<Data>({
 - `localize(key, { name })`, or `useLocalize()` inside the module's components, looks the key up in
   the language file for the user's language, falling back to English, then to the key.
 
+## Building blocks
+
+Optional, unstyled and independent of any game system. What a module does not import is left out of
+its bundle.
+
+| Export                                             | What it is                                                                                       |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `SectionProps<Data>`                               | `data`, `onChange` and `readOnly`, for a component showing one part of the sheet                 |
+| `TextInput`, `TextArea`, `NumberInput`, `CheckBox` | Fields with `value`, `onChange(value)`, `disabled`, `label` (accessible name) and `className`    |
+| `RollButton`, `DiceIcon`                           | A dice button named by its `label`; repeat the icon's credit from [NOTICE.md](NOTICE.md)         |
+| `ModalDialog`                                      | A native modal dialog, open while rendered; give it `onClose` and `aria-labelledby`              |
+| `patchAt(rows, index, patch)`                      | The rows with one of them changed, for `onChange`                                                |
+| `signed(2)`, `formulaConstant(2)`                  | `+2` for display, and a constant to append to a roll formula (nothing for 0)                     |
+| `wholeNumber(text, min, max)`, `clamp`, `isRecord` | Typed text as a whole number in a range, a number in a range, and a guard for plain JSON objects |
+
 ## Building
 
 React is not bundled: the app hands its own React to modules through an import map. Build with
 React external, e.g.
 
 ```sh
-bun build src/index.tsx --outdir dist --format esm --minify \
-  --external react --external react/jsx-runtime --external react/jsx-dev-runtime
+bun build src/index.tsx --outdir dist --format esm --production \
+  --external react --external react/jsx-runtime
 ```
+
+`--production` matters: without it, Bun compiles JSX for React's development runtime, which a
+production server does not have.
+
+With TypeBox, write `import * as Type from '@sinclair/typebox'` and
+`import * as Value from '@sinclair/typebox/value'`. The bundler can then leave out what you do not
+use, about 35 kB; the `Type` and `Value` objects always come whole.
 
 The app sets `data-theme="light"` or `data-theme="dark"` on `<html>`. Style a dark variant with
 `:root[data-theme='dark'] .my-sheet { … }`; otherwise the sheet keeps its own colors.

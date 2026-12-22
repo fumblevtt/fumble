@@ -1,5 +1,6 @@
 import { createContext, createElement, use, type ComponentType, type ReactNode } from 'react';
 import type { Roll, RollRequest } from './chat';
+import { isRecord } from './values';
 
 export type Localize = (key: string, data?: Record<string, string | number>) => string;
 
@@ -13,6 +14,9 @@ export type SheetProps<T> = {
   readOnly: boolean;
   localize: Localize;
 };
+
+/** What a part of the sheet needs to show and change the character. */
+export type SectionProps<T> = Pick<SheetProps<T>, 'data' | 'onChange' | 'readOnly'>;
 
 export type ChatRollProps<T = unknown> = {
   roll: Roll;
@@ -44,12 +48,9 @@ export type SheetModuleDefinition<T> = {
 
 export type CharacterFile = { module: string; data: unknown };
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 /** The module that exported this file; null for another tool's file. */
 export const characterFileModule = (content: unknown): string | null =>
-  isObject(content) && typeof content.module === 'string' ? content.module : null;
+  isRecord(content) && typeof content.module === 'string' ? content.module : null;
 
 export type SheetModule = {
   parse: (raw: unknown) => unknown;
@@ -93,7 +94,7 @@ export function defineSheetModule<T>(definition: SheetModuleDefinition<T>): Shee
     Sheet,
     exportCharacter: (module, raw) => ({ module, data: definition.parse(raw) }),
     importCharacter: (content) =>
-      characterFileModule(content) !== null && isObject(content)
+      characterFileModule(content) !== null && isRecord(content)
         ? definition.parse(content.data)
         : (definition.importCharacter?.(content) ?? null),
     ...(ChatRoll

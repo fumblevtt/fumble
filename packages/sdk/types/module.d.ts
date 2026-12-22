@@ -10,6 +10,8 @@ export type SheetProps<T> = {
   readOnly: boolean;
   localize: Localize;
 };
+/** What a part of the sheet needs to show and change the character. */
+export type SectionProps<T> = Pick<SheetProps<T>, 'data' | 'onChange' | 'readOnly'>;
 export type ChatRollProps<T = unknown> = {
   roll: Roll;
   localize: Localize;

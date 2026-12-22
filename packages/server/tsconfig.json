@@ -1,6 +1,8 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    // The SDK's source needs the DOM, which server code must not see; use its declarations.
+    "customConditions": [],
     "lib": ["ESNext"],
     "types": ["bun"]
   },

@@ -11,9 +11,12 @@
   "license": "MIT",
   "files": [
     "dist",
+    "types",
+    "NOTICE.md",
     "README.md"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "source": "./src/index.ts",
@@ -23,7 +26,7 @@
   },
   "scripts": {
     "test": "bun test",
-    "build": "rm -rf dist && bun build src/index.ts --outdir dist --format esm --external react && tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && bun build src/index.ts --outdir dist --format esm --production --external react --external react/jsx-runtime && tsc -p tsconfig.build.json",
     "prepublishOnly": "bun run build",
     "typecheck": "tsc -b tsconfig.json --checkers 4"
   },
