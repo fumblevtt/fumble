@@ -23,7 +23,7 @@
 ## Features
 
 - **Shared board.** Draw maps and place tokens on a hand-drawn whiteboard. Everyone in the room sees
-  changes, cursors and pings live.
+  changes, cursors and pings live. Show a grid and choose which layers it covers.
 - **Secrets stay secret.** Every scene has three layers: Background, GM and Token. Players never
   receive anything on the GM layer. The server filters what each player gets, so it isn't just
   hidden in their browser.
@@ -32,9 +32,12 @@
   made from their name and avatar.
 - **Characters.** Players keep their character sheets in folders. Sheets come from modules for your
   game system and can be exported and imported as JSON.
-- **Dice and chat.** Roll with `/r 2d6+1` in the chat or build a pool in the dice tray. The server
-  rolls the dice. Whispered rolls are seen only by the roller and the gamemasters.
+- **Dice and chat.** Roll with `/r 2d6+1` in the chat or build a pool in the dice tray, with
+  advantage, rerolls and exploding dice. The server rolls the dice. Only you and the gamemasters see
+  whispered rolls. Whisper to players with `/w [Name]`.
 - **Notes.** Markdown notes with live preview, `[[wiki links]]`, backlinks and image attachments.
+- **Tabs.** Keep scenes, notes and character sheets open in tabs, with chat and the libraries docked
+  next to them.
 - **Audio.** Upload music and ambience, play it for everyone or attach it to a scene.
 - **No accounts for players.** Players join with an invite link and pick their character. Nothing to
   install, no account needed.
@@ -80,11 +83,15 @@ All data is stored in one folder.
 The included setup runs FumbleVTT behind [Caddy](https://caddyserver.com) for HTTPS. Browsers only
 allow some features, such as copying to the clipboard, on HTTPS pages.
 
+Set `FUMBLEVTT_HOST` to the address players open:
+
 ```sh
-git clone https://github.com/fumblevtt/fumble.git
-cd fumble
-echo "FUMBLEVTT_HOST=192.168.0.10" > .env   # the address players open
-docker compose up -d --build
+FUMBLEVTT_HOST=192.168.0.10
+
+git clone https://github.com/fumblevtt/fumble.git &&
+  cd fumble &&
+  echo "FUMBLEVTT_HOST=$FUMBLEVTT_HOST" > .env &&
+  docker compose up -d --build
 ```
 
 Then open `https://<FUMBLEVTT_HOST>`:
@@ -94,29 +101,69 @@ Then open `https://<FUMBLEVTT_HOST>`:
 - **Public domain:** remove `tls internal` from the [Caddyfile](Caddyfile) to get a certificate from
   Let's Encrypt.
 
+Upgrade, from the `fumble` folder:
+
+```sh
+git pull && docker compose up -d --build
+```
+
+Uninstall, from the `fumble` folder. Your data stays in a Docker volume:
+
+```sh
+docker compose down
+```
+
+To also delete all rooms, uploads and accounts for good:
+
+```sh
+docker compose down --volumes
+```
+
 ### Docker without Compose
 
 ```sh
-docker build -t fumblevtt .
-docker run -d -p 30000:30000 -v fumblevtt-data:/data fumblevtt
+git clone https://github.com/fumblevtt/fumble.git &&
+  cd fumble &&
+  docker build -t fumblevtt . &&
+  docker run -d --name fumblevtt --restart unless-stopped -p 30000:30000 -v fumblevtt-data:/data fumblevtt
 ```
 
 FumbleVTT is then available on port `30000`. Put a reverse proxy with HTTPS in front of it if
 players connect from outside your network.
+
+Upgrade, from the `fumble` folder:
+
+```sh
+git pull &&
+  docker build -t fumblevtt . &&
+  docker rm -f fumblevtt &&
+  docker run -d --name fumblevtt --restart unless-stopped -p 30000:30000 -v fumblevtt-data:/data fumblevtt
+```
+
+Uninstall. Your data stays in the `fumblevtt-data` volume until you run
+`docker volume rm fumblevtt-data`:
+
+```sh
+docker rm -f fumblevtt
+```
 
 ### Standalone executable
 
 You can also build a single executable that needs no runtime or other dependencies; see
 [Building the executable](CONTRIBUTING.md#building-the-executable). It runs without any
 configuration: it listens on port `30000` and stores its data in a `data/` folder next to the
-executable.
+executable. To upgrade, stop it and replace the executable. To uninstall, delete the executable, and
+`data/` if you no longer need your rooms.
 
 ### First start
 
-While there is no administrator, the server prints a **setup code** in its log on every start.
-For Docker Compose, run `docker compose logs fumblevtt` to see it. Open `/setup` and enter the code
-to create the administrator account. Alternatively, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` to create
-the administrator automatically.
+While there is no administrator, the server prints a **setup code** in its log on every start. Open
+`/setup` and enter the code to create the administrator account.
+
+- **Docker Compose:** `docker compose logs fumblevtt` shows the log.
+- **Docker without Compose:** `docker logs fumblevtt` shows the log.
+
+Alternatively, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` to create the administrator automatically.
 
 ## Configuration
 
@@ -157,6 +204,11 @@ Modules add character sheets for a game system: their layout, their rolls and ho
 in the chat. Gamemasters install them from a GitHub link when creating a room, or later under
 **Room management → Modules**. If you remove a module, its characters are kept and open again when you
 reinstall it.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="packages/client/src/assets/welcome/sheet-dark.webp">
+  <img src="packages/client/src/assets/welcome/sheet-light.webp" alt="A character sheet from the Everywhen module, open in a tab next to the scene">
+</picture>
 
 > [!WARNING]
 > **Only install modules you trust.** A module's code runs in the browser of everyone in the room.
